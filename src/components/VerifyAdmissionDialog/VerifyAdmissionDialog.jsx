@@ -73,7 +73,10 @@ export default function VerifyAdmissionDialog({ open, admissionId, onClose, onCh
   }, [data?.payment_proof_r2_key]);
 
   const installments = useMemo(() => Array.isArray(data?.fee_schedule) ? data.fee_schedule : [], [data]);
-  const isInstallment = data?.mode_of_payment === 'Installment' && installments.length > 0;
+  // Show the schedule whenever one exists — for Pay in Full it's the single
+  // balance row with the due date the student picked, which accounts
+  // should see before approving.
+  const isInstallment = installments.length > 0;
 
   const approve = async () => {
     setBusy(true); setError('');
@@ -213,7 +216,7 @@ export default function VerifyAdmissionDialog({ open, admissionId, onClose, onCh
                     <tbody>
                       {installments.map((r) => (
                         <tr key={r.id || r.installment_no}>
-                          <td>{r.installment_no}</td>
+                          <td>{data.mode_of_payment === 'Full' && installments.length === 1 ? 'Balance' : r.installment_no}</td>
                           <td>{fmtDate(r.due_date)}</td>
                           <td style={{ textAlign: 'right' }}>₹ {fmtMoney(r.amount || ZERO)}</td>
                         </tr>

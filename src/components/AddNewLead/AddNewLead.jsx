@@ -2699,9 +2699,14 @@ function AdmissionTimelineTab({ leadId }) {
     const cascadeInstallments = courseFeeSource && Array.isArray(courseFeeSource.data.fee_installments)
         ? courseFeeSource.data.fee_installments
         : null;
-    const feeSchedule = cascadeInstallments && cascadeInstallments.length
-        ? cascadeInstallments
-        : (Array.isArray(a.fee_schedule) ? a.fee_schedule : []);
+    // The admission's own schedule wins once it exists: it's what accounts
+    // edits (due dates) and what Pay in Full students owe (one balance
+    // row). The offer's plan is only a fallback for admissions without one,
+    // and never for Pay in Full (the student opted out of that plan).
+    const ownSchedule = Array.isArray(a.fee_schedule) ? a.fee_schedule : [];
+    const feeSchedule = ownSchedule.length
+        ? ownSchedule
+        : (a.mode_of_payment !== 'Full' && cascadeInstallments && cascadeInstallments.length ? cascadeInstallments : []);
 
     // Bundle every piece of data the printable view needs so View and
     // Download stay in sync — no chance one drifts from the other.

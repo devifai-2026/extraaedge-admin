@@ -60,6 +60,7 @@ const AdmissionDetail = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [receiptOpen, setReceiptOpen] = useState(null); // null | {kind, installment_no?, suggestedAmount?}
+  const [scheduleOpen, setScheduleOpen] = useState(false);
   const [verifyOpen, setVerifyOpen] = useState(false);
   const [toast, setToast] = useState(null);
   const [photoUrl, setPhotoUrl] = useState(null);
@@ -441,9 +442,16 @@ const AdmissionDetail = () => {
         <Section
           title="Fee Schedule"
           right={
-            <Button startIcon={<AddIcon />} onClick={() => setReceiptOpen({ kind: 'misc' })} variant="outlined" sx={{ textTransform: 'none' }}>
-              Add receipt
-            </Button>
+            <div style={{ display: 'flex', gap: 8 }}>
+              {canSeeMoney && (
+                <Button startIcon={<EditIcon />} onClick={() => setScheduleOpen(true)} variant="outlined" sx={{ textTransform: 'none' }}>
+                  Edit schedule
+                </Button>
+              )}
+              <Button startIcon={<AddIcon />} onClick={() => setReceiptOpen({ kind: 'misc' })} variant="outlined" sx={{ textTransform: 'none' }}>
+                Add receipt
+              </Button>
+            </div>
           }
         >
           <table className="accounts-table">
@@ -502,9 +510,14 @@ const AdmissionDetail = () => {
               })()}
               {/* Full-mode lump sum row — only when there's no installment
                   schedule. Tagged as misc on receipt creation. */}
-              {fullModeCourseBalance != null && !isInstallmentMode && (
+              {fullModeCourseBalance != null && installments.length === 0 && (
                 <tr>
-                  <td><strong>Course Fees</strong></td>
+                  <td>
+                    <strong>Course Fees</strong>
+                    {canSeeMoney && !courseBalancePaid && (
+                      <div style={{ fontSize: 11, color: '#b45309', marginTop: 2 }}>No due date set — use Edit schedule</div>
+                    )}
+                  </td>
                   <td>—</td>
                   <td style={{ textAlign: 'right' }}>₹ {fmtMoney(fullModeCourseBalance)}</td>
                   <td>
@@ -531,7 +544,7 @@ const AdmissionDetail = () => {
                 const paid = paidIndex.installments[s.installment_no];
                 return (
                   <tr key={s.id || s.installment_no}>
-                    <td>Installment {s.installment_no}</td>
+                    <td>{data.mode_of_payment === 'Full' && installments.length === 1 ? 'Balance (pay in full)' : `Installment ${s.installment_no}`}</td>
                     <td>{fmtDate(s.due_date)}</td>
                     <td style={{ textAlign: 'right' }}>₹ {fmtMoney(s.amount)}</td>
                     <td>
@@ -675,6 +688,18 @@ const AdmissionDetail = () => {
         onSaved={() => { setReceiptOpen(null); reload(); }}
       />
 
+      <EditScheduleDialog
+        open={scheduleOpen}
+        admissionId={id}
+        installments={installments}
+        paidIndex={paidIndex}
+        totalFees={Number(data.total_fees || 0)}
+        registration={offerRegistration || 0}
+        suggestBalance={fullModeCourseBalance}
+        onClose={() => setScheduleOpen(false)}
+        onSaved={() => { setScheduleOpen(false); setToast({ severity: 'success', text: 'Fee schedule saved.' }); reload(); }}
+      />
+
       <VerifyAdmissionDialog
         open={verifyOpen}
         admissionId={id}
@@ -716,6 +741,92 @@ const KV = ({ label, value, fullSpan }) => (
 );
 
 const MODES = ['cash', 'online', 'cheque', 'upi', 'card'];
+
+// Edit the admission's payment schedule: due dates + amounts. Used to set
+// the remaining-fees due date for Pay in Full students, and to move dates
+// on installment plans. Slots that already have a receipt can't be removed.
+const toDateInput = (v) => (v ? new Date(v).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }) : '');
+const EditScheduleDialog = ({ open, onClose, onSaved, admissionId, installments, paidIndex, totalFees, registration, suggestBalance }) => {
+  const [rows, setRows] = useState([]);
+  const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState('');
+  useEffect(() => {
+    if (!open) return;
+    setErr('');
+    setRows(installments.length
+      ? installments.map((s) => ({ installment_no: s.installment_no, due_date: toDateInput(s.due_date), amount: String(Number(s.amount || 0)) }))
+      : [{ installment_no: 1, due_date: '', amount: suggestBalance ? String(suggestBalance) : '' }]);
+  }, [open, installments, suggestBalance]);
+
+  const sum = rows.reduce((a, r) => a + (Number(r.amount) || 0), 0);
+  const expected = Math.max(0, totalFees - registration);
+  const diff = Math.round((expected - sum) * 100) / 100;
+  const setRow = (i, k) => (e) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, [k]: e.target.value } : r)));
+  const addRow = () => setRows((rs) => [...rs, {
+    installment_no: Math.max(0, ...rs.map((r) => Number(r.installment_no))) + 1,
+    due_date: '', amount: diff > 0 ? String(diff) : '',
+  }]);
+
+  const save = async () => {
+    setErr('');
+    if (rows.some((r) => !r.due_date || !(Number(r.amount) > 0))) {
+      setErr('Every payment needs a due date and an amount above zero.');
+      return;
+    }
+    setSaving(true);
+    try {
+      await admissionsApi.update(admissionId, {
+        fee_schedule: rows.map((r) => ({ installment_no: Number(r.installment_no), due_date: r.due_date, amount: Number(r.amount) })),
+      });
+      onSaved?.();
+    } catch (e) {
+      setErr(e?.message || 'Could not save the schedule.');
+    } finally { setSaving(false); }
+  };
+
+  return (
+    <Dialog open={open} onClose={saving ? undefined : onClose} maxWidth="sm" fullWidth>
+      <DialogTitle>Edit fee schedule</DialogTitle>
+      <DialogContent dividers>
+        <div style={{ fontSize: 12.5, color: '#475569', marginBottom: 12 }}>
+          Course fees ₹ {fmtMoney(totalFees)}{registration ? ` · Registration ₹ ${fmtMoney(registration)}` : ''} · To schedule ₹ {fmtMoney(expected)}
+        </div>
+        {rows.map((r, i) => {
+          const paid = Boolean(paidIndex?.installments?.[r.installment_no]);
+          return (
+            <div key={r.installment_no} style={{ display: 'grid', gridTemplateColumns: '90px 1fr 1fr 40px', gap: 8, alignItems: 'center', marginBottom: 10 }}>
+              <div style={{ fontSize: 13, fontWeight: 600 }}>#{r.installment_no}{paid ? <div style={{ fontSize: 11, color: '#166534' }}>Paid</div> : null}</div>
+              <TextField size="small" type="date" label="Due date" InputLabelProps={{ shrink: true }} value={r.due_date} onChange={setRow(i, 'due_date')} />
+              <TextField size="small" type="number" label="Amount (₹)" value={r.amount} onChange={setRow(i, 'amount')} inputProps={{ min: 0 }} />
+              <Tooltip title={paid ? 'Has a receipt — cannot remove' : 'Remove'}>
+                <span>
+                  <IconButton size="small" disabled={paid || rows.length === 1} onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))} sx={{ color: '#dc2626' }}>
+                    <DeleteOutlineIcon fontSize="small" />
+                  </IconButton>
+                </span>
+              </Tooltip>
+            </div>
+          );
+        })}
+        <Button size="small" startIcon={<AddIcon />} onClick={addRow} disabled={rows.length >= 20} sx={{ textTransform: 'none' }}>Add payment</Button>
+        {Math.abs(diff) > 0.01 && (
+          <Alert severity="warning" sx={{ mt: 1.5 }}>
+            {diff > 0
+              ? `₹ ${fmtMoney(diff)} of the course fees is not scheduled yet.`
+              : `Scheduled payments are ₹ ${fmtMoney(-diff)} more than the remaining fees.`}
+          </Alert>
+        )}
+        {err && <Alert severity="error" sx={{ mt: 1.5 }}>{err}</Alert>}
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose} disabled={saving} sx={{ textTransform: 'none' }}>Cancel</Button>
+        <Button variant="contained" onClick={save} disabled={saving} sx={{ textTransform: 'none' }}>
+          {saving ? <CircularProgress size={18} /> : 'Save'}
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
+};
 
 const AddReceiptDialog = ({ open, onClose, admissionId, onSaved, prefill, installments, offerRegistration, paidIndex }) => {
   // Init form once per open — re-init when the prefill kind changes (e.g.
@@ -1020,6 +1131,48 @@ const AddReceiptDialog = ({ open, onClose, admissionId, onSaved, prefill, instal
         </Button>
       </DialogActions>
     </Dialog>
+  );
+};
+
+// Record a payment against an admission from outside its detail page (the
+// Pay Schedule report's quick buttons). Loads the admission so the receipt
+// dialog gets the same schedule / paid-slot context — and therefore the same
+// guards — as the Capture buttons on the detail page.
+export const QuickPaymentDialog = ({ admissionId, prefill, onClose, onSaved }) => {
+  const [adm, setAdm] = useState(null);
+  const [err, setErr] = useState('');
+  useEffect(() => {
+    if (!admissionId) return undefined;
+    let alive = true;
+    admissionsApi.get(admissionId)
+      .then((r) => { if (alive) setAdm(r?.data || null); })
+      .catch((e) => { if (alive) setErr(e?.message || 'Could not load the admission.'); });
+    return () => { alive = false; };
+  }, [admissionId]);
+  const installments = Array.isArray(adm?.fee_schedule) ? adm.fee_schedule : [];
+  const paidIndex = { registration: null, installments: {} };
+  for (const r of adm?.receipts || []) {
+    if (r.receipt_kind === 'registration') paidIndex.registration = r;
+    else if (r.receipt_kind === 'installment' && r.installment_no != null) paidIndex.installments[r.installment_no] = r;
+  }
+  const reg = adm?.registration_amount != null ? Number(adm.registration_amount) : null;
+  if (err) {
+    return (
+      <Dialog open onClose={onClose}><DialogContent><Alert severity="error">{err}</Alert></DialogContent>
+        <DialogActions><Button onClick={onClose}>Close</Button></DialogActions></Dialog>
+    );
+  }
+  return (
+    <AddReceiptDialog
+      open={Boolean(admissionId && adm)}
+      prefill={prefill}
+      installments={installments}
+      offerRegistration={reg && reg > 0 ? reg : null}
+      paidIndex={paidIndex}
+      admissionId={admissionId}
+      onClose={onClose}
+      onSaved={onSaved}
+    />
   );
 };
 

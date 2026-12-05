@@ -2,13 +2,14 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   TextField, MenuItem, Select, FormControl, InputLabel, Button,
-  CircularProgress, Chip,
+  CircularProgress, Chip, Snackbar, Alert,
 } from '@mui/material';
 import DownloadIcon from '@mui/icons-material/Download';
 import { useDropdown } from '../../lib/useDropdowns';
 import { admissionsApi } from '../../lib/endpoints';
 import { fullName, fmtDate, fmtMoney, downloadCsv } from './utils';
 import StatusPill from './StatusPill';
+import { QuickPaymentDialog } from './AdmissionDetail';
 import './Accounts.css';
 
 // Shared filter bar for all three report pages. Date range + optional
@@ -81,6 +82,8 @@ export const PaySchedulePage = () => {
   const [filters, setFilters] = useState({ date_from: '', date_to: '', program_id: '' });
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [payFor, setPayFor] = useState(null); // { id, prefill } for the quick-payment dialog
+  const [toast, setToast] = useState('');
 
   const run = async () => {
     setLoading(true);
@@ -147,6 +150,7 @@ export const PaySchedulePage = () => {
                   <th style={{ textAlign: 'right' }}>Due This Month</th>
                   <th>Due Date</th>
                   <th>Contact</th>
+                  <th style={{ textAlign: 'right' }}>Payment</th>
                 </tr>
               </thead>
               <tbody>
@@ -167,10 +171,34 @@ export const PaySchedulePage = () => {
                     <td style={{ textAlign: 'right' }}>{fmtMoney(r.due_this_month)}</td>
                     <td>{fmtDate(r.next_due_date)}</td>
                     <td style={{ fontSize: 12 }}>{[r.whatsapp_number, r.alternate_contact].filter(Boolean).join(' / ')}</td>
+                    {/* Quick record-payment buttons. stopPropagation so the
+                        row's open-admission click doesn't fire too. */}
+                    <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }} onClick={(e) => e.stopPropagation()}>
+                      {r.next_due_installment_no != null ? (
+                        <Button
+                          size="small" variant="contained" disableElevation
+                          onClick={() => setPayFor({ id: r.id, prefill: { kind: 'installment', installment_no: r.next_due_installment_no, suggestedAmount: Number(r.next_due_amount) } })}
+                          sx={{ textTransform: 'none', bgcolor: 'var(--primary)', mr: 0.5 }}
+                          title={`Record installment ${r.next_due_installment_no}`}
+                        >
+                          Collect ₹{fmtMoney(r.next_due_amount)}
+                        </Button>
+                      ) : null}
+                      {Number(r.pending_fees) > 0 && (
+                        <Button
+                          size="small" variant="outlined"
+                          onClick={() => setPayFor({ id: r.id, prefill: { kind: 'misc' } })}
+                          sx={{ textTransform: 'none' }}
+                          title="Record any other payment"
+                        >
+                          {r.next_due_installment_no != null ? 'Other' : 'Add payment'}
+                        </Button>
+                      )}
+                    </td>
                   </tr>
                 ))}
                 {(!result.rows || result.rows.length === 0) && (
-                  <tr><td colSpan={10} className="accounts-empty">No data available in table</td></tr>
+                  <tr><td colSpan={11} className="accounts-empty">No data available in table</td></tr>
                 )}
               </tbody>
             </table>
@@ -178,6 +206,17 @@ export const PaySchedulePage = () => {
         </>
       )}
       {loading && !result && <div className="accounts-empty"><CircularProgress size={20} /></div>}
+      {payFor && (
+        <QuickPaymentDialog
+          admissionId={payFor.id}
+          prefill={payFor.prefill}
+          onClose={() => setPayFor(null)}
+          onSaved={() => { setPayFor(null); setToast('Payment recorded — receipt created.'); run(); }}
+        />
+      )}
+      <Snackbar open={!!toast} autoHideDuration={4000} onClose={() => setToast('')} anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}>
+        <Alert severity="success" onClose={() => setToast('')}>{toast}</Alert>
+      </Snackbar>
     </div>
   );
 };

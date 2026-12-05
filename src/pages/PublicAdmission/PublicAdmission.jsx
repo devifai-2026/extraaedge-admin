@@ -39,6 +39,25 @@ const blankEducation = () => ({
   grade_unit: 'percent',
 });
 
+// Pay in Full with money still owed after registration: what's left, and
+// the window the student may pick its due date in. Mirrors the server rule
+// (public-admissions/service.js): not before today, not after the offer's
+// last planned installment (or a year out when the offer has no plan).
+const ymd = (d) => new Date(d).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+function lumpSumBalance(offer, modeOfPayment) {
+  if (!offer) return null;
+  const choseFull = offer.payment_mode !== 'installment' || modeOfPayment === 'Full';
+  if (!choseFull) return null;
+  const balance = Math.round((Number(offer.course_fees || 0) - Number(offer.registration_amount || 0)) * 100) / 100;
+  if (!(balance > 0)) return null;
+  const planned = (Array.isArray(offer.fee_installments) ? offer.fee_installments : [])
+    .filter((r) => r && r.due_date).map((r) => ymd(r.due_date)).sort();
+  const today = ymd(Date.now());
+  const max = planned.length ? planned[planned.length - 1] : ymd(Date.now() + 365 * 24 * 3600 * 1000);
+  const firstFuture = planned.find((d) => d >= today) || null;
+  return { balance, min: today, max, suggested: firstFuture };
+}
+
 const STAGES = {
   loading: 'loading',
   ready: 'ready',
@@ -103,6 +122,9 @@ export default function PublicAdmission() {
           // or 'Installment'. UI labels say "Pay in Full" / "Pay in
           // Installments" for clarity.
           mode_of_payment: offer?.payment_mode === 'full' ? 'Full' : 'Installment',
+          // Due date for the remaining fees when paying in full; seeded
+          // with the offer's first upcoming installment date.
+          balance_due_date: lumpSumBalance(offer, 'Full')?.suggested || '',
           photo_r2_key: null,
           // Registration-amount payment proof. The student pays into the
           // account the accounts team bound to this link and proves it
@@ -245,6 +267,13 @@ export default function PublicAdmission() {
     // student-editable but always seeded from the offer, so it can't be
     // missing either. No client-side validation needed for either.
     if (!form.photo_r2_key) missing.push('Photo');
+    const lump = lumpSumBalance(prefill?.offer, form.mode_of_payment);
+    if (lump) {
+      if (!form.balance_due_date) missing.push('Remaining fees due date');
+      else if (form.balance_due_date < lump.min || form.balance_due_date > lump.max) {
+        missing.push(`Remaining fees due date (between ${lump.min} and ${lump.max})`);
+      }
+    }
     // Registration payment proof — both the screenshot and the UTR /
     // reference number are mandatory (backend enforces the same).
     if (!form.payment_proof_r2_key) missing.push('Payment screenshot');
@@ -278,6 +307,7 @@ export default function PublicAdmission() {
         center_id: form.center_id || undefined,
         total_fees: Number(form.total_fees),
         mode_of_payment: form.mode_of_payment || null,
+        balance_due_date: lumpSumBalance(prefill?.offer, form.mode_of_payment) ? (form.balance_due_date || null) : null,
         photo_r2_key: form.photo_r2_key || null,
         // Registration-amount payment proof + the account the link was
         // bound to (chosen by the accounts team at link-generation time).
@@ -644,6 +674,8 @@ export default function PublicAdmission() {
             isNarrow={isNarrow}
             modeOfPayment={form.mode_of_payment}
             onChangeModeOfPayment={(v) => setForm((p) => ({ ...p, mode_of_payment: v }))}
+            balanceDueDate={form.balance_due_date}
+            onChangeBalanceDueDate={(v) => setForm((p) => ({ ...p, balance_due_date: v }))}
           />
 
           <Divider />
@@ -946,7 +978,7 @@ function PhotoSlot({ accent, token, r2_key, onPick, onClear, upload }) {
 // the product spec screenshot: course fees + mode on top, then a
 // registration row, then a 4-column installments table when applicable.
 // All values come from the BE-resolved `offer` payload; no inputs.
-function FeesOfferSection({ offer, accent, isNarrow, modeOfPayment, onChangeModeOfPayment }) {
+function FeesOfferSection({ offer, accent, isNarrow, modeOfPayment, onChangeModeOfPayment, balanceDueDate, onChangeBalanceDueDate }) {
   if (!offer) {
     // Defensive: BE refuses to mint a link without an offer, so this
     // branch shouldn't happen — but render a graceful note rather than
@@ -967,6 +999,7 @@ function FeesOfferSection({ offer, accent, isNarrow, modeOfPayment, onChangeMode
   // plan AND the student opted into it. Picking "Pay in Full" hides
   // the schedule (mirrors the BE drop on submit).
   const showInstallments = offerHasInstallments && studentInstallment;
+  const lump = lumpSumBalance(offer, modeOfPayment);
   const fmtMoney = (n) => (n != null ? Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 }) : '—');
   const fmtDate = (v) => {
     if (!v) return '—';
@@ -1015,6 +1048,29 @@ function FeesOfferSection({ offer, accent, isNarrow, modeOfPayment, onChangeMode
           <Box sx={{ fontSize: 14, color: '#0f172a' }}>{fmtMoney(offer.registration_amount)}</Box>
           <Box sx={{ fontSize: 13, fontWeight: 600, color: '#374151' }}>Date of Registration</Box>
           <Box sx={{ fontSize: 14, color: '#0f172a' }}>{fmtDate(offer.registration_date)}</Box>
+        </Box>
+      )}
+
+      {/* Pay in Full with a balance still owed: show what's left and ask
+          when it will be paid. Saved as the admission's single scheduled
+          payment so the receipt, reminders and portal all show it. */}
+      {lump && (
+        <Box sx={{ mt: 1.5, p: 2, borderRadius: 1.5, border: `1px solid ${withAlpha(accent, 0.35)}`, background: withAlpha(accent, 0.04) }}>
+          <GridRow cols={isNarrow ? 1 : 2}>
+            <ReadOnlyField label="Remaining Amount (after registration)" value={fmtMoney(lump.balance)} accent={accent} />
+            <FieldDate
+              label="Remaining Fees Due Date"
+              required
+              value={balanceDueDate}
+              onChange={(e) => onChangeBalanceDueDate?.(e.target.value)}
+              accent={accent}
+              min={lump.min}
+              max={lump.max}
+            />
+          </GridRow>
+          <Box sx={{ mt: 1, fontSize: 12, color: '#64748b' }}>
+            Pay the remaining {fmtMoney(lump.balance)} in one go by this date (latest {fmtDate(lump.max)}).
+          </Box>
         </Box>
       )}
 
@@ -1371,7 +1427,7 @@ function FieldInput({ label, value, onChange, type = 'text', accent, multiline, 
 // the field appear inert ("disabled-looking"). The label is rendered
 // alongside, not floating, since the native input already shows its
 // own value text without any shrink interaction.
-function FieldDate({ label, value, onChange, accent, required }) {
+function FieldDate({ label, value, onChange, accent, required, min, max }) {
   return (
     <Box sx={{ position: 'relative' }}>
       <Typography
@@ -1396,6 +1452,8 @@ function FieldDate({ label, value, onChange, accent, required }) {
         type="date"
         value={value || ''}
         onChange={onChange}
+        min={min}
+        max={max}
         sx={{
           width: '100%',
           height: 40,
