@@ -1316,12 +1316,6 @@ function AddUserDialog({ open, users, onClose, onCreated, prefill = null }) {
             </TextField>
           )}
         </div>
-        <FormControlLabel
-          control={<Checkbox checked={form.allow_mobile} onChange={(e) => setForm({ ...form, allow_mobile: e.target.checked })} sx={{ color: '#E53935', '&.Mui-checked': { color: '#E53935' } }} />}
-          label="Allow this user to Log In ExtraaEdge Mobile App *"
-          sx={{ mt: 1 }}
-        />
-
         {/* LMS: bind a head_trainer / trainer to course(s). A course can have
             multiple head trainers. For a trainer, the head assigns modules
             later (Course → Trainers), so only the course is chosen here. */}
@@ -1375,7 +1369,7 @@ const initialAddForm = () => ({
   first_name: '', last_name: '', email: '', phone: '', password: '',
   role: 'counsellor', role_id: '', designation: '', manager_ids: [],
   branch_id: '', branch_ids: [],
-  allow_mobile: true, program_id: '',
+  program_id: '',
 });
 
 // ============================================================================
