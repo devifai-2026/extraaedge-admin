@@ -51,3 +51,17 @@ export function shouldShowAppPopup() {
   localStorage.setItem(POPUP_SEEN_KEY, nonce)
   return true
 }
+
+// Snowflake field for the festive popup. Generated outside React (random values
+// must not run during render); callers memoise the result per mount.
+export function makeSnowflakes(count = 18) {
+  return Array.from({ length: count }, (_, i) => ({
+    i,
+    left: Math.round((i / count) * 100 + (Math.random() * 6 - 3)),
+    dur: 4 + Math.random() * 5,
+    delay: -(Math.random() * 9),
+    size: 7 + Math.random() * 9,
+    drift: Math.round(Math.random() * 24 - 12),
+    glyph: i % 3 === 0 ? '❆' : i % 3 === 1 ? '❅' : '❄',
+  }))
+}

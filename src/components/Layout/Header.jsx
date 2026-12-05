@@ -438,7 +438,6 @@ function Header() {
                 </div>
                 <div className='sub-container'>
                     <div className="header-actions">
-                        <DownloadAppButton />
                         <BranchSwitcher />
                         <div className="notification-wrapper">
                             <button
@@ -598,7 +597,8 @@ function Header() {
                             </Popover>
                         </div>
                     </div>
-                    <div style={{ display: 'flex', gap: '5px', alignItems: 'center' }}>
+                    <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                        <DownloadAppButton />
                         <WorkTimer />
                         <div>
                             {/* USER BUTTON — shows the uploaded photo when present;

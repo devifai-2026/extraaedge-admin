@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 160" width="1000" height="160" preserveAspectRatio="none">
+  <defs><filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
+    <feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter></defs>
+  <path d="M 20 20 Q 250 150 500 150 Q 750 150 980 20" fill="none" stroke="#5a2a0a" stroke-width="3"/>
+    <line x1="71" y1="47" x2="71" y2="57" stroke="#7a3b10" stroke-width="2"/>
+    <ellipse cx="71" cy="69" rx="12" ry="15" fill="#ffd23f" filter="url(#glow)"/>
+    <ellipse cx="68" cy="64" rx="3" ry="4" fill="#ffffff" opacity="0.6"/>
+    <line x1="176" y1="92" x2="176" y2="102" stroke="#7a3b10" stroke-width="2"/>
+    <ellipse cx="176" cy="114" rx="12" ry="15" fill="#ff7b54" filter="url(#glow)"/>
+    <ellipse cx="173" cy="109" rx="3" ry="4" fill="#ffffff" opacity="0.6"/>
+    <line x1="282" y1="124" x2="282" y2="134" stroke="#7a3b10" stroke-width="2"/>
+    <ellipse cx="282" cy="146" rx="12" ry="15" fill="#ffd23f" filter="url(#glow)"/>
+    <ellipse cx="279" cy="141" rx="3" ry="4" fill="#ffffff" opacity="0.6"/>
+    <line x1="390" y1="144" x2="390" y2="154" stroke="#7a3b10" stroke-width="2"/>
+    <ellipse cx="390" cy="166" rx="12" ry="15" fill="#ff7b54" filter="url(#glow)"/>
+    <ellipse cx="387" cy="161" rx="3" ry="4" fill="#ffffff" opacity="0.6"/>
+    <line x1="500" y1="150" x2="500" y2="160" stroke="#7a3b10" stroke-width="2"/>
+    <ellipse cx="500" cy="172" rx="12" ry="15" fill="#ffd23f" filter="url(#glow)"/>
+    <ellipse cx="497" cy="167" rx="3" ry="4" fill="#ffffff" opacity="0.6"/>
+    <line x1="610" y1="144" x2="610" y2="154" stroke="#7a3b10" stroke-width="2"/>
+    <ellipse cx="610" cy="166" rx="12" ry="15" fill="#ff7b54" filter="url(#glow)"/>
+    <ellipse cx="607" cy="161" rx="3" ry="4" fill="#ffffff" opacity="0.6"/>
+    <line x1="718" y1="124" x2="718" y2="134" stroke="#7a3b10" stroke-width="2"/>
+    <ellipse cx="718" cy="146" rx="12" ry="15" fill="#ffd23f" filter="url(#glow)"/>
+    <ellipse cx="715" cy="141" rx="3" ry="4" fill="#ffffff" opacity="0.6"/>
+    <line x1="824" y1="92" x2="824" y2="102" stroke="#7a3b10" stroke-width="2"/>
+    <ellipse cx="824" cy="114" rx="12" ry="15" fill="#ff7b54" filter="url(#glow)"/>
+    <ellipse cx="821" cy="109" rx="3" ry="4" fill="#ffffff" opacity="0.6"/>
+    <line x1="929" y1="47" x2="929" y2="57" stroke="#7a3b10" stroke-width="2"/>
+    <ellipse cx="929" cy="69" rx="12" ry="15" fill="#ffd23f" filter="url(#glow)"/>
+    <ellipse cx="926" cy="64" rx="3" ry="4" fill="#ffffff" opacity="0.6"/>
+</svg>

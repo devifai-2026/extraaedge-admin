@@ -2,61 +2,131 @@
 .app-dl-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 0 12px;
+  gap: 7px;
+  flex: none;               /* never shrink/overlap neighbours */
+  padding: 0 14px;
   height: 36px;
   border-radius: 18px;
-  background: linear-gradient(135deg, #16a34a, #15803d);
+  background: linear-gradient(135deg, #3ddc84, #15803d);  /* Android green */
   color: #fff;
   border: none;
   font-weight: 600;
   font-size: 13px;
+  line-height: 1;
+  white-space: nowrap;
   cursor: pointer;
-  transition: filter .15s ease, transform .15s ease;
+  box-shadow: 0 2px 6px rgba(21, 128, 61, 0.25);
+  transition: filter .15s ease, transform .15s ease, box-shadow .15s ease;
 }
-.app-dl-btn:hover { filter: brightness(1.07); transform: translateY(-1px); }
+.app-dl-btn:hover { filter: brightness(1.05); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(21, 128, 61, 0.32); }
 .app-dl-btn-label { white-space: nowrap; }
-@media (max-width: 720px) { .app-dl-btn-label { display: none; } .app-dl-btn { padding: 0 9px; } }
+/* On narrow widths collapse to an icon-only pill so it still can't overlap. */
+@media (max-width: 1024px) {
+  .app-dl-btn-label { display: none; }
+  .app-dl-btn { padding: 0; width: 36px; justify-content: center; }
+}
 
-/* ---- dashboard banner ---- */
-.app-banner {
+/* ---- Christmas scratch-card banner ---- */
+.app-xmas-banner {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 18px;
   margin: 0 0 18px;
-  padding: 14px 18px;
-  border-radius: 14px;
-  background: linear-gradient(120deg, #052e16 0%, #14532d 55%, #166534 100%);
-  color: #ecfdf5;
-  box-shadow: 0 6px 18px rgba(5, 46, 22, 0.25);
+  padding: 16px 18px;
+  border-radius: 16px;
+  overflow: hidden;
+  background:
+    radial-gradient(120% 140% at 0% 0%, rgba(255,255,255,0.10), transparent 40%),
+    linear-gradient(120deg, #7f1d1d 0%, #b91c1c 45%, #166534 100%);
+  color: #fff7ed;
+  box-shadow: 0 10px 28px rgba(127, 29, 29, 0.28);
   flex-wrap: wrap;
 }
-.app-banner-main { display: flex; align-items: center; gap: 14px; min-width: 0; }
-.app-banner-icon {
+/* decorative snow row drifting across the top */
+.xmas-snow {
+  position: absolute; inset: 0 0 auto 0; height: 100%;
+  pointer-events: none; opacity: 0.5; overflow: hidden;
+}
+.xmas-snow span {
+  position: absolute; top: -14px; font-size: 14px; color: #fff;
+  animation: xmas-fall linear infinite;
+}
+.xmas-snow span:nth-child(1){ left: 6%;  animation-duration: 7s;  }
+.xmas-snow span:nth-child(2){ left: 18%; animation-duration: 9s;  animation-delay: 1s; }
+.xmas-snow span:nth-child(3){ left: 30%; animation-duration: 6s;  animation-delay: 2s; }
+.xmas-snow span:nth-child(4){ left: 44%; animation-duration: 10s; animation-delay: .5s; }
+.xmas-snow span:nth-child(5){ left: 58%; animation-duration: 8s;  animation-delay: 1.5s; }
+.xmas-snow span:nth-child(6){ left: 70%; animation-duration: 7.5s;animation-delay: 2.5s; }
+.xmas-snow span:nth-child(7){ left: 82%; animation-duration: 9.5s;animation-delay: .8s; }
+.xmas-snow span:nth-child(8){ left: 93%; animation-duration: 6.5s;animation-delay: 1.8s; }
+@keyframes xmas-fall {
+  0%   { transform: translateY(-14px) rotate(0deg); opacity: 0; }
+  10%  { opacity: 1; }
+  100% { transform: translateY(120px) rotate(220deg); opacity: 0; }
+}
+
+.xmas-left { display: flex; align-items: center; gap: 14px; min-width: 0; z-index: 1; }
+.xmas-gift { font-size: 34px; animation: xmas-wiggle 2.4s ease-in-out infinite; transform-origin: bottom center; }
+@keyframes xmas-wiggle { 0%,92%,100%{ transform: rotate(0); } 94%{ transform: rotate(-12deg); } 97%{ transform: rotate(12deg); } }
+.xmas-copy { display: flex; flex-direction: column; gap: 2px; }
+.xmas-copy strong { font-size: 15px; }
+.xmas-copy span { font-size: 13px; color: #fde68a; }
+
+.xmas-close {
+  position: absolute; top: 10px; right: 10px; z-index: 2;
   display: grid; place-items: center;
-  width: 44px; height: 44px; flex: none;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.14);
-  color: #a7f3d0;
+  width: 30px; height: 30px; border-radius: 9px;
+  background: rgba(255,255,255,0.14); color: #fff7ed; border: none; cursor: pointer;
 }
-.app-banner-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.app-banner-text strong { font-size: 15px; }
-.app-banner-text span { font-size: 13px; color: #bbf7d0; }
-.app-banner-actions { display: flex; align-items: center; gap: 8px; }
-.app-banner-cta {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 9px 16px; border: none; border-radius: 10px;
-  background: #fff; color: #14532d; font-weight: 700; font-size: 13px; cursor: pointer;
-  transition: transform .15s ease;
+.xmas-close:hover { background: rgba(255,255,255,0.26); }
+
+/* ---- the scratch card ---- */
+.scratch-wrap {
+  position: relative;
+  width: 300px; height: 92px;
+  border-radius: 14px;
+  overflow: hidden;
+  flex: none;
+  box-shadow: inset 0 0 0 2px rgba(255,255,255,0.35);
+  z-index: 1;
 }
-.app-banner-cta:hover { transform: translateY(-1px); }
-.app-banner-close {
-  display: grid; place-items: center;
-  width: 34px; height: 34px; border-radius: 10px;
-  background: rgba(255, 255, 255, 0.12); color: #ecfdf5; border: none; cursor: pointer;
+.scratch-canvas {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  cursor: grab;
+  touch-action: none;
+  transition: opacity .5s ease;
 }
-.app-banner-close:hover { background: rgba(255, 255, 255, 0.22); }
+.scratch-canvas:active { cursor: grabbing; }
+.scratch-wrap.revealed .scratch-canvas { opacity: 0; pointer-events: none; }
+
+.xmas-prize {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 12px;
+  background: #fffdf7;
+}
+.xmas-prize.pop { animation: xmas-pop .5s cubic-bezier(.2,.9,.25,1.2); }
+@keyframes xmas-pop { 0%{ transform: scale(.9); } 60%{ transform: scale(1.03); } 100%{ transform: scale(1); } }
+.xmas-prize-icon { color: #15803d; font-size: 30px !important; flex: none; }
+.xmas-prize-text { display: flex; flex-direction: column; min-width: 0; }
+.xmas-prize-text strong { font-size: 13px; color: #14532d; }
+.xmas-prize-text span { font-size: 11px; color: #64748b; }
+.xmas-prize-btn {
+  margin-left: auto; flex: none;
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 7px 12px; border: none; border-radius: 9px;
+  background: linear-gradient(135deg, #16a34a, #15803d); color: #fff;
+  font-weight: 700; font-size: 12px; cursor: pointer;
+}
+.xmas-prize-btn:hover { filter: brightness(1.06); }
+
+@media (max-width: 720px) {
+  .scratch-wrap, .xmas-prize { width: 100%; }
+  .scratch-wrap { width: 100%; }
+}
 
 /* ---- one-time login popup ---- */
 .app-popup-overlay {
@@ -83,13 +153,24 @@
 }
 .app-popup-x:hover { background: #e2e8f0; }
 .app-popup-badge {
-  width: 72px; height: 72px; margin: 0 auto 14px;
+  position: relative;
+  width: 72px; height: 72px; margin: 10px auto 14px;
   border-radius: 20px;
   display: grid; place-items: center;
   background: linear-gradient(135deg, #16a34a, #15803d);
   color: #fff;
   box-shadow: 0 10px 24px rgba(22, 163, 74, 0.35);
 }
+/* Santa cap perched on the top-left corner of the app badge. */
+.app-popup-cap {
+  position: absolute;
+  top: -26px; left: -18px;
+  transform: rotate(-18deg);
+  filter: drop-shadow(0 2px 3px rgba(0,0,0,0.2));
+  animation: cap-bob 2.8s ease-in-out infinite;
+  transform-origin: bottom right;
+}
+@keyframes cap-bob { 0%,100%{ transform: rotate(-18deg) translateY(0); } 50%{ transform: rotate(-14deg) translateY(-2px); } }
 .app-popup h2 { margin: 0 0 8px; font-size: 20px; color: #0f172a; }
 .app-popup p { margin: 0 0 20px; font-size: 14px; line-height: 1.5; color: #475569; }
 .app-popup-actions { display: flex; flex-direction: column; gap: 10px; }
@@ -110,3 +191,172 @@
 
 @keyframes app-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes app-pop { from { opacity: 0; transform: translateY(12px) scale(.97); } to { opacity: 1; transform: none; } }
+
+
+/* ============ festive mystery-gift popup (red) ============ */
+.gift-popup {
+  position: relative;
+  width: 100%;
+  border-radius: 26px;
+  padding: 96px 28px 46px;      /* top: snow + garland · bottom: snowy ground */
+  overflow: hidden;
+  text-align: center;
+  color: #fff;
+  background:
+    radial-gradient(130% 90% at 50% -5%, #e8464a 0%, #c3122b 42%, #8f0d22 100%);
+  box-shadow:
+    0 30px 80px rgba(120, 10, 25, 0.5),
+    inset 0 0 60px rgba(90,6,20,0.55),
+    0 0 0 1px rgba(150,12,30,0.6);
+}
+
+/* --- festive SVG frame (all generated by tool/make_festive.py) --- */
+.gift-snow-edge {
+  position: absolute; top: -2px; left: -1px; right: -1px; width: calc(100% + 2px);
+  height: 58px; z-index: 6; pointer-events: none; object-fit: fill;
+  filter: drop-shadow(0 4px 6px rgba(80,6,18,0.3));
+}
+.gift-snow-ground {
+  position: absolute; bottom: -2px; left: -1px; right: -1px; width: calc(100% + 2px);
+  height: 46px; z-index: 6; pointer-events: none; object-fit: fill;
+  filter: drop-shadow(0 -3px 6px rgba(80,6,18,0.25));
+}
+.gift-garland-img {
+  position: absolute; top: 40px; left: 0; right: 0; width: 100%;
+  height: 72px; z-index: 5; pointer-events: none; object-fit: fill;
+}
+/* stage wrapper lets the santa cap overhang the clipped card */
+.gift-stage {
+  position: relative;
+  width: 100%; max-width: 420px;
+  animation: gift-in .4s cubic-bezier(.2,.9,.25,1.15);
+}
+/* hero gift stack centrepiece */
+.gift-hero {
+  display: block; width: 210px; height: auto; margin: 2px auto 6px;
+  filter: drop-shadow(0 12px 16px rgba(80,6,18,0.45));
+  animation: hero-bob 3.2s ease-in-out infinite;
+}
+@keyframes hero-bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+@keyframes gift-in { from { opacity: 0; transform: translateY(16px) scale(.96); } to { opacity: 1; transform: none; } }
+
+/* warm inner vignette + soft glow behind content */
+.gift-popup::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 1;
+  background: radial-gradient(70% 50% at 50% 30%, rgba(255,214,120,0.18), transparent 70%);
+}
+
+.gift-popup .snow-layer { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
+.gift-popup .snowflake {
+  position: absolute; top: -8%; color: rgba(255,255,255,0.95);
+  text-shadow: 0 1px 2px rgba(120,10,25,0.4);
+  animation: snow-fall linear infinite; will-change: transform;
+}
+@keyframes snow-fall {
+  0%   { transform: translate(0,-10px) rotate(0); opacity: 0; }
+  10%  { opacity: .9; }
+  100% { transform: translate(var(--drift,0), 480px) rotate(360deg); opacity: 0; }
+}
+
+/* content sits above the snow/garland layers; the absolutely-positioned
+   festive frame pieces keep their own positioning (excluded here). */
+.gift-popup > .gift-tease,
+.gift-popup > .gift-reveal,
+.gift-popup > .gift-scratch-slot,
+.gift-popup > .gift-x { position: relative; z-index: 4; }
+
+.gift-x {
+  position: absolute; top: 14px; right: 14px; z-index: 5;
+  width: 32px; height: 32px; border-radius: 50%;
+  border: none; cursor: pointer;
+  background: rgba(255,255,255,0.18); color: #fff;
+  display: grid; place-items: center;
+  transition: background .15s ease;
+}
+.gift-x:hover { background: rgba(255,255,255,0.3); }
+
+/* ---- pre-scratch tease ---- */
+.gift-tease { padding: 12px 4px 4px; }
+.gift-emoji {
+  font-size: 56px; line-height: 1;
+  filter: drop-shadow(0 6px 10px rgba(0,0,0,0.25));
+  animation: gift-shake 2.2s ease-in-out infinite; transform-origin: 50% 90%;
+}
+@keyframes gift-shake {
+  0%,88%,100% { transform: rotate(0) scale(1); }
+  90% { transform: rotate(-9deg) scale(1.05); }
+  94% { transform: rotate(9deg) scale(1.05); }
+  97% { transform: rotate(-4deg); }
+}
+.gift-tease h2 { margin: 14px 0 6px; font-size: 22px; font-weight: 800; }
+.gift-tease p { margin: 0; font-size: 14px; color: rgba(255,255,255,0.88); }
+
+/* ---- scratch card ---- */
+.gift-scratch-slot { margin: 18px 0 6px; }
+.gift-scratch-slot .scratch-wrap {
+  width: 100%; height: 120px; border-radius: 16px;
+  box-shadow: inset 0 0 0 2px rgba(255,255,255,0.4), 0 10px 22px rgba(80,6,18,0.3);
+}
+.gift-scratch-under {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 4px;
+  background:
+    radial-gradient(90% 90% at 50% 0%, #fff4d6 0%, #fbd46a 55%, #e9a92f 100%);
+}
+.gift-scratch-emoji { font-size: 30px; line-height: 1; }
+.gift-scratch-text {
+  font-size: 14px; font-weight: 800; letter-spacing: .3px;
+  color: #9a3412;
+  text-shadow: 0 1px 0 rgba(255,255,255,0.5);
+}
+
+.gift-later {
+  margin-top: 14px; border: none; background: transparent; cursor: pointer;
+  color: rgba(255,255,255,0.85); font-weight: 600; font-size: 14px;
+}
+.gift-later:hover { color: #fff; text-decoration: underline; }
+
+/* ---- revealed state ---- */
+.gift-reveal { padding: 18px 2px 6px; animation: gift-pop .5s cubic-bezier(.2,.9,.25,1.2); }
+@keyframes gift-pop { 0% { opacity: 0; transform: scale(.9); } 60% { transform: scale(1.03); } 100% { opacity: 1; transform: scale(1); } }
+.gift-badge {
+  position: relative; overflow: visible;
+  width: 80px; height: 80px; margin: 6px auto 16px;
+  border-radius: 22px;
+  display: grid; place-items: center;
+  background: linear-gradient(135deg, #22c55e, #15803d);
+  color: #fff;
+  box-shadow: 0 12px 26px rgba(0,0,0,0.3);
+}
+.gift-cap {
+  position: absolute; top: -30px; left: -24px;
+  transform: rotate(-16deg);
+  filter: drop-shadow(0 3px 4px rgba(0,0,0,0.25));
+  animation: cap-bob 2.6s ease-in-out infinite; transform-origin: bottom right;
+}
+@keyframes cap-bob { 0%,100% { transform: rotate(-16deg) translateY(0); } 50% { transform: rotate(-11deg) translateY(-3px); } }
+.gift-reveal h2 { margin: 0 0 10px; font-size: 21px; font-weight: 800; }
+.gift-reveal p { margin: 0 auto 18px; max-width: 320px; font-size: 14px; line-height: 1.5; color: rgba(255,255,255,0.9); }
+.gift-cta {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  width: 100%; padding: 14px; border: none; border-radius: 14px;
+  background: #fff; color: #15803d; font-weight: 800; font-size: 15px; cursor: pointer;
+  box-shadow: 0 8px 20px rgba(0,0,0,0.2);
+  transition: transform .15s ease;
+}
+.gift-cta:hover { transform: translateY(-1px); }
+.gift-meta { display: block; margin-top: 14px; font-size: 12px; color: rgba(255,255,255,0.75); }
+
+@media (prefers-reduced-motion: reduce) {
+  .snowflake, .gift-cap, .gift-emoji, .xmas-gift, .app-dl-btn { animation: none; }
+}
+
+/* premium eyebrow label above the reveal heading */
+.gift-eyebrow {
+  display: inline-block; margin-bottom: 8px;
+  font-size: 12px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase;
+  color: #fde68a;
+}
+/* unbypassable overlay: backdrop ignores clicks, only the card is interactive */
+.gift-overlay { cursor: default; }

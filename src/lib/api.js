@@ -53,11 +53,12 @@ export const auth = {
     if (branch_id) localStorage.setItem(STORAGE.ACTIVE_BRANCH, branch_id);
     else localStorage.removeItem(STORAGE.ACTIVE_BRANCH);
   },
-  setSession: ({ access_token, refresh_token, user, tenant, allowed_tabs, tenant_setup }) => {
+  setSession: ({ access_token, refresh_token, user, tenant, allowed_tabs, tenant_setup, isRefresh }) => {
     // A fresh login nonce — the "download the app" popup shows once per nonce,
-    // i.e. once per successful login, not on every reload. Only bump it on a
-    // real login (access_token present), never on a /auth/me refresh.
-    if (access_token) localStorage.setItem('ee_login_nonce', `${Date.now()}`);
+    // i.e. once per successful login. Bump it only on a real login (access_token
+    // present), NOT on a silent /auth/refresh (isRefresh) or a /auth/me refresh,
+    // otherwise the popup would re-appear every time the token is refreshed.
+    if (access_token && !isRefresh) localStorage.setItem('ee_login_nonce', `${Date.now()}`);
     if (access_token) localStorage.setItem(STORAGE.ACCESS, access_token);
     if (refresh_token) localStorage.setItem(STORAGE.REFRESH, refresh_token);
     if (user) localStorage.setItem(STORAGE.USER, JSON.stringify(user));
@@ -154,6 +155,7 @@ const tryRefresh = async () => {
       auth.setSession({
         access_token: payload.access_token,
         refresh_token: payload.refresh_token,
+        isRefresh: true,   // silent token refresh — don't re-trigger the app popup
       });
       return payload.access_token ?? null;
     } catch {
