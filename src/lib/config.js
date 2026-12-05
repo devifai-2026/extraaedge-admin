@@ -28,3 +28,15 @@ export const resolveAssetUrl = (url) => {
   if (/^(https?:)?\/\//i.test(url) || url.startsWith('data:')) return url;
   return `${SERVER_HOST}${url.startsWith('/') ? '' : '/'}${url}`;
 };
+
+// ---------------------------------------------------------------------------
+// Android Staff app ("CloseFlow") distribution.
+// Public GCS object; served with Content-Disposition: attachment, so opening
+// it on a phone downloads the APK straight to the device. Override with
+// VITE_ANDROID_APK_URL if the hosting location changes.
+export const ANDROID_APP = {
+  url: env.VITE_ANDROID_APK_URL ||
+    'https://storage.googleapis.com/extraaedge-app-dist/staff/closeflow-latest.apk',
+  version: env.VITE_ANDROID_APP_VERSION || '1.0',
+  sizeMb: 83,
+};

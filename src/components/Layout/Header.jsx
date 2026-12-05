@@ -14,6 +14,7 @@ import PhoneIcon from '@mui/icons-material/Phone';
 import ExitToAppIcon from '@mui/icons-material/ExitToApp';
 import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown';
 import QuickAdd from '../QuickAdd/QuickAdd'
+import { DownloadAppButton } from '../AppDownload/AppDownload'
 import './Header.css'
 import {
     Menu,
@@ -437,6 +438,7 @@ function Header() {
                 </div>
                 <div className='sub-container'>
                     <div className="header-actions">
+                        <DownloadAppButton />
                         <BranchSwitcher />
                         <div className="notification-wrapper">
                             <button

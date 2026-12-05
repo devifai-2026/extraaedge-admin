@@ -54,6 +54,10 @@ export const auth = {
     else localStorage.removeItem(STORAGE.ACTIVE_BRANCH);
   },
   setSession: ({ access_token, refresh_token, user, tenant, allowed_tabs, tenant_setup }) => {
+    // A fresh login nonce — the "download the app" popup shows once per nonce,
+    // i.e. once per successful login, not on every reload. Only bump it on a
+    // real login (access_token present), never on a /auth/me refresh.
+    if (access_token) localStorage.setItem('ee_login_nonce', `${Date.now()}`);
     if (access_token) localStorage.setItem(STORAGE.ACCESS, access_token);
     if (refresh_token) localStorage.setItem(STORAGE.REFRESH, refresh_token);
     if (user) localStorage.setItem(STORAGE.USER, JSON.stringify(user));

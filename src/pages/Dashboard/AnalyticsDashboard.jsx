@@ -25,6 +25,7 @@ import { useNavigate } from 'react-router-dom';
 import DateRangePicker from '../../components/DatePicker/DatePicker';
 import ChartCard from '../../components/ChartCard/ChartCard';
 import './AnalyticsDashboard.css';
+import { AppDownloadBanner } from '../../components/AppDownload/AppDownload';
 import { LEAD_OWNER_ROLES, LEAD_OWNER_ROLES_PARAM } from '../../lib/rbac';
 
 const ROLES = {
@@ -354,6 +355,7 @@ export default function AnalyticsDashboard() {
 
   return (
     <Box sx={{ pb: 4 }}>
+      <AppDownloadBanner />
       {/* ============ HEADER ============ */}
       <Box className='first-container' sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', py: 1 }}>
         <Box>
