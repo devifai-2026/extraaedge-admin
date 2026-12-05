@@ -288,8 +288,8 @@
   94% { transform: rotate(9deg) scale(1.05); }
   97% { transform: rotate(-4deg); }
 }
-.gift-tease h2 { margin: 14px 0 6px; font-size: 22px; font-weight: 800; }
-.gift-tease p { margin: 0; font-size: 14px; color: rgba(255,255,255,0.88); }
+.gift-popup .gift-tease h2 { margin: 14px 0 6px; font-size: 22px; font-weight: 800; color: #ffffff; }
+.gift-popup .gift-tease p { margin: 0; font-size: 14px; color: rgba(255,255,255,0.9); }
 
 /* ---- scratch card ---- */
 .gift-scratch-slot { margin: 18px 0 6px; }
@@ -336,8 +336,8 @@
   animation: cap-bob 2.6s ease-in-out infinite; transform-origin: bottom right;
 }
 @keyframes cap-bob { 0%,100% { transform: rotate(-16deg) translateY(0); } 50% { transform: rotate(-11deg) translateY(-3px); } }
-.gift-reveal h2 { margin: 0 0 10px; font-size: 21px; font-weight: 800; }
-.gift-reveal p { margin: 0 auto 18px; max-width: 320px; font-size: 14px; line-height: 1.5; color: rgba(255,255,255,0.9); }
+.gift-popup .gift-reveal h2 { margin: 0 0 10px; font-size: 21px; font-weight: 800; color: #ffffff; }
+.gift-popup .gift-reveal p { margin: 0 auto 18px; max-width: 320px; font-size: 14px; line-height: 1.5; color: rgba(255,255,255,0.9); }
 .gift-cta {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   width: 100%; padding: 14px; border: none; border-radius: 14px;
