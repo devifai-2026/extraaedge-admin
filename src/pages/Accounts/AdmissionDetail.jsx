@@ -123,7 +123,8 @@ const AdmissionDetail = () => {
   // receipt to it (receipt_kind='misc'). Empty for installment-mode —
   // the per-slot rows already cover the course amount end-to-end.
   const fullModeCourseBalance = useMemo(() => {
-    if (data?.mode_of_payment !== 'Full') return null;
+    // Full and Lumpsum both have no installment plan.
+    if (!data?.mode_of_payment || data.mode_of_payment === 'Installment') return null;
     const total = Number(data?.total_fees || 0);
     if (!Number.isFinite(total) || total <= 0) return null;
     const reg = offerRegistration || 0;
@@ -209,9 +210,12 @@ const AdmissionDetail = () => {
   // 'misc' receipt as the course-balance payment. (No DB enum dedicated
   // to this yet — misc covers it cleanly.) MUST live above the early
   // returns so the hook order stays stable across loading → ready.
+  // Also settled when receipts already cover the whole course fee (a Pay
+  // in Full student's single payment is receipted as registration).
   const courseBalancePaid = useMemo(
-    () => (data?.receipts || []).find((r) => r.receipt_kind === 'misc') || null,
-    [data?.receipts],
+    () => (data?.receipts || []).find((r) => r.receipt_kind === 'misc')
+      || (Number(data?.total_fees || 0) > 0 && Number(data?.paid_till_date || 0) >= Number(data.total_fees) - 0.01 ? {} : null),
+    [data?.receipts, data?.paid_till_date, data?.total_fees],
   );
 
   if (loading) return <div className="accounts-page"><div className="accounts-empty"><CircularProgress size={20} /></div></div>;
@@ -544,7 +548,9 @@ const AdmissionDetail = () => {
                 const paid = paidIndex.installments[s.installment_no];
                 return (
                   <tr key={s.id || s.installment_no}>
-                    <td>{data.mode_of_payment === 'Full' && installments.length === 1 ? 'Balance (pay in full)' : `Installment ${s.installment_no}`}</td>
+                    <td>{data.mode_of_payment && data.mode_of_payment !== 'Installment'
+                      ? (installments.length === 1 ? 'Balance (lump sum)' : `Balance part ${installments.indexOf(s) + 1}`)
+                      : `Installment ${s.installment_no}`}</td>
                     <td>{fmtDate(s.due_date)}</td>
                     <td style={{ textAlign: 'right' }}>₹ {fmtMoney(s.amount)}</td>
                     <td>
@@ -683,6 +689,7 @@ const AdmissionDetail = () => {
         installments={installments}
         offerRegistration={offerRegistration}
         paidIndex={paidIndex}
+        lumpSum={Boolean(data.mode_of_payment) && data.mode_of_payment !== 'Installment'}
         onClose={() => setReceiptOpen(null)}
         admissionId={id}
         onSaved={() => { setReceiptOpen(null); reload(); }}
@@ -828,7 +835,7 @@ const EditScheduleDialog = ({ open, onClose, onSaved, admissionId, installments,
   );
 };
 
-const AddReceiptDialog = ({ open, onClose, admissionId, onSaved, prefill, installments, offerRegistration, paidIndex }) => {
+const AddReceiptDialog = ({ open, onClose, admissionId, onSaved, prefill, installments, offerRegistration, paidIndex, lumpSum }) => {
   // Init form once per open — re-init when the prefill kind changes (e.g.
   // user clicked "Capture" on a specific slot vs the generic "Add receipt").
   const [form, setForm] = useState(null);
@@ -1046,6 +1053,18 @@ const AddReceiptDialog = ({ open, onClose, admissionId, onSaved, prefill, instal
 
           <TextField label="Date" type="date" size="small" value={form.receipt_date} onChange={(e) => setForm({ ...form, receipt_date: e.target.value })} InputLabelProps={{ shrink: true }} />
           <TextField label="Amount (₹)" type="number" size="small" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} />
+          {(() => {
+            // Lump-sum balance paid in parts: say what happens to the rest.
+            if (!lumpSum || form.receipt_kind !== 'installment' || !form.installment_no) return null;
+            const slot = unpaidSlots.find((x) => Number(x.no) === Number(form.installment_no));
+            const rest = slot ? Math.round((Number(slot.amount) - Number(form.amount || 0)) * 100) / 100 : 0;
+            if (!(Number(form.amount) > 0) || rest <= 0) return null;
+            return (
+              <Alert severity="info" sx={{ py: 0 }}>
+                Partial payment — ₹ {fmtMoney(rest)} stays due on {fmtDate(slot.due_date)}.
+              </Alert>
+            );
+          })()}
           <FormControl size="small">
             <InputLabel id="mode-label" shrink>Mode of payment</InputLabel>
             <Select labelId="mode-label" label="Mode of payment" value={form.mode_of_payment} onChange={(e) => setForm({ ...form, mode_of_payment: e.target.value })}>
@@ -1169,6 +1188,7 @@ export const QuickPaymentDialog = ({ admissionId, prefill, onClose, onSaved }) =
       installments={installments}
       offerRegistration={reg && reg > 0 ? reg : null}
       paidIndex={paidIndex}
+      lumpSum={Boolean(adm?.mode_of_payment) && adm?.mode_of_payment !== 'Installment'}
       admissionId={admissionId}
       onClose={onClose}
       onSaved={onSaved}

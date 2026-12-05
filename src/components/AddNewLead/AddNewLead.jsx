@@ -2706,7 +2706,7 @@ function AdmissionTimelineTab({ leadId }) {
     const ownSchedule = Array.isArray(a.fee_schedule) ? a.fee_schedule : [];
     const feeSchedule = ownSchedule.length
         ? ownSchedule
-        : (a.mode_of_payment !== 'Full' && cascadeInstallments && cascadeInstallments.length ? cascadeInstallments : []);
+        : (a.mode_of_payment !== 'Full' && a.mode_of_payment !== 'Lumpsum' && cascadeInstallments && cascadeInstallments.length ? cascadeInstallments : []);
 
     // Bundle every piece of data the printable view needs so View and
     // Download stay in sync — no chance one drifts from the other.

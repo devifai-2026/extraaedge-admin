@@ -216,7 +216,7 @@ export default function VerifyAdmissionDialog({ open, admissionId, onClose, onCh
                     <tbody>
                       {installments.map((r) => (
                         <tr key={r.id || r.installment_no}>
-                          <td>{data.mode_of_payment === 'Full' && installments.length === 1 ? 'Balance' : r.installment_no}</td>
+                          <td>{data.mode_of_payment && data.mode_of_payment !== 'Installment' ? (installments.length === 1 ? 'Balance' : `Balance ${installments.indexOf(r) + 1}`) : r.installment_no}</td>
                           <td>{fmtDate(r.due_date)}</td>
                           <td style={{ textAlign: 'right' }}>₹ {fmtMoney(r.amount || ZERO)}</td>
                         </tr>

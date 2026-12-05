@@ -421,6 +421,7 @@ const NewAdmission = () => {
                 >
                   <MenuItem value="Installment">Installment</MenuItem>
                   <MenuItem value="Full">Full</MenuItem>
+                  <MenuItem value="Lumpsum">Lump sum</MenuItem>
                 </Select>
               </FormControl>
             </Field>

@@ -39,15 +39,29 @@ const blankEducation = () => ({
   grade_unit: 'percent',
 });
 
-// Pay in Full with money still owed after registration: what's left, and
-// the window the student may pick its due date in. Mirrors the server rule
-// (public-admissions/service.js): not before today, not after the offer's
-// last planned installment (or a year out when the offer has no plan).
+// Payment mode — mirrors resolvePaymentMode in public-admissions/service.js.
+//   Installment — the offer's plan (only when the offer has one)
+//   Full        — the whole course fee now
+//   Lumpsum     — registration now, the rest in one payment by a date
+function resolveMode(offer, requested) {
+  if (requested === 'Full' || requested === 'Lumpsum') return requested;
+  if (requested === 'Installment' && offer?.payment_mode === 'installment') return 'Installment';
+  return offer?.payment_mode === 'installment' ? 'Installment' : 'Lumpsum';
+}
+// What the student pays right now for the chosen mode.
+function payNowAmount(offer, modeOfPayment) {
+  if (!offer) return null;
+  if (resolveMode(offer, modeOfPayment) === 'Full') return Number(offer.course_fees || 0);
+  return offer.pay_now_amount ?? offer.registration_amount;
+}
+
+// Lump sum: what's left after registration, and the window the student may
+// pick its due date in. Mirrors the server rule: not before today, not after
+// the offer's last planned installment (or a year out when it has no plan).
 const ymd = (d) => new Date(d).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 function lumpSumBalance(offer, modeOfPayment) {
   if (!offer) return null;
-  const choseFull = offer.payment_mode !== 'installment' || modeOfPayment === 'Full';
-  if (!choseFull) return null;
+  if (resolveMode(offer, modeOfPayment) !== 'Lumpsum') return null;
   const balance = Math.round((Number(offer.course_fees || 0) - Number(offer.registration_amount || 0)) * 100) / 100;
   if (!(balance > 0)) return null;
   const planned = (Array.isArray(offer.fee_installments) ? offer.fee_installments : [])
@@ -70,7 +84,7 @@ const STAGES = {
 
 const FALLBACK_PRIMARY = '#0F172A';
 const TRAINING_MODES = ['Online', 'Offline', 'Hybrid'];
-const PAYMENT_MODES = ['Installment', 'Full'];
+const PAYMENT_MODES = ['Installment', 'Full', 'Lumpsum'];
 
 export default function PublicAdmission() {
   const { token } = useParams();
@@ -121,10 +135,10 @@ export default function PublicAdmission() {
           // change it on the form. Stored values are 'Full' (one-time)
           // or 'Installment'. UI labels say "Pay in Full" / "Pay in
           // Installments" for clarity.
-          mode_of_payment: offer?.payment_mode === 'full' ? 'Full' : 'Installment',
+          mode_of_payment: resolveMode(offer, null),
           // Due date for the remaining fees when paying in full; seeded
           // with the offer's first upcoming installment date.
-          balance_due_date: lumpSumBalance(offer, 'Full')?.suggested || '',
+          balance_due_date: lumpSumBalance(offer, 'Lumpsum')?.suggested || '',
           photo_r2_key: null,
           // Registration-amount payment proof. The student pays into the
           // account the accounts team bound to this link and proves it
@@ -691,7 +705,8 @@ export default function PublicAdmission() {
           >
             <PaymentSection
               account={prefill?.payment_account}
-              registrationAmount={prefill?.offer?.pay_now_amount ?? prefill?.offer?.registration_amount}
+              registrationAmount={payNowAmount(prefill?.offer, form.mode_of_payment)}
+              payingInFull={resolveMode(prefill?.offer, form.mode_of_payment) === 'Full'}
               accent={accent}
               token={token}
               isNarrow={isNarrow}
@@ -1017,23 +1032,18 @@ function FeesOfferSection({ offer, accent, isNarrow, modeOfPayment, onChangeMode
           when the offer has an installment plan to opt out of). */}
       <GridRow cols={isNarrow ? 1 : 2}>
         <ReadOnlyField label="Course Fees" value={fmtMoney(offer.course_fees)} accent={accent} />
-        {offerHasInstallments ? (
-          <FieldSelect
-            label="Mode of Payment"
-            required
-            value={modeOfPayment || 'Installment'}
-            onChange={(e) => onChangeModeOfPayment?.(e.target.value)}
-            accent={accent}
-            options={[
-              { value: 'Full', label: 'Pay in Full' },
-              { value: 'Installment', label: 'Pay in Installments' },
-            ]}
-          />
-        ) : (
-          // Offer is Full-only — no installment plan to pick into, so
-          // we keep this read-only to avoid implying a choice exists.
-          <ReadOnlyField label="Mode of Payment" value="Pay in Full" accent={accent} />
-        )}
+        <FieldSelect
+          label="Mode of Payment"
+          required
+          value={resolveMode(offer, modeOfPayment)}
+          onChange={(e) => onChangeModeOfPayment?.(e.target.value)}
+          accent={accent}
+          options={[
+            ...(offerHasInstallments ? [{ value: 'Installment', label: 'Pay in Installments' }] : []),
+            { value: 'Full', label: `Pay in Full (₹${fmtMoney(offer.course_fees)} now)` },
+            { value: 'Lumpsum', label: 'Lump sum (registration now, rest later)' },
+          ]}
+        />
       </GridRow>
 
       {/* Registration row — only shown when there's a non-zero registration */}
@@ -1051,7 +1061,13 @@ function FeesOfferSection({ offer, accent, isNarrow, modeOfPayment, onChangeMode
         </Box>
       )}
 
-      {/* Pay in Full with a balance still owed: show what's left and ask
+      {resolveMode(offer, modeOfPayment) === 'Full' && (
+        <Box sx={{ mt: 1.5, fontSize: 13, color: '#166534', background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 1.5, p: 1.5 }}>
+          You'll pay the full course fee of {fmtMoney(offer.course_fees)} now — nothing left to pay later.
+        </Box>
+      )}
+
+      {/* Lump sum with a balance still owed: show what's left and ask
           when it will be paid. Saved as the admission's single scheduled
           payment so the receipt, reminders and portal all show it. */}
       {lump && (
@@ -1069,7 +1085,7 @@ function FeesOfferSection({ offer, accent, isNarrow, modeOfPayment, onChangeMode
             />
           </GridRow>
           <Box sx={{ mt: 1, fontSize: 12, color: '#64748b' }}>
-            Pay the remaining {fmtMoney(lump.balance)} in one go by this date (latest {fmtDate(lump.max)}).
+            Pay the remaining {fmtMoney(lump.balance)} by this date (latest {fmtDate(lump.max)}). You can pay it in parts before then.
           </Box>
         </Box>
       )}
@@ -1137,7 +1153,7 @@ function PayCopyRow({ label, value, accent, onCopy }) {
 // student's required proof (screenshot + UTR). The account details are
 // display-only; the student pays into them off-platform and proves it.
 function PaymentSection({
-  account, registrationAmount, accent, token, isNarrow,
+  account, registrationAmount, payingInFull, accent, token, isNarrow,
   proofKey, utr, onUtrChange, onPick, onClear, upload, onCopyToast,
 }) {
   const uploading = Boolean(upload?.active);
@@ -1179,7 +1195,7 @@ function PaymentSection({
             border: `1px solid ${withAlpha(accent, 0.35)}`, background: withAlpha(accent, 0.06),
             display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 1, flexWrap: 'wrap',
           }}>
-            <Box sx={{ fontSize: 13, fontWeight: 600, color: '#475569' }}>Amount to pay now (Registration)</Box>
+            <Box sx={{ fontSize: 13, fontWeight: 600, color: '#475569' }}>Amount to pay now ({payingInFull ? 'Full course fee' : 'Registration'})</Box>
             <Box sx={{ fontSize: 22, fontWeight: 800, color: accent }}>{fmtMoney(registrationAmount)}</Box>
           </Box>
         )}
