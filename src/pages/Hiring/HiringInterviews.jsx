@@ -85,6 +85,11 @@ export default function HiringInterviews() {
   const [statuses, setStatuses] = useState([]);
   const [positions, setPositions] = useState([]);
   const [candidates, setCandidates] = useState([]);
+  // Typed text in the candidate picker; searched server-side so any
+  // candidate is reachable, not just a preloaded first page.
+  const [candQuery, setCandQuery] = useState('');
+  const [candLoading, setCandLoading] = useState(false);
+  const [pickedCand, setPickedCand] = useState(null);
   const [rounds, setRounds] = useState([]);
   // Everyone in the tenant — anyone can be invited onto a panel, not just HR.
   const [users, setUsers] = useState([]);
@@ -108,10 +113,26 @@ export default function HiringInterviews() {
   useEffect(() => {
     hiringApi.statuses().then((r) => setStatuses(r?.data || [])).catch(() => {});
     hiringApi.positions().then((r) => setPositions(r?.data || [])).catch(() => {});
-    hiringApi.candidates({ limit: 200 }).then((r) => setCandidates(r?.data || [])).catch(() => {});
     hiringApi.rounds().then((r) => setRounds(r?.data || [])).catch(() => {});
     usersApi.options().then((r) => setUsers(r?.data || [])).catch(() => {});
   }, []);
+
+  // Search candidates on the server while the schedule dialog is open
+  // (debounced). Re-runs on every open, so newly added candidates show up.
+  const pickerOpen = !!form && !form.id;
+  useEffect(() => {
+    if (!pickerOpen) return undefined;
+    let cancelled = false;
+    setCandLoading(true);
+    const t = setTimeout(() => {
+      const q = candQuery.trim();
+      hiringApi.candidates({ limit: 50, ...(q ? { q } : {}) })
+        .then((r) => { if (!cancelled) setCandidates(r?.data || []); })
+        .catch(() => { if (!cancelled) setCandidates([]); })
+        .finally(() => { if (!cancelled) setCandLoading(false); });
+    }, 250);
+    return () => { cancelled = true; clearTimeout(t); };
+  }, [pickerOpen, candQuery]);
 
   // Interview-applicable statuses only — a candidate-only outcome like
   // "Location issue" is not an interview result.
@@ -191,7 +212,10 @@ export default function HiringInterviews() {
             </Button>
             <Button
               size="small" startIcon={<AddIcon />} variant="contained"
-              onClick={() => setForm({ candidate_id: '', scheduled_at: '', mode: '', status_id: '', remark_1: '' })}
+              onClick={() => {
+                setCandQuery(''); setPickedCand(null);
+                setForm({ candidate_id: '', scheduled_at: '', mode: '', status_id: '', remark_1: '' });
+              }}
               sx={{ textTransform: 'none', bgcolor: '#E87B2F' }}
             >
               Schedule interview
@@ -299,10 +323,16 @@ export default function HiringInterviews() {
             ) : (
               <Autocomplete
                 size="small"
-                options={candidates}
+                options={pickedCand && !candidates.some((c) => c.id === pickedCand.id)
+                  ? [pickedCand, ...candidates] : candidates}
+                value={pickedCand}
+                loading={candLoading}
+                filterOptions={(x) => x}
+                noOptionsText={candQuery.trim() ? 'No matching candidates' : 'Type to search'}
                 getOptionLabel={(o) => `${o.name}${o.phone ? ` · ${o.phone}` : ''}`}
                 isOptionEqualToValue={(o, v) => o.id === v.id}
-                onChange={(_e, v) => setForm({ ...form, candidate_id: v?.id || '' })}
+                onInputChange={(_e, v, reason) => { if (reason === 'input' || reason === 'clear') setCandQuery(v); }}
+                onChange={(_e, v) => { setPickedCand(v); setForm({ ...form, candidate_id: v?.id || '' }); }}
                 renderInput={(p) => <TextField {...p} label="Candidate *" />}
               />
             )}
