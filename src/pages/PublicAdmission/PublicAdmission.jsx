@@ -39,37 +39,70 @@ const blankEducation = () => ({
   grade_unit: 'percent',
 });
 
-// Payment mode — mirrors resolvePaymentMode in public-admissions/service.js.
+// Payment mode — mirrors public-admissions/service.js + admissions/payment-plan.js.
 //   Installment — the offer's plan (only when the offer has one)
-//   Full        — the whole course fee now
-//   Lumpsum     — registration now, the rest in one payment by a date
+//   Full        — whole course fee now, OR registration now + the rest in
+//                 one payment by a date (full_timing 'now' | 'later')
+//   Lumpsum     — registration now, the rest split into 2–4 dated parts
 function resolveMode(offer, requested) {
   if (requested === 'Full' || requested === 'Lumpsum') return requested;
   if (requested === 'Installment' && offer?.payment_mode === 'installment') return 'Installment';
   return offer?.payment_mode === 'installment' ? 'Installment' : 'Lumpsum';
 }
-// What the student pays right now for the chosen mode.
-function payNowAmount(offer, modeOfPayment) {
+// What the student pays right now for the chosen plan.
+function payNowAmount(offer, modeOfPayment, fullTiming) {
   if (!offer) return null;
-  if (resolveMode(offer, modeOfPayment) === 'Full') return Number(offer.course_fees || 0);
+  if (resolveMode(offer, modeOfPayment) === 'Full' && fullTiming === 'now') return Number(offer.course_fees || 0);
   return offer.pay_now_amount ?? offer.registration_amount;
 }
 
-// Lump sum: what's left after registration, and the window the student may
-// pick its due date in. Mirrors the server rule: not before today, not after
-// the offer's last planned installment (or a year out when it has no plan).
+// What's left after registration, and the window its due dates may fall in:
+// not before today, not after the offer's last planned installment (or a
+// year out when the offer has no plan). Same rule as the server.
 const ymd = (d) => new Date(d).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
-function lumpSumBalance(offer, modeOfPayment) {
+const round2 = (n) => Math.round(Number(n) * 100) / 100;
+function balanceWindow(offer) {
   if (!offer) return null;
-  if (resolveMode(offer, modeOfPayment) !== 'Lumpsum') return null;
-  const balance = Math.round((Number(offer.course_fees || 0) - Number(offer.registration_amount || 0)) * 100) / 100;
+  const balance = round2(Number(offer.course_fees || 0) - Number(offer.registration_amount || 0));
   if (!(balance > 0)) return null;
   const planned = (Array.isArray(offer.fee_installments) ? offer.fee_installments : [])
     .filter((r) => r && r.due_date).map((r) => ymd(r.due_date)).sort();
   const today = ymd(Date.now());
   const max = planned.length ? planned[planned.length - 1] : ymd(Date.now() + 365 * 24 * 3600 * 1000);
-  const firstFuture = planned.find((d) => d >= today) || null;
-  return { balance, min: today, max, suggested: firstFuture };
+  const future = planned.filter((d) => d >= today);
+  return { balance, min: today, max, planned: future };
+}
+// Split the balance into n equal parts (the last part absorbs rounding),
+// reusing any dates already picked.
+function splitEven(balance, n, prev = []) {
+  const each = Math.floor((balance / n) * 100) / 100;
+  return Array.from({ length: n }, (_, k) => ({
+    amount: String(k === n - 1 ? round2(balance - each * (n - 1)) : each),
+    due_date: prev[k]?.due_date || '',
+  }));
+}
+// Problems with the chosen plan, as short messages for the submit check.
+function planProblems(offer, form) {
+  const mode = resolveMode(offer, form.mode_of_payment);
+  const win = balanceWindow(offer);
+  if (!win || mode === 'Installment') return [];
+  const inRange = (d) => d >= win.min && d <= win.max;
+  if (mode === 'Full') {
+    if (form.full_timing === 'now') return [];
+    if (!form.balance_due_date) return ['Remaining fees due date'];
+    return inRange(form.balance_due_date) ? [] : [`Remaining fees due date (between ${win.min} and ${win.max})`];
+  }
+  const parts = form.lumpsum_parts || [];
+  const out = [];
+  if (parts.length < 2) out.push('Lump sum: at least 2 parts');
+  parts.forEach((p, k) => {
+    if (!(Number(p.amount) > 0)) out.push(`Lump sum part ${k + 1} amount`);
+    if (!p.due_date) out.push(`Lump sum part ${k + 1} due date`);
+    else if (!inRange(p.due_date)) out.push(`Lump sum part ${k + 1} date (between ${win.min} and ${win.max})`);
+  });
+  const sum = round2(parts.reduce((a, p) => a + (Number(p.amount) || 0), 0));
+  if (Math.abs(sum - win.balance) > 0.01) out.push(`Lump sum parts must add up to ${win.balance} (now ${sum})`);
+  return out;
 }
 
 const STAGES = {
@@ -138,7 +171,13 @@ export default function PublicAdmission() {
           mode_of_payment: resolveMode(offer, null),
           // Due date for the remaining fees when paying in full; seeded
           // with the offer's first upcoming installment date.
-          balance_due_date: lumpSumBalance(offer, 'Lumpsum')?.suggested || '',
+          full_timing: 'later',
+          balance_due_date: balanceWindow(offer)?.planned[0] || '',
+          lumpsum_parts: (() => {
+            const w = balanceWindow(offer);
+            if (!w) return [];
+            return splitEven(w.balance, 2, [{ due_date: w.planned[0] || '' }, { due_date: w.planned[w.planned.length - 1] || '' }]);
+          })(),
           photo_r2_key: null,
           // Registration-amount payment proof. The student pays into the
           // account the accounts team bound to this link and proves it
@@ -281,13 +320,7 @@ export default function PublicAdmission() {
     // student-editable but always seeded from the offer, so it can't be
     // missing either. No client-side validation needed for either.
     if (!form.photo_r2_key) missing.push('Photo');
-    const lump = lumpSumBalance(prefill?.offer, form.mode_of_payment);
-    if (lump) {
-      if (!form.balance_due_date) missing.push('Remaining fees due date');
-      else if (form.balance_due_date < lump.min || form.balance_due_date > lump.max) {
-        missing.push(`Remaining fees due date (between ${lump.min} and ${lump.max})`);
-      }
-    }
+    missing.push(...planProblems(prefill?.offer, form));
     // Registration payment proof — both the screenshot and the UTR /
     // reference number are mandatory (backend enforces the same).
     if (!form.payment_proof_r2_key) missing.push('Payment screenshot');
@@ -321,7 +354,12 @@ export default function PublicAdmission() {
         center_id: form.center_id || undefined,
         total_fees: Number(form.total_fees),
         mode_of_payment: form.mode_of_payment || null,
-        balance_due_date: lumpSumBalance(prefill?.offer, form.mode_of_payment) ? (form.balance_due_date || null) : null,
+        ...(() => {
+          const m = resolveMode(prefill?.offer, form.mode_of_payment);
+          if (m === 'Full') return { full_timing: form.full_timing, balance_due_date: form.full_timing === 'later' ? (form.balance_due_date || null) : null };
+          if (m === 'Lumpsum') return { lumpsum_parts: (form.lumpsum_parts || []).map((p) => ({ amount: Number(p.amount), due_date: p.due_date })) };
+          return {};
+        })(),
         photo_r2_key: form.photo_r2_key || null,
         // Registration-amount payment proof + the account the link was
         // bound to (chosen by the accounts team at link-generation time).
@@ -688,8 +726,8 @@ export default function PublicAdmission() {
             isNarrow={isNarrow}
             modeOfPayment={form.mode_of_payment}
             onChangeModeOfPayment={(v) => setForm((p) => ({ ...p, mode_of_payment: v }))}
-            balanceDueDate={form.balance_due_date}
-            onChangeBalanceDueDate={(v) => setForm((p) => ({ ...p, balance_due_date: v }))}
+            plan={form}
+            onPlanChange={(patch) => setForm((p) => ({ ...p, ...patch }))}
           />
 
           <Divider />
@@ -705,8 +743,8 @@ export default function PublicAdmission() {
           >
             <PaymentSection
               account={prefill?.payment_account}
-              registrationAmount={payNowAmount(prefill?.offer, form.mode_of_payment)}
-              payingInFull={resolveMode(prefill?.offer, form.mode_of_payment) === 'Full'}
+              registrationAmount={payNowAmount(prefill?.offer, form.mode_of_payment, form.full_timing)}
+              payingInFull={resolveMode(prefill?.offer, form.mode_of_payment) === 'Full' && form.full_timing === 'now'}
               accent={accent}
               token={token}
               isNarrow={isNarrow}
@@ -993,7 +1031,7 @@ function PhotoSlot({ accent, token, r2_key, onPick, onClear, upload }) {
 // the product spec screenshot: course fees + mode on top, then a
 // registration row, then a 4-column installments table when applicable.
 // All values come from the BE-resolved `offer` payload; no inputs.
-function FeesOfferSection({ offer, accent, isNarrow, modeOfPayment, onChangeModeOfPayment, balanceDueDate, onChangeBalanceDueDate }) {
+function FeesOfferSection({ offer, accent, isNarrow, modeOfPayment, onChangeModeOfPayment, plan = {}, onPlanChange }) {
   if (!offer) {
     // Defensive: BE refuses to mint a link without an offer, so this
     // branch shouldn't happen — but render a graceful note rather than
@@ -1014,7 +1052,11 @@ function FeesOfferSection({ offer, accent, isNarrow, modeOfPayment, onChangeMode
   // plan AND the student opted into it. Picking "Pay in Full" hides
   // the schedule (mirrors the BE drop on submit).
   const showInstallments = offerHasInstallments && studentInstallment;
-  const lump = lumpSumBalance(offer, modeOfPayment);
+  const mode = resolveMode(offer, modeOfPayment);
+  const win = balanceWindow(offer);
+  const parts = plan.lumpsum_parts || [];
+  const partsSum = round2(parts.reduce((a, p) => a + (Number(p.amount) || 0), 0));
+  const setPart = (k, key, v) => onPlanChange?.({ lumpsum_parts: parts.map((p, j) => (j === k ? { ...p, [key]: v } : p)) });
   const fmtMoney = (n) => (n != null ? Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 }) : '—');
   const fmtDate = (v) => {
     if (!v) return '—';
@@ -1040,8 +1082,8 @@ function FeesOfferSection({ offer, accent, isNarrow, modeOfPayment, onChangeMode
           accent={accent}
           options={[
             ...(offerHasInstallments ? [{ value: 'Installment', label: 'Pay in Installments' }] : []),
-            { value: 'Full', label: `Pay in Full (₹${fmtMoney(offer.course_fees)} now)` },
-            { value: 'Lumpsum', label: 'Lump sum (registration now, rest later)' },
+            { value: 'Full', label: 'Pay in Full' },
+            { value: 'Lumpsum', label: 'Lump sum (pay the rest in parts)' },
           ]}
         />
       </GridRow>
@@ -1061,31 +1103,71 @@ function FeesOfferSection({ offer, accent, isNarrow, modeOfPayment, onChangeMode
         </Box>
       )}
 
-      {resolveMode(offer, modeOfPayment) === 'Full' && (
-        <Box sx={{ mt: 1.5, fontSize: 13, color: '#166534', background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 1.5, p: 1.5 }}>
-          You'll pay the full course fee of {fmtMoney(offer.course_fees)} now — nothing left to pay later.
+      {/* Pay in Full: whole fee now, or registration now + the rest in one
+          payment by a date. */}
+      {mode === 'Full' && win && (
+        <Box sx={{ mt: 1.5, p: 2, borderRadius: 1.5, border: `1px solid ${withAlpha(accent, 0.35)}`, background: withAlpha(accent, 0.04) }}>
+          <FieldSelect
+            label="When will you pay?"
+            required
+            value={plan.full_timing || 'later'}
+            onChange={(e) => onPlanChange?.({ full_timing: e.target.value })}
+            accent={accent}
+            options={[
+              { value: 'later', label: `Registration now, remaining ${fmtMoney(win.balance)} in one payment later` },
+              { value: 'now', label: `Whole course fee ${fmtMoney(offer.course_fees)} now` },
+            ]}
+          />
+          {plan.full_timing !== 'now' && (
+            <Box sx={{ mt: 2 }}>
+              <GridRow cols={isNarrow ? 1 : 2}>
+                <ReadOnlyField label="Remaining Amount (after registration)" value={fmtMoney(win.balance)} accent={accent} />
+                <FieldDate
+                  label="Remaining Fees Due Date"
+                  required
+                  value={plan.balance_due_date}
+                  onChange={(e) => onPlanChange?.({ balance_due_date: e.target.value })}
+                  accent={accent}
+                  min={win.min}
+                  max={win.max}
+                />
+              </GridRow>
+              <Box sx={{ mt: 1, fontSize: 12, color: '#64748b' }}>Latest allowed date: {fmtDate(win.max)}.</Box>
+            </Box>
+          )}
         </Box>
       )}
 
-      {/* Lump sum with a balance still owed: show what's left and ask
-          when it will be paid. Saved as the admission's single scheduled
-          payment so the receipt, reminders and portal all show it. */}
-      {lump && (
+      {/* Lump sum: the remaining fees split into 2–4 dated parts. Saved as
+          the admission's schedule, so receipts, the pay schedule and the
+          student portal all show each part. */}
+      {mode === 'Lumpsum' && win && (
         <Box sx={{ mt: 1.5, p: 2, borderRadius: 1.5, border: `1px solid ${withAlpha(accent, 0.35)}`, background: withAlpha(accent, 0.04) }}>
-          <GridRow cols={isNarrow ? 1 : 2}>
-            <ReadOnlyField label="Remaining Amount (after registration)" value={fmtMoney(lump.balance)} accent={accent} />
-            <FieldDate
-              label="Remaining Fees Due Date"
-              required
-              value={balanceDueDate}
-              onChange={(e) => onChangeBalanceDueDate?.(e.target.value)}
-              accent={accent}
-              min={lump.min}
-              max={lump.max}
-            />
-          </GridRow>
-          <Box sx={{ mt: 1, fontSize: 12, color: '#64748b' }}>
-            Pay the remaining {fmtMoney(lump.balance)} by this date (latest {fmtDate(lump.max)}). You can pay it in parts before then.
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1, mb: 1.5 }}>
+            <Box sx={{ fontSize: 13, fontWeight: 600, color: '#374151' }}>
+              Remaining after registration: {fmtMoney(win.balance)}
+            </Box>
+            <Box sx={{ display: 'flex', gap: 1 }}>
+              {[2, 3, 4].map((n) => (
+                <Button key={n} size="small" variant={parts.length === n ? 'contained' : 'outlined'} disableElevation
+                  onClick={() => onPlanChange?.({ lumpsum_parts: splitEven(win.balance, n, parts) })}
+                  sx={{ textTransform: 'none', minWidth: 0, px: 1.25, ...(parts.length === n ? { bgcolor: accent } : { color: accent, borderColor: accent }) }}>
+                  {n === 2 ? '50% / 50%' : `${n} equal parts`}
+                </Button>
+              ))}
+            </Box>
+          </Box>
+          {parts.map((p, k) => (
+            <Box key={k} sx={{ display: 'grid', gridTemplateColumns: isNarrow ? '1fr 1fr' : '90px 1fr 1fr', gap: 1.5, alignItems: 'center', mb: 1.5 }}>
+              {!isNarrow && <Box sx={{ fontSize: 13, fontWeight: 600, color: '#374151' }}>Part {k + 1}</Box>}
+              <FieldInput label={`Amount${isNarrow ? ` (part ${k + 1})` : ''}`} type="number" value={p.amount} onChange={(e) => setPart(k, 'amount', e.target.value)} accent={accent} required />
+              <FieldDate label="Due date" value={p.due_date} onChange={(e) => setPart(k, 'due_date', e.target.value)} accent={accent} min={win.min} max={win.max} required />
+            </Box>
+          ))}
+          <Box sx={{ fontSize: 12, color: Math.abs(partsSum - win.balance) > 0.01 ? '#b91c1c' : '#64748b' }}>
+            {Math.abs(partsSum - win.balance) > 0.01
+              ? `Parts add up to ${fmtMoney(partsSum)} — they must add up to ${fmtMoney(win.balance)}.`
+              : `Parts add up to ${fmtMoney(win.balance)}. Latest allowed date: ${fmtDate(win.max)}.`}
           </Box>
         </Box>
       )}

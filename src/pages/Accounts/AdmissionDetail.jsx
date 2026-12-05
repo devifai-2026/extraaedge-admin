@@ -61,6 +61,7 @@ const AdmissionDetail = () => {
   const [error, setError] = useState('');
   const [receiptOpen, setReceiptOpen] = useState(null); // null | {kind, installment_no?, suggestedAmount?}
   const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [planOpen, setPlanOpen] = useState(false);
   const [verifyOpen, setVerifyOpen] = useState(false);
   const [toast, setToast] = useState(null);
   const [photoUrl, setPhotoUrl] = useState(null);
@@ -448,6 +449,11 @@ const AdmissionDetail = () => {
           right={
             <div style={{ display: 'flex', gap: 8 }}>
               {canSeeMoney && (
+                <Button onClick={() => setPlanOpen(true)} variant="outlined" sx={{ textTransform: 'none' }}>
+                  Change payment plan
+                </Button>
+              )}
+              {canSeeMoney && (
                 <Button startIcon={<EditIcon />} onClick={() => setScheduleOpen(true)} variant="outlined" sx={{ textTransform: 'none' }}>
                   Edit schedule
                 </Button>
@@ -695,6 +701,16 @@ const AdmissionDetail = () => {
         onSaved={() => { setReceiptOpen(null); reload(); }}
       />
 
+      <ChangePlanDialog
+        open={planOpen}
+        admission={data}
+        installments={installments}
+        paidIndex={paidIndex}
+        registration={offerRegistration || 0}
+        onClose={() => setPlanOpen(false)}
+        onSaved={() => { setPlanOpen(false); setToast({ severity: 'success', text: 'Payment plan changed.' }); reload(); }}
+      />
+
       <EditScheduleDialog
         open={scheduleOpen}
         admissionId={id}
@@ -748,6 +764,96 @@ const KV = ({ label, value, fullSpan }) => (
 );
 
 const MODES = ['cash', 'online', 'cheque', 'upi', 'card'];
+
+// Switch a student's plan after admission — e.g. from installments to paying
+// the rest in full, or in 2–4 lump-sum parts (50% / 50%). Paid installments
+// are kept; the unpaid ones are replaced by the new parts, which must add up
+// to what's still owed on the schedule. Mirrors changePaymentPlan on the BE.
+const ChangePlanDialog = ({ open, onClose, onSaved, admission, installments, paidIndex, registration }) => {
+  const [mode, setMode] = useState('Full');
+  const [parts, setParts] = useState([]);
+  const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState('');
+  const keptPaid = installments.filter((s) => paidIndex?.installments?.[s.installment_no]);
+  const misc = (admission?.receipts || []).filter((r) => r.receipt_kind === 'misc').reduce((a, r) => a + Number(r.amount || 0), 0);
+  const target = Math.round((Number(admission?.total_fees || 0) - Number(registration || 0)
+    - keptPaid.reduce((a, s) => a + Number(s.amount || 0), 0) - misc) * 100) / 100;
+  const even = (n, prev = []) => {
+    const each = Math.floor((target / n) * 100) / 100;
+    return Array.from({ length: n }, (_, k) => ({
+      amount: String(k === n - 1 ? Math.round((target - each * (n - 1)) * 100) / 100 : each),
+      due_date: prev[k]?.due_date || '',
+    }));
+  };
+  useEffect(() => {
+    if (!open) return;
+    setErr(''); setMode('Full');
+    setParts(target > 0 ? [{ amount: String(target), due_date: '' }] : []);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+  const pickMode = (m) => { setMode(m); setParts(m === 'Full' ? [{ amount: String(target), due_date: parts[0]?.due_date || '' }] : even(2, parts)); };
+  const sum = Math.round(parts.reduce((a, p) => a + (Number(p.amount) || 0), 0) * 100) / 100;
+  const setPart = (k, key) => (e) => setParts((ps) => ps.map((p, j) => (j === k ? { ...p, [key]: e.target.value } : p)));
+  const save = async () => {
+    setErr('');
+    if (parts.some((p) => !p.due_date || !(Number(p.amount) > 0))) { setErr('Every part needs an amount and a due date.'); return; }
+    if (Math.abs(sum - target) > 0.01) { setErr(`Parts must add up to ₹ ${fmtMoney(target)}.`); return; }
+    setSaving(true);
+    try {
+      await admissionsApi.changePaymentPlan(admission.id, { mode, parts: parts.map((p) => ({ amount: Number(p.amount), due_date: p.due_date })) });
+      onSaved?.();
+    } catch (e) { setErr(e?.message || 'Could not change the plan.'); } finally { setSaving(false); }
+  };
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  return (
+    <Dialog open={open} onClose={saving ? undefined : onClose} maxWidth="sm" fullWidth>
+      <DialogTitle>Change payment plan</DialogTitle>
+      <DialogContent dividers>
+        {target <= 0 ? (
+          <Alert severity="info">Nothing is left to schedule — the fees are already covered.</Alert>
+        ) : (
+          <>
+            <div style={{ fontSize: 12.5, color: '#475569', marginBottom: 12 }}>
+              Current plan: <b>{admission?.mode_of_payment === 'Lumpsum' ? 'Lump sum' : admission?.mode_of_payment || '—'}</b>
+              {keptPaid.length ? ` · ${keptPaid.length} paid installment${keptPaid.length > 1 ? 's' : ''} kept` : ''}
+              {' '}· Remaining to schedule <b>₹ {fmtMoney(target)}</b>
+            </div>
+            <RadioGroup row value={mode} onChange={(e) => pickMode(e.target.value)} sx={{ mb: 1 }}>
+              <FormControlLabel value="Full" control={<Radio size="small" />} label="Pay in Full (one payment)" />
+              <FormControlLabel value="Lumpsum" control={<Radio size="small" />} label="Lump sum (2–4 parts)" />
+            </RadioGroup>
+            {mode === 'Lumpsum' && (
+              <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
+                {[2, 3, 4].map((n) => (
+                  <Button key={n} size="small" variant={parts.length === n ? 'contained' : 'outlined'} disableElevation onClick={() => setParts(even(n, parts))} sx={{ textTransform: 'none' }}>
+                    {n === 2 ? '50% / 50%' : `${n} equal parts`}
+                  </Button>
+                ))}
+              </div>
+            )}
+            {parts.map((p, k) => (
+              <div key={k} style={{ display: 'grid', gridTemplateColumns: '70px 1fr 1fr', gap: 8, alignItems: 'center', marginBottom: 10 }}>
+                <div style={{ fontSize: 13, fontWeight: 600 }}>{mode === 'Full' ? 'Balance' : `Part ${k + 1}`}</div>
+                <TextField size="small" type="number" label="Amount (₹)" value={p.amount} onChange={setPart(k, 'amount')} disabled={mode === 'Full'} />
+                <TextField size="small" type="date" label="Due date" InputLabelProps={{ shrink: true }} inputProps={{ min: today }} value={p.due_date} onChange={setPart(k, 'due_date')} />
+              </div>
+            ))}
+            {mode === 'Lumpsum' && Math.abs(sum - target) > 0.01 && (
+              <Alert severity="warning" sx={{ mt: 1 }}>Parts add up to ₹ {fmtMoney(sum)} — they must add up to ₹ {fmtMoney(target)}.</Alert>
+            )}
+          </>
+        )}
+        {err && <Alert severity="error" sx={{ mt: 1.5 }}>{err}</Alert>}
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose} disabled={saving} sx={{ textTransform: 'none' }}>Cancel</Button>
+        <Button variant="contained" onClick={save} disabled={saving || target <= 0} sx={{ textTransform: 'none' }}>
+          {saving ? <CircularProgress size={18} /> : 'Save plan'}
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
+};
 
 // Edit the admission's payment schedule: due dates + amounts. Used to set
 // the remaining-fees due date for Pay in Full students, and to move dates

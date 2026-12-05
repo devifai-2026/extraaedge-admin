@@ -729,6 +729,8 @@ export const admissionsApi = {
   get: (id) => api.get(`/admissions/${id}`),
   create: (body) => api.post('/admissions', body),
   update: (id, body) => api.put(`/admissions/${id}`, body),
+  // Switch to Pay in Full / Lump sum; unpaid installments are replaced.
+  changePaymentPlan: (id, body) => api.post(`/admissions/${id}/payment-plan`, body),
   delete: (id) => api.delete(`/admissions/${id}`),
 
   // Status transitions
