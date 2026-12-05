@@ -5,22 +5,32 @@ import { Box, Table, TableHead, TableRow, TableCell, TableBody } from '@mui/mate
 import InsightsIcon from '@mui/icons-material/InsightsOutlined';
 import { placementApi } from '../../lib/endpoints';
 import { PageHeader, Card, EmptyState, Badge, Skeleton } from '../../lib/lmsUi';
+import DateRangeFilter from '../../components/DateRangeFilter/DateRangeFilter';
+import { useDateRangeParams } from '../../components/DateRangeFilter/useDateRangeParams';
 
 const kindTone = (k) => (k === 'success' ? 'success' : k === 'rejected' ? 'danger' : 'info');
 
 export default function PlacementAnalytics() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const { range, setRange, params, active } = useDateRangeParams();
 
-  useEffect(() => { placementApi.analytics().then((r) => setData(r?.data ?? r)).catch(() => {}).finally(() => setLoading(false)); }, []);
+  useEffect(() => {
+    placementApi.analytics(params).then((r) => setData(r?.data ?? r)).catch(() => {}).finally(() => setLoading(false));
+  }, [params]);
 
-  if (loading) return <Box sx={{ p: 3, maxWidth: 900, mx: 'auto' }}><Card><Skeleton h={18} w="40%" /></Card></Box>;
+  if (loading && !data) return <Box sx={{ p: 3, maxWidth: 900, mx: 'auto' }}><Card><Skeleton h={18} w="40%" /></Card></Box>;
   const { funnel = [], by_company: byCompany = [], avg_ctc: avgCtc, offers_with_ctc: offersWithCtc } = data || {};
   const maxFunnel = Math.max(1, ...funnel.map((f) => f.count || 0));
 
   return (
     <Box sx={{ p: 3, maxWidth: 900, mx: 'auto' }}>
-      <PageHeader title="Placement Analytics" subtitle="Pipeline funnel, company-wise placements, and offered CTC." icon={InsightsIcon} />
+      <PageHeader
+        title="Placement Analytics"
+        subtitle={active ? 'Applications created in the selected period.' : 'Pipeline funnel, company-wise placements, and offered CTC.'}
+        icon={InsightsIcon}
+        right={<DateRangeFilter range={range} setRange={setRange} />}
+      />
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12, marginBottom: 18 }}>
         <Card style={{ padding: 16 }}>

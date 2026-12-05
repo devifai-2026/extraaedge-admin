@@ -7,6 +7,8 @@ import PeopleIcon from '@mui/icons-material/PeopleAltOutlined';
 import EventIcon from '@mui/icons-material/EventAvailableOutlined';
 import TrendingUpIcon from '@mui/icons-material/TrendingUpOutlined';
 import { hiringApi } from '../../lib/endpoints';
+import DateRangeFilter from '../../components/DateRangeFilter/DateRangeFilter';
+import { useDateRangeParams } from '../../components/DateRangeFilter/useDateRangeParams';
 import {
   PageHeader, Card, StatTile, StatGrid, EmptyState, lmsTokens,
 } from '../../lib/lmsUi';
@@ -18,12 +20,13 @@ export default function HiringDashboard() {
   const [data, setData] = useState(null);
   const [err, setErr] = useState('');
   const navigate = useNavigate();
+  const { range, setRange, params, active } = useDateRangeParams();
 
   useEffect(() => {
-    hiringApi.dashboard()
-      .then((r) => setData(r?.data || null))
+    hiringApi.dashboard(params)
+      .then((r) => { setErr(''); setData(r?.data || null); })
       .catch((e) => setErr(e?.message || 'Could not load'));
-  }, []);
+  }, [params]);
 
   if (err) return <Box sx={{ p: 3 }}><Alert severity="error">{err}</Alert></Box>;
   if (!data) return <Box sx={{ p: 5, textAlign: 'center' }}><CircularProgress /></Box>;
@@ -39,6 +42,7 @@ export default function HiringDashboard() {
         icon={WorkIcon}
         right={(
           <>
+            <DateRangeFilter range={range} setRange={setRange} />
             <Button size="small" variant="outlined" onClick={() => navigate('/hiring/candidates')} sx={{ textTransform: 'none' }}>
               Candidates
             </Button>
@@ -51,17 +55,26 @@ export default function HiringDashboard() {
 
       <StatGrid>
         <StatTile icon={WorkIcon} label="Open positions" value={data.open_positions} sub={`${data.open_seats} seat${data.open_seats === 1 ? '' : 's'} to fill`} />
-        <StatTile icon={PeopleIcon} tint="#2563eb" label="Candidates" value={total} sub="in the pool" />
-        <StatTile icon={TrendingUpIcon} tint="#7c3aed" label="Added" value={data.candidates_30d} sub="last 30 days" />
-        <StatTile icon={EventIcon} tint="#059669" label="Interviews" value={data.interviews_next_7d} sub="next 7 days" />
+        <StatTile icon={PeopleIcon} tint="#2563eb" label="Candidates" value={total} sub={active ? 'added in period' : 'in the pool'} />
+        {active ? (
+          <>
+            <StatTile icon={TrendingUpIcon} tint="#7c3aed" label="Added" value={data.candidates_in_period ?? 0} sub="in period" />
+            <StatTile icon={EventIcon} tint="#059669" label="Interviews" value={data.interviews_in_period ?? 0} sub={`${data.interviews_held_in_period ?? 0} held · in period`} />
+          </>
+        ) : (
+          <>
+            <StatTile icon={TrendingUpIcon} tint="#7c3aed" label="Added" value={data.candidates_30d} sub="last 30 days" />
+            <StatTile icon={EventIcon} tint="#059669" label="Interviews" value={data.interviews_next_7d} sub="next 7 days" />
+          </>
+        )}
       </StatGrid>
 
       <Card title="Pipeline">
         {(!data.by_status || data.by_status.length === 0) ? (
           <EmptyState
             icon="🧑‍💼"
-            title="No candidates yet"
-            text="Add someone by hand, or bulk upload the recruitment sheet."
+            title={active ? 'No candidates in this period' : 'No candidates yet'}
+            text={active ? 'Try a wider date range.' : 'Add someone by hand, or bulk upload the recruitment sheet.'}
           />
         ) : (
           <Box sx={{ display: 'grid', gap: 1.4 }}>

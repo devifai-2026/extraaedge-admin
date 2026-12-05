@@ -2,7 +2,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { useState, useEffect, useRef } from 'react'
 import { colors } from '../../theme/colors'
 import { auth, authApi, notificationsApi, followUpsApi, leadsApi } from '../../lib/endpoints'
-import { connectSocket, onNotification, isSocketConnected } from '../../lib/socket'
+import { connectSocket, onNotification, isSocketConnected, onSocketEvent } from '../../lib/socket'
 import { hasTab, firstAllowedRoute, isRole } from '../../lib/rbac'
 import { resolveAssetUrl } from '../../lib/config'
 import WorkTimer from './WorkTimer'
@@ -177,6 +177,38 @@ function Header() {
         // anchorNotification dep intentionally omitted — we read it directly so
         // counter keeps incrementing while panel is closed and resets on open.
         // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [])
+
+    // Saved notifications + read sync with the mobile apps and other tabs.
+    //  - 'notification:new' = a row saved for me (has message + link). Shown in
+    //    the bell unless the same lead event just arrived on 'notification'.
+    //  - 'notification:read' = read/cleared anywhere; carries the new unread
+    //    count, so the badge matches the app.
+    useEffect(() => {
+        notificationsApi.list({ limit: 1 })
+            .then((r) => { const n = r?.meta?.unread; if (Number.isFinite(n)) setUnreadCount(n) })
+            .catch(() => {})
+        const offNew = onSocketEvent('notification:new', (row) => {
+            if (!row?.id) return
+            const leadId = row.metadata_json?.lead_id
+            const at = row.created_at || new Date().toISOString()
+            let dup = false
+            setLiveEvents((prev) => {
+                dup = Boolean(leadId) && prev.some((e) => !e._row && e.lead_id === leadId
+                    && Math.abs(new Date(e.occurred_at) - new Date(at)) < 15000)
+                if (dup || prev.some((e) => e.id === `n-${row.id}`)) return prev
+                return [{
+                    ...row, id: `n-${row.id}`, notification_id: row.id, _row: true,
+                    occurred_at: at, lead_id: leadId,
+                }, ...prev].slice(0, 50)
+            })
+            setUnreadCount((n) => n + 1)
+        })
+        const offRead = onSocketEvent('notification:read', (evt) => {
+            if (Number.isFinite(evt?.unread)) setUnreadCount(evt.unread)
+            if (evt?.cleared) setLiveEvents((prev) => prev.filter((e) => !e._row))
+        })
+        return () => { offNew(); offRead() }
     }, [])
 
     // Reset unread when user opens the panel.
@@ -479,6 +511,12 @@ function Header() {
                                 }}
                                 onNavigateEvent={(e) => {
                                     setAnchorNotification(null)
+                                    // Saved notification: mark it read (syncs the
+                                    // app's badge/tray) and follow its deep link.
+                                    if (e?._row) {
+                                        notificationsApi.markRead(e.notification_id).catch(() => {})
+                                        if (e.link) { navigate(e.link); return }
+                                    }
                                     // Discount-approval requests go to the approvals tab;
                                     // everything else focuses the related lead.
                                     if (e?.type === 'discount.requested') { navigate('/discount-approvals'); return }
@@ -742,6 +780,7 @@ function NotificationsPopover({ anchor, onClose, liveEvents, followUps, socketLi
     }
 
     const titleFor = (e) => {
+        if (e._row) return e.message
         if (e.type === 'lead.assigned')        return e.payload?.auto ? 'New lead auto-assigned' : 'New lead assigned'
         if (e.type === 'lead.reassigned')      return 'Lead reassigned'
         if (e.type === 'lead.stage_changed')   return 'Lead stage changed'

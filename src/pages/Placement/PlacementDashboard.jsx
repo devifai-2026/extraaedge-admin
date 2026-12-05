@@ -8,13 +8,16 @@ import WorkIcon from '@mui/icons-material/WorkOutlineOutlined';
 import PeopleIcon from '@mui/icons-material/PeopleAltOutlined';
 import { auth } from '../../lib/api';
 import { placementApi } from '../../lib/endpoints';
-import { PageHeader, Card, StatGrid, StatTile, Btn, ACCENT } from '../../lib/lmsUi';
+import { Card, StatGrid, StatTile, Btn, ACCENT } from '../../lib/lmsUi';
+import DateRangeFilter from '../../components/DateRangeFilter/DateRangeFilter';
+import { useDateRangeParams } from '../../components/DateRangeFilter/useDateRangeParams';
 
 export default function PlacementDashboard() {
   const navigate = useNavigate();
   const me = auth.getUser();
   const [c, setC] = useState(null);
-  useEffect(() => { placementApi.counts().then((r) => setC(r?.data ?? r)).catch(() => {}); }, []);
+  const { range, setRange, params, active } = useDateRangeParams();
+  useEffect(() => { placementApi.counts(params).then((r) => setC(r?.data ?? r)).catch(() => {}); }, [params]);
   const v = (n) => (c ? (c[n] ?? 0) : '—');
   return (
     <Box sx={{ p: 3, maxWidth: 1100, mx: 'auto' }}>
@@ -23,6 +26,10 @@ export default function PlacementDashboard() {
         <div style={{ fontSize: 26, fontWeight: 800, letterSpacing: -0.4, margin: '4px 0 6px' }}>Hi {me?.name?.split(' ')[0] || 'there'} 👋</div>
         <div style={{ fontSize: 13.5, opacity: 0.92 }}>Manage company profiles, publish job openings, and place your students.</div>
       </div>
+      <Box sx={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 1, mb: 1.5 }}>
+        {active && <span style={{ fontSize: 12.5, color: '#64748b' }}>Openings and applications created in the selected period</span>}
+        <DateRangeFilter range={range} setRange={setRange} />
+      </Box>
       <StatGrid>
         <StatTile icon={BusinessIcon} label="Companies" value={v('companies')} />
         <StatTile icon={WorkIcon} tint="#2563eb" label="Open positions" value={v('open_positions')} sub={c ? `${c.closed_positions} closed` : undefined} />

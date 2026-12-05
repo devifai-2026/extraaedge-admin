@@ -1045,8 +1045,8 @@ export const homeworkApi = {
 
 // ---- Placement: companies, job openings, applications ----
 export const placementApi = {
-  counts: () => api.get('/placement/counts', withBranch()),
-  analytics: () => api.get('/placement/analytics', withBranch()),
+  counts: (params) => api.get('/placement/counts', withBranch(params || {})),
+  analytics: (params) => api.get('/placement/analytics', withBranch(params || {})),
   programModules: (programId) => api.get(`/placement/programs/${programId}/modules`),
   // Companies (list/counts honor the active-branch switcher via withBranch).
   // Creates inherit the active branch so a company/opening made while viewing a
@@ -1176,7 +1176,7 @@ export { auth };
 // `interviewsApi` (student mock interviews). These are OUR vacancies and
 // external candidates applying to them.
 export const hiringApi = {
-  dashboard: () => api.get('/hiring/dashboard'),
+  dashboard: (params) => api.get('/hiring/dashboard', params),
 
   statuses: (all = false) => api.get('/hiring/statuses', all ? { all: 'true' } : {}),
   createStatus: (body) => api.post('/hiring/statuses', body),
