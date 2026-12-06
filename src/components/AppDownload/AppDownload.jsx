@@ -4,7 +4,7 @@ import CloseIcon from '@mui/icons-material/Close'
 import GetAppIcon from '@mui/icons-material/GetApp'
 import CardGiftcardIcon from '@mui/icons-material/CardGiftcard'
 import { ANDROID_APP } from '../../lib/config'
-import { downloadAndroidApp, shouldShowAppPopup, makeSnowflakes } from './download'
+import { downloadAndroidApp, shouldShowAppPopup, markAppPopupDone, makeSnowflakes } from './download'
 import ScratchCard from './ScratchCard'
 import snowEdge from './snow-edge.svg'
 import snowGround from './snow-ground.svg'
@@ -184,7 +184,7 @@ export function AppDownloadPopup() {
             </p>
             <button
               className="gift-cta"
-              onClick={() => { downloadAndroidApp('popup'); close() }}
+              onClick={() => { downloadAndroidApp('popup'); markAppPopupDone(); close() }}
             >
               <GetAppIcon fontSize="small" /> Get the app
             </button>

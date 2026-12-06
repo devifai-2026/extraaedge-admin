@@ -39,17 +39,24 @@ export function downloadAndroidApp(surface = 'other') {
 }
 
 // One-time-per-login gate. `auth.setSession` bumps `ee_login_nonce` on every
-// successful login; the popup shows once per nonce (once per login), not once
-// ever and not on every reload. Returns true at most once per login.
+// successful login; the popup shows once per login — but it is UNBYPASSABLE, so
+// it must survive a page reload. We therefore only mark it done once the user
+// actually acts on it (taps download), via markAppPopupDone(). shouldShowAppPopup
+// is a pure check with no side effect: reloading before downloading re-shows it.
 const LOGIN_NONCE_KEY = 'ee_login_nonce'
 const POPUP_SEEN_KEY = 'ee_app_popup_seen_nonce'
 
 export function shouldShowAppPopup() {
   const nonce = localStorage.getItem(LOGIN_NONCE_KEY)
   if (!nonce) return false
-  if (localStorage.getItem(POPUP_SEEN_KEY) === nonce) return false
-  localStorage.setItem(POPUP_SEEN_KEY, nonce)
-  return true
+  return localStorage.getItem(POPUP_SEEN_KEY) !== nonce
+}
+
+// Mark the popup satisfied for this login so it won't show again until the next
+// login. Called only after the user downloads from the popup — never on render.
+export function markAppPopupDone() {
+  const nonce = localStorage.getItem(LOGIN_NONCE_KEY)
+  if (nonce) localStorage.setItem(POPUP_SEEN_KEY, nonce)
 }
 
 // Snowflake field for the festive popup. Generated outside React (random values
