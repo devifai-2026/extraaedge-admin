@@ -184,7 +184,15 @@ export function AppDownloadPopup() {
             </p>
             <button
               className="gift-cta"
-              onClick={() => { downloadAndroidApp('popup'); markAppPopupDone(); close() }}
+              onClick={() => {
+                // Persist BEFORE the download: downloadAndroidApp() triggers an
+                // <a download> click that can begin a navigation and pre-empt the
+                // synchronous localStorage write, which left the popup re-showing
+                // on the next page load (users tapped it 5–8 times/day).
+                markAppPopupDone()
+                close()
+                downloadAndroidApp('popup')
+              }}
             >
               <GetAppIcon fontSize="small" /> Get the app
             </button>

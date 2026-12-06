@@ -45,18 +45,24 @@ export function downloadAndroidApp(surface = 'other') {
 // is a pure check with no side effect: reloading before downloading re-shows it.
 const LOGIN_NONCE_KEY = 'ee_login_nonce'
 const POPUP_SEEN_KEY = 'ee_app_popup_seen_nonce'
+const GOT_APP_KEY = 'ee_app_downloaded' // permanent: user has the app on this device
 
 export function shouldShowAppPopup() {
+  // Once the user has downloaded from this browser, never nag again — on any
+  // later login. (They already have the app.)
+  if (localStorage.getItem(GOT_APP_KEY) === '1') return false
   const nonce = localStorage.getItem(LOGIN_NONCE_KEY)
   if (!nonce) return false
   return localStorage.getItem(POPUP_SEEN_KEY) !== nonce
 }
 
-// Mark the popup satisfied for this login so it won't show again until the next
-// login. Called only after the user downloads from the popup — never on render.
+// Mark the popup satisfied: once for this login (nonce) AND permanently (the
+// user has now downloaded the app). Called only when the user taps download —
+// and before the download navigation, so the writes are not pre-empted.
 export function markAppPopupDone() {
   const nonce = localStorage.getItem(LOGIN_NONCE_KEY)
   if (nonce) localStorage.setItem(POPUP_SEEN_KEY, nonce)
+  localStorage.setItem(GOT_APP_KEY, '1')
 }
 
 // Snowflake field for the festive popup. Generated outside React (random values
