@@ -19,13 +19,21 @@ function renderBody(body) {
   );
 }
 
-// One message. `mine` toggles side + color. Shows sender name/avatar only when
-// not grouped with the previous message. Edit/delete actions appear on hover,
-// and ONLY while within the 1-hour window and for my own messages — the same
-// rule the server enforces (so the UI never offers an action the server 403s).
-// A deleted message renders as a neutral placeholder; nothing reveals the row
-// still exists.
-export default function MessageBubble({ msg, mine, grouped, showSender, onEdit, onDelete, onLeadNavigate, readOnly }) {
+// A short all-emoji message gets a jumbo, bubble-less treatment (like iMessage).
+const EMOJI_ONLY = /^(\s*(\p{Extended_Pictographic}|\p{Emoji_Presentation}|️|‍){1,8}\s*)$/u;
+const isEmojiOnly = (b) => {
+  if (!b) return false;
+  try { return EMOJI_ONLY.test(b.trim()); } catch { return false; }
+};
+
+// One message. `mine` toggles side + color. In a group, the sender's avatar sits
+// in the left gutter and the name shows once per run (on the first bubble). The
+// tail (rounded-corner notch), trailing time and "Seen by" row appear only on
+// the LAST bubble of a run (`tailEnd`). Edit/delete appear on hover, and ONLY
+// within the 1-hour window for my own messages — the same rule the server
+// enforces. A deleted message renders as a neutral placeholder; nothing reveals
+// the row still exists.
+export default function MessageBubble({ msg, mine, grouped, tailEnd = true, showSender, onEdit, onDelete, onLeadNavigate, readOnly }) {
   const [mediaUrl, setMediaUrl] = useState(null);
   const [lightbox, setLightbox] = useState(false);
 
@@ -45,21 +53,32 @@ export default function MessageBubble({ msg, mine, grouped, showSender, onEdit, 
     && (Date.now() - new Date(msg.created_at).getTime() <= WINDOW_MS);
 
   const deleted = msg.deleted || msg.kind === 'deleted';
+  const emojiOnly = !deleted && msg.kind === 'text' && isEmojiOnly(msg.body);
+  const showName = showSender && !mine && !grouped;
+  // Avatar renders once per run — on the last bubble (aligned to the tail).
+  const showAvatar = showSender && !mine && tailEnd;
+
+  const rowClass = [
+    'chat-msg',
+    mine ? 'mine' : '',
+    grouped ? 'grouped' : '',
+    tailEnd ? 'tail-end' : 'grouped-end',
+  ].filter(Boolean).join(' ');
 
   return (
-    <div className={`chat-msg ${mine ? 'mine' : ''} ${grouped ? 'grouped' : ''}`}>
+    <div className={rowClass}>
       {!mine && (
-        <div style={{ width: 28, flex: '0 0 auto' }}>
-          {showSender && !grouped ? <Avatar name={msg.sender_name} r2Key={msg.sender_avatar_r2_key} size="sm" /> : null}
+        <div className="chat-msg-gutter">
+          {showAvatar ? <Avatar name={msg.sender_name} r2Key={msg.sender_avatar_r2_key} size="sm" /> : null}
         </div>
       )}
       <div className="chat-msg-col">
-        {showSender && !grouped && !mine && <div className="chat-msg-sender">{msg.sender_name}</div>}
+        {showName && <div className="chat-msg-sender">{msg.sender_name}</div>}
 
         {deleted ? (
           <div className="chat-bubble is-deleted">This message was deleted</div>
         ) : (
-          <div className={`chat-bubble ${msg.kind === 'text' ? '' : 'has-block'}`}>
+          <div className={`chat-bubble ${msg.kind === 'text' ? '' : 'has-block'} ${emojiOnly ? 'emoji-only' : ''}`}>
             {msg.kind === 'text' && <span className="chat-text">{renderBody(msg.body)}</span>}
             {msg.kind === 'image' && (mediaUrl
               ? <img className="chat-img" src={mediaUrl} alt="shared" onClick={() => setLightbox(true)} />
@@ -70,15 +89,17 @@ export default function MessageBubble({ msg, mine, grouped, showSender, onEdit, 
               </div>
             )}
             {msg.kind === 'lead' && <LeadChip leadId={msg.shared_lead_id} onNavigate={onLeadNavigate} />}
-            <span className="chat-bubble-meta">
-              {msg.edited_at && <span className="chat-edited">edited</span>}
-              <span>{fmtTime(msg.created_at)}</span>
-            </span>
+            {!emojiOnly && (
+              <span className="chat-bubble-meta">
+                {msg.edited_at && <span className="chat-edited">edited ·</span>}
+                <span>{fmtTime(msg.created_at)}</span>
+              </span>
+            )}
           </div>
         )}
 
-        {/* "Seen by" avatars under my own messages */}
-        {mine && !deleted && Array.isArray(msg.receipts) && msg.receipts.length > 0 && (
+        {/* "Seen by" avatars under the last of my messages in a run */}
+        {mine && tailEnd && !deleted && Array.isArray(msg.receipts) && msg.receipts.length > 0 && (
           <div className="chat-seen">
             <span className="chat-seen-label">Seen</span>
             {msg.receipts.slice(0, 5).map((r) => <Avatar key={r.user_id} name={r.name} r2Key={r.avatar_r2_key} size="sm" />)}
@@ -94,8 +115,8 @@ export default function MessageBubble({ msg, mine, grouped, showSender, onEdit, 
       )}
 
       {lightbox && mediaUrl && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 2000, background: 'rgba(0,0,0,.8)', display: 'grid', placeItems: 'center' }} onClick={() => setLightbox(false)}>
-          <img src={mediaUrl} alt="shared" style={{ maxWidth: '92vw', maxHeight: '92vh', borderRadius: 8 }} />
+        <div style={{ position: 'fixed', inset: 0, zIndex: 2000, background: 'rgba(0,0,0,.82)', display: 'grid', placeItems: 'center' }} onClick={() => setLightbox(false)}>
+          <img src={mediaUrl} alt="shared" style={{ maxWidth: '92vw', maxHeight: '92vh', borderRadius: 10 }} />
         </div>
       )}
     </div>

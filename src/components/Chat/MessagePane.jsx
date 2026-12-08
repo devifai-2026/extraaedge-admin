@@ -100,10 +100,13 @@ export default function MessagePane({ conversation, readOnly = false }) {
     if (!prev || !sameDay(prev.created_at, m.created_at)) {
       rows.push({ type: 'day', id: `d-${m.id}`, at: m.created_at });
     }
-    const grouped = prev && prev.sender_id === m.sender_id && sameDay(prev.created_at, m.created_at)
-      && (new Date(m.created_at) - new Date(prev.created_at) < 4 * 60 * 1000)
-      && m.kind !== 'lead' && prev.kind !== 'lead';
-    rows.push({ type: 'msg', id: m.id, m, grouped });
+    const next = messages[i + 1];
+    const runs = (a, b) => a && b && a.sender_id === b.sender_id && sameDay(a.created_at, b.created_at)
+      && Math.abs(new Date(b.created_at) - new Date(a.created_at)) < 4 * 60 * 1000
+      && a.kind !== 'lead' && b.kind !== 'lead';
+    const grouped = runs(prev, m); // continues a run started above
+    const tailEnd = !runs(m, next); // last bubble of its run → carries tail + seen
+    rows.push({ type: 'msg', id: m.id, m, grouped, tailEnd });
   });
 
   return (
@@ -121,6 +124,7 @@ export default function MessagePane({ conversation, readOnly = false }) {
               msg={r.m}
               mine={r.m.sender_id === me?.id}
               grouped={r.grouped}
+              tailEnd={r.tailEnd}
               showSender={conversation.kind === 'group'}
               onEdit={doEdit}
               onDelete={doDelete}
