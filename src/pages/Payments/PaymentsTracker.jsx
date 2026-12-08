@@ -136,7 +136,10 @@ export default function PaymentsTracker() {
     (async () => {
       try {
         const res = await admissionsApi.paymentAnalytics({ days: analyticsDays });
-        if (alive) setAnalytics(res || null);
+        // The API wraps the payload as { data, meta } like every other
+        // endpoint. Reading `res` directly left trend/totals undefined, so
+        // the KPI cards always showed "No data" / ₹0.
+        if (alive) setAnalytics(res?.data ?? null);
       } catch { if (alive) setAnalytics(null); }
     })();
     return () => { alive = false; };
@@ -181,10 +184,14 @@ export default function PaymentsTracker() {
   // The analytics endpoint returns { trend:[{day,amount,count}], by_mode,
   // by_kind, totals:{amount,count}, days }. We derive "today" from the
   // last trend bucket and "this period" from totals.
+  // Today's bucket only. The trend only has days WITH receipts, so the
+  // last bucket is "the most recent day money came in", not today.
+  // receipt_date is an IST calendar date; compare against today in IST.
   const todayBucket = useMemo(() => {
     const t = analytics?.trend;
-    if (!Array.isArray(t) || !t.length) return null;
-    return t[t.length - 1];
+    if (!Array.isArray(t)) return null;
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+    return t.find((b) => b.day === today) || { day: today, amount: 0, count: 0 };
   }, [analytics]);
   const periodTotal = analytics?.totals?.amount ?? null;
   const periodCount = analytics?.totals?.count ?? null;
@@ -344,9 +351,9 @@ export default function PaymentsTracker() {
         />
         <KpiCard
           icon={<PaidIcon />} tint="#d46b08"
-          label="Filtered total"
+          label={debouncedFilters.date_from || debouncedFilters.date_to ? 'Table total · selected dates' : 'Table total · all dates'}
           value={fmtMoney(totalAmount)}
-          sub={`${total} payment${total === 1 ? '' : 's'} in current view`}
+          sub={`${total} payment${total === 1 ? '' : 's'} matching the table filters`}
         />
       </div>
 
