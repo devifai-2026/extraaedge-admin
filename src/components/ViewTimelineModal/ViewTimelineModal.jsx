@@ -48,6 +48,7 @@ const categoryOf = (row) => {
   }
   if (row.kind === 'note') return 'Counselor Activity';
   if (row.kind === 'message' || row.kind === 'call') return 'Lead Activity';
+  if (row.kind === 'followup') return 'Lead Activity';
   return 'Lead History';
 };
 
@@ -56,6 +57,7 @@ const iconFor = (row) => {
   if (row.kind === 'activity' && row.subtype === 'stage_changed') return <SwapHorizIcon className="card-icon" />;
   if (row.kind === 'activity' && ['assigned', 'reassign', 'auto_assign', 'refer'].includes(row.subtype)) return <PersonOutlineIcon className="card-icon" />;
   if (row.kind === 'note') return <ChatBubbleOutlineIcon className="card-icon" />;
+  if (row.kind === 'followup') return <CalendarTodayIcon className="card-icon" />;
   if (row.kind === 'call') return <FlagIcon className="card-icon" />;
   if (row.kind === 'message') return <FlagIcon className="card-icon" />;
   if (row.kind === 'activity') return <HistoryIcon className="card-icon" />;
@@ -100,6 +102,10 @@ const subtitleFor = (row) => {
     return 'Lead history';
   }
   if (row.kind === 'note') return 'Counselor · note';
+  if (row.kind === 'followup') {
+    const map = { planned: 'scheduled', done: 'done', missed: 'missed', cancelled: 'cancelled' };
+    return `Follow-up · ${map[row.subtype] || row.subtype || 'event'}`;
+  }
   if (row.kind === 'call') return `Lead activity · ${row.subtype || 'call'}`;
   if (row.kind === 'message') return `Lead activity · ${row.subtype || 'message'}`;
   return 'Event';
@@ -142,6 +148,15 @@ const titleFor = (row) => {
     return row.subtype || 'Activity';
   }
   if (row.kind === 'note') return 'Note';
+  if (row.kind === 'followup') {
+    const map = {
+      planned: 'Follow-up scheduled',
+      done: 'Follow-up completed',
+      missed: 'Follow-up missed',
+      cancelled: 'Follow-up cancelled',
+    };
+    return map[row.subtype] || 'Follow-up';
+  }
   if (row.kind === 'call') return `${row.subtype === 'inbound' ? 'Inbound' : 'Outbound'} call`;
   if (row.kind === 'message') return `${row.subtype || 'Message'} message`.replace(/^./, (c) => c.toUpperCase());
   return 'Event';
@@ -715,6 +730,53 @@ const DayGroup = ({ day, rows, initialExpanded = true, leadId }) => {
                       <div className="timeline-card-row" style={{ color: '#9ca3af', fontSize: 12, fontStyle: 'italic' }}>
                         Stage re-saved (no change)
                       </div>
+                    );
+                  })() : row.kind === 'followup' ? (() => {
+                    const md = row.metadata_json || {};
+                    const TONE = {
+                      planned:   { bg: '#fff7ed', bd: '#fb923c', fg: '#c2410c', label: 'Scheduled' },
+                      done:      { bg: '#f0fdf4', bd: '#16a34a', fg: '#15803d', label: 'Done' },
+                      missed:    { bg: '#fef2f2', bd: '#dc2626', fg: '#991b1b', label: 'Missed' },
+                      cancelled: { bg: '#f3f4f6', bd: '#9ca3af', fg: '#4b5563', label: 'Cancelled' },
+                    };
+                    const t = TONE[row.subtype] || TONE.planned;
+                    const when = md.completed_at || md.next_action_datetime;
+                    return (
+                      <>
+                        <div className="timeline-card-row">
+                          <Chip size="small" label={t.label} sx={{ background: t.bd, color: '#fff', fontWeight: 600 }} />
+                          {when && (
+                            <span style={{ marginLeft: 10, fontSize: 12, color: '#374151' }}>
+                              {fmtTime(when)}
+                            </span>
+                          )}
+                          {row.followup_stage_name && (
+                            <span style={{ marginLeft: 12, fontSize: 11, color: '#6b7280' }}>
+                              {row.followup_stage_name}
+                              {row.followup_sub_stage_name ? ` · ${row.followup_sub_stage_name}` : ''}
+                            </span>
+                          )}
+                        </div>
+                        {row.body && (
+                          <div className="timeline-card-row" style={{ alignItems: 'flex-start' }}>
+                            <ChatBubbleOutlineIcon className="card-meta-icon" />
+                            <span style={{
+                              background: t.bg, borderLeft: `3px solid ${t.bd}`, color: t.fg,
+                              padding: '6px 10px', borderRadius: 4, fontSize: 12,
+                            }}>{String(row.body)}</span>
+                          </div>
+                        )}
+                        {md.completion_reason && md.completion_reason !== 'stage_moved' && (
+                          <div className="timeline-card-row" style={{ fontSize: 11, color: '#6b7280' }}>
+                            Closed: {md.completion_reason}
+                          </div>
+                        )}
+                        {md.completion_reason === 'stage_moved' && (
+                          <div className="timeline-card-row" style={{ fontSize: 11, color: '#6b7280' }}>
+                            Closed when the stage changed
+                          </div>
+                        )}
+                      </>
                     );
                   })() : (
                     row.body && !isAssignmentRow && row.kind !== 'admission'

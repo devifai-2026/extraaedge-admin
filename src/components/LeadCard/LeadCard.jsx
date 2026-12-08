@@ -364,9 +364,6 @@ const LeadCard = ({ lead, selected, onToggleSelect, onReassign, onChanged }) => 
             </div>
 
             <div className="lc-actions">
-                <button type="button" className="lc-btn" onClick={() => setOpenCall(true)}>
-                    <CallIcon /> Call
-                </button>
                 <button type="button" className="lc-btn lc-btn--wa" onClick={() => setOpenWhatsapp(true)}>
                     <WhatsAppIcon /> WhatsApp
                 </button>
@@ -833,6 +830,7 @@ const LeadCard = ({ lead, selected, onToggleSelect, onReassign, onChanged }) => 
             >
                 <MenuItem onClick={() => { handleMenuClose(); setOpenEditLead(true); }}>Edit Lead</MenuItem>
                 <MenuItem onClick={() => { handleMenuClose(); setIsExpanded((v) => !v); }}>{isExpanded ? 'Hide details' : 'Show details'}</MenuItem>
+                <MenuItem onClick={() => { handleMenuClose(); setOpenCall(true); }}>Call</MenuItem>
                 <MenuItem onClick={() => { handleMenuClose(); setOpenVideo(true); }}>Video call</MenuItem>
                 <MenuItem onClick={() => { handleMenuClose(); setOpenEmail(true); }}>Send email</MenuItem>
                 {/* View Timeline — first-class menu entry so users find

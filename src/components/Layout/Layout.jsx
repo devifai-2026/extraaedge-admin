@@ -14,7 +14,6 @@ import LocationGate from './LocationGate';
 import FeedbackPopup from '../FeedbackPopup/FeedbackPopup';
 import GlobalErrorToast from './GlobalErrorToast';
 import ViewAsBanner from '../ViewAsBanner/ViewAsBanner';
-import { AppDownloadPopup } from '../AppDownload/AppDownload';
 import { auth } from '../../lib/api';
 import { authApi } from '../../lib/endpoints';
 import { ROLES } from '../../lib/rbac';
@@ -133,7 +132,6 @@ function Layout({ children }) {
           <CourseScopeProvider>{children}</CourseScopeProvider>
         </main>
       </div>
-      <AppDownloadPopup />
       <BranchSetupDialog
         open={needsBranchSetup}
         isAdmin={isAdmin}

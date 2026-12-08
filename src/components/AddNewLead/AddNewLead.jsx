@@ -577,6 +577,22 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
             if (field === 'stage_id') {
                 const ss = (subStages.data || []).find((x) => x.id === prev.sub_stage_id);
                 if (!ss || ss.stage_id !== val) next.sub_stage_id = '';
+                // The pre-filled "Next follow-up" is the OLD stage's open
+                // follow-up — the stage move closes it on the server (saved
+                // as done in the history). Clear it here (only when it still
+                // equals the hydrated value, so a date the user just typed is
+                // kept) so the field invites a fresh next step instead of
+                // re-scheduling the old one.
+                if (val && val !== (leadData?.stage_id || '')) {
+                    const adHoc = (freshLead?.upcoming_followups || []).find((f) => f?.slot_index == null) || null;
+                    const hydratedDt = adHoc ? toLocalDtInput(adHoc.next_action_datetime) : '';
+                    if ((prev.next_action_datetime || '') === hydratedDt) {
+                        next.next_action_datetime = '';
+                        if ((prev.next_action_comment || '') === (adHoc?.comment || '')) {
+                            next.next_action_comment = '';
+                        }
+                    }
+                }
             }
             // When country changes, clear state
             if (field === 'country_id') {
@@ -889,7 +905,7 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
         for (const [stageId, slots] of Object.entries(formData.followups_by_stage || {})) {
             if (!stageId) continue;
             const stageName = stagesData.find((s) => s.id === stageId)?.name || 'stage';
-            (slots || []).forEach((slot, idx) => {
+            (slots || []).forEach((slot) => {
                 const hasComment = typeof slot?.comment === 'string' && slot.comment.trim();
                 if (hasComment && !slot?.next_action_datetime) {
                     commentNoDate.push(`${stageName} — follow-up note`);
