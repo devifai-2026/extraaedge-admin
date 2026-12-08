@@ -344,8 +344,6 @@ const TAB_TO_ROUTE = {
   drip_marketing: '/dripmarketingcampaign',
   remarketing: '/remarketing',
   automation: '/automations',
-  connected_accounts: '/connectedaccounts',
-  third_party_integration: '/connectedaccounts',
   reports: '/dashboard',
   lead_transfer_report: '/reports/lead-transfers',
   // super_admin-only audit of manual lead moves.

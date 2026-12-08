@@ -24,9 +24,7 @@ import BulkMarketingCampaign from './pages/BulkMarketingCampaign/BulkMarketingCa
 import DripMarketingCampaign from './pages/DripMarketingCampaign/DripMarketingCampaign'
 import Remarketing from './pages/Remarketing/Remarketing'
 import WorkflowAutomation from './pages/AutomationWorkflow/AutomationWorkflow'
-import ConnectedAccounts from './pages/ConnectedAccounts/ConnectedAccounts'
 import Settings from './pages/Settings/Settings'
-import ThirdPartyIntegration from './pages/ThirdPartyIntegration/ThirdPartyIntegration'
 import AdvancedSettings from './pages/AdvancedSettings/AdvancedSettings'
 import DropdownsHub from './pages/AdvancedSettings/DropdownsHub'
 import DropdownDetail from './pages/AdvancedSettings/DropdownDetail'
@@ -47,6 +45,7 @@ import SearchResults from './pages/Search/SearchResults'
 import UserProfile from './pages/UserProfile/UserProfile'
 import Tickets from './pages/Tickets/Tickets'
 import OrgTree from './pages/OrgTree/OrgTree'
+import ChatPeek from './pages/ChatPeek/ChatPeek'
 import Profile from './pages/Profile/Profile'
 // Accounts module (account_manager role) — separate sidebar from the
 // sales-team surfaces. All routes live under /accounts/*.
@@ -223,7 +222,7 @@ function App() {
         <Route path="/dripmarketingcampaign" element={<ProtectedRoute tab="drip_marketing"><Layout><DripMarketingCampaign /></Layout></ProtectedRoute>} />
         <Route path="/remarketing"          element={<ProtectedRoute tab="remarketing"><Layout><Remarketing /></Layout></ProtectedRoute>} />
         <Route path="/automations"          element={<ProtectedRoute tab="automation"><Layout><WorkflowAutomation /></Layout></ProtectedRoute>} />
-        <Route path="/connectedaccounts"    element={<ProtectedRoute tab="connected_accounts"><Layout><ConnectedAccounts /></Layout></ProtectedRoute>} />
+        {/* /connectedaccounts and /thirdpartyintegration hidden: UI was hardcoded, no backend yet. Pages kept in src/pages. */}
         <Route path="/settings"             element={<ProtectedRoute tab="settings.email_templates"><Layout><Settings /></Layout></ProtectedRoute>} />
         <Route path="/advancedsettings"     element={<ProtectedRoute><Layout><AdvancedSettings /></Layout></ProtectedRoute>} />
         <Route path="/advancedsettings/branding" element={<ProtectedRoute><Layout><TenantBranding /></Layout></ProtectedRoute>} />
@@ -235,6 +234,10 @@ function App() {
         <Route path="/advancedsettings/users" element={<ProtectedRoute tab="advanced.users_roles"><Layout><UsersAndRoles /></Layout></ProtectedRoute>} />
         <Route path="/advancedsettings/branches" element={<ProtectedRoute tab="advanced.users_roles"><Layout><Branches /></Layout></ProtectedRoute>} />
         <Route path="/discount-approvals" element={<ProtectedRoute tab="lead_transfer_report"><Layout><DiscountApprovals /></Layout></ProtectedRoute>} />
+        {/* Tenant super_admin chat oversight (read-only, audited). Gated on the
+            super_admin-only 'payments' tab; the server independently enforces
+            super_admin on every /chat/peek endpoint. */}
+        <Route path="/chat-oversight" element={<ProtectedRoute tab="payments"><Layout><ChatPeek /></Layout></ProtectedRoute>} />
         {/* Duplicate lead finder + merge — super_admin / branch_manager. */}
         <Route path="/duplicates" element={<ProtectedRoute tab="duplicates"><Layout><Duplicates /></Layout></ProtectedRoute>} />
         <Route path="/advancedsettings/templates" element={<ProtectedRoute tab="advanced.communications"><Layout><TemplatesHub /></Layout></ProtectedRoute>} />
@@ -245,7 +248,6 @@ function App() {
             the same "who gets which lead" decision. */}
         <Route path="/advancedsettings/lead-distribution" element={<ProtectedRoute tab="settings.assignment_rules"><Layout><LeadDistribution /></Layout></ProtectedRoute>} />
         <Route path="/advancedsettings/subscription" element={<ProtectedRoute tab="advanced.subscription"><Layout><SubscriptionPage /></Layout></ProtectedRoute>} />
-        <Route path="/thirdpartyintegration" element={<ProtectedRoute tab="third_party_integration"><Layout><ThirdPartyIntegration /></Layout></ProtectedRoute>} />
         {/* Admin: post-conversion admission pipeline overview. */}
         <Route path="/admission-pipeline" element={<ProtectedRoute tab="admissions.pipeline"><Layout><AdmissionPipeline /></Layout></ProtectedRoute>} />
         {/* Counsellor: their own converted students (configure offer + send link). */}

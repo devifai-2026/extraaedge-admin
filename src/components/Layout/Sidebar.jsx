@@ -21,9 +21,8 @@ import CampaignIcon from '@mui/icons-material/Campaign';
 import Person4Icon from '@mui/icons-material/Person4';
 import AdjustIcon from '@mui/icons-material/Adjust';
 import AutoModeIcon from '@mui/icons-material/AutoMode';
-import AccountTreeIcon from '@mui/icons-material/AccountTree';
 import SettingsSuggestIcon from '@mui/icons-material/SettingsSuggest';
-import IntegrationInstructionsIcon from '@mui/icons-material/IntegrationInstructions';
+import ChatBubbleOutlineIcon from '@mui/icons-material/ChatBubbleOutlined';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import SchoolIcon from '@mui/icons-material/School';
@@ -76,6 +75,11 @@ import { onNotification } from '../../lib/socket';
 const pinnedItems = [
   { id: 1, label: 'Analytics Dashboard', icon: DashboardIcon, path: '/dashboard', tab: 'dashboard' },
   { id: 2, label: 'Lead Manager', icon: PeopleAltIcon, path: '/leadlist', tab: 'leads' },
+  // Staff chat. No `tab` — every staff member can chat, so it's unconditional.
+  // `action: 'chat'` opens the global chat overlay (full-window on web) rather
+  // than navigating; the badge mirrors the SAME server-authoritative unread the
+  // floating launcher shows (fed via the 'ee:chat-unread' window event below).
+  { id: 50, label: 'Chat', icon: ChatBubbleOutlineIcon, action: 'chat', badgeKey: 'chat' },
   // Tenant-wide read-only lookup. `tab: 'lead_pool'` is granted to every
   // sales-team role by default, so counsellors get it too.
   { id: 23, label: 'Lead Pool', icon: TravelExploreIcon, path: '/lead-pool', tab: 'lead_pool' },
@@ -201,10 +205,12 @@ const menuSections = [
     // the items behind those and nothing else. Screens it still cannot change
     // are gated server-side by branchManagerReadOnly regardless.
     children: [
-      { id: 12, label: 'Connected Accounts', icon: AccountTreeIcon, path: '/connectedaccounts', tab: 'connected_accounts' },
       { id: 13, label: 'Basic Settings', icon: SettingsIcon, path: '/settings', tab: 'settings.email_templates' },
       { id: 14, label: 'Advanced Settings', icon: SettingsSuggestIcon, path: '/advancedsettings', tab: 'advanced.users_roles' },
-      { id: 15, label: 'Third Party Integration', icon: IntegrationInstructionsIcon, path: '/thirdpartyintegration', tab: 'third_party_integration' },
+      // Chat oversight — read-only, audited. super_admin only (gated on the
+      // super_admin-only 'payments' tab + roles allowlist; the server also
+      // enforces super_admin on every /chat/peek endpoint).
+      { id: 16, label: 'Chat Oversight', icon: ChatBubbleOutlineIcon, path: '/chat-oversight', tab: 'payments', roles: [ROLES.SUPER_ADMIN] },
     ],
   },
   // ---- LMS / Trainer module. Each child is gated by its trainer.* tab, which
@@ -359,6 +365,18 @@ function Sidebar({ collapsed = false, canToggle = true, onToggle }) {
     return () => { alive = false; off(); clearInterval(t); };
   }, []);
 
+  // Chat unread badge. The ChatProvider owns the server-authoritative count and
+  // broadcasts it on the 'ee:chat-unread' window event; we only mirror it here
+  // so the sidebar "Chat" tab and the floating launcher always show the SAME
+  // number. No polling/fetching from the sidebar — one source of truth.
+  useEffect(() => {
+    const apply = (total) => setBadges((b) => ({ ...b, chat: total || 0 }));
+    apply(window.__eeChatUnread || 0);
+    const on = (e) => apply(e.detail || 0);
+    window.addEventListener('ee:chat-unread', on);
+    return () => window.removeEventListener('ee:chat-unread', on);
+  }, []);
+
   // Pending-discount-approvals badge (BM/SM/admin). Gated on the same tab as
   // the menu item so counsellors never probe the manager-only endpoint. Live
   // via the 'discount.requested'/'discount.decided' socket events + a poll.
@@ -401,6 +419,9 @@ function Sidebar({ collapsed = false, canToggle = true, onToggle }) {
   const handleMenuClick = (item) => {
     if (item.action === 'modal') {
       setTicketModalOpen(true);
+    } else if (item.action === 'chat') {
+      // Open the global chat overlay (ChatProvider listens for this).
+      try { window.dispatchEvent(new CustomEvent('ee:chat-open')); } catch { /* no-op */ }
     } else {
       navigate(item.path);
     }

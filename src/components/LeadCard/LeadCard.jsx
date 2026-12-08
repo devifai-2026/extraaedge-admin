@@ -28,10 +28,6 @@ import NotesIcon from "@mui/icons-material/NotesOutlined";
 import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
 import AddCircleOutlineIcon from "@mui/icons-material/AddCircleOutlined";
 import PersonOutlineIcon from "@mui/icons-material/PersonOutlined";
-import WhatsappModal from "../WhatsApp/WhatsApp";
-import EmailDrawer from "../EmailDrawer/EmailDrawer";
-import CallModal from "../CallModal/CallModal";
-import VideoCallModal from "../VideoCall/VideoCall";
 import ViewTimelineModal from "../ViewTimelineModal/ViewTimelineModal";
 import AddNewLead from "../AddNewLead/AddNewLead";
 import AddFollowUpDrawer from "../AddFollowUpDrawer/AddFollowUpDrawer";
@@ -89,11 +85,7 @@ const LeadCard = ({ lead, selected, onToggleSelect, onReassign, onChanged }) => 
         setTab(((next % TAB_COUNT) + TAB_COUNT) % TAB_COUNT);
     };
     const cycleTab = (delta) => goToTab(tab + delta);
-    const [openWhatsapp, setOpenWhatsapp] = useState(false);
     const [isExpanded, setIsExpanded] = useState(false);
-    const [openEmail, setOpenEmail] = useState(false);
-    const [openCall, setOpenCall] = useState(false);
-    const [openVideo, setOpenVideo] = useState(false);
     const [openTimeline, setOpenTimeline] = useState(false);
     const [openEditLead, setOpenEditLead] = useState(false);
     const [openFollowUp, setOpenFollowUp] = useState(false);
@@ -364,9 +356,6 @@ const LeadCard = ({ lead, selected, onToggleSelect, onReassign, onChanged }) => 
             </div>
 
             <div className="lc-actions">
-                <button type="button" className="lc-btn lc-btn--wa" onClick={() => setOpenWhatsapp(true)}>
-                    <WhatsAppIcon /> WhatsApp
-                </button>
                 <button type="button" className="lc-btn lc-btn--note" onClick={() => setOpenAddNote(true)}>
                     <AddCircleOutlineIcon /> Log Note
                 </button>
@@ -807,10 +796,6 @@ const LeadCard = ({ lead, selected, onToggleSelect, onReassign, onChanged }) => 
                 </>
             )}
 
-            <WhatsappModal open={openWhatsapp} onClose={() => setOpenWhatsapp(false)} lead={lead} />
-            <EmailDrawer open={openEmail} onClose={() => setOpenEmail(false)} lead={lead} />
-            <CallModal open={openCall} onClose={() => setOpenCall(false)} lead={lead} />
-            <VideoCallModal open={openVideo} onClose={() => setOpenVideo(false)} lead={lead} />
             <ViewTimelineModal open={openTimeline} onClose={() => setOpenTimeline(false)} lead={lead} />
             <AddNewLead
                 open={openEditLead}
@@ -830,9 +815,6 @@ const LeadCard = ({ lead, selected, onToggleSelect, onReassign, onChanged }) => 
             >
                 <MenuItem onClick={() => { handleMenuClose(); setOpenEditLead(true); }}>Edit Lead</MenuItem>
                 <MenuItem onClick={() => { handleMenuClose(); setIsExpanded((v) => !v); }}>{isExpanded ? 'Hide details' : 'Show details'}</MenuItem>
-                <MenuItem onClick={() => { handleMenuClose(); setOpenCall(true); }}>Call</MenuItem>
-                <MenuItem onClick={() => { handleMenuClose(); setOpenVideo(true); }}>Video call</MenuItem>
-                <MenuItem onClick={() => { handleMenuClose(); setOpenEmail(true); }}>Send email</MenuItem>
                 {/* View Timeline — first-class menu entry so users find
                     it from the More menu, not just from the "View all"
                     link buried under the comm-stats. */}

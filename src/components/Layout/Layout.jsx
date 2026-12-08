@@ -13,6 +13,7 @@ import ClockInGate from './ClockInGate';
 import LocationGate from './LocationGate';
 import FeedbackPopup from '../FeedbackPopup/FeedbackPopup';
 import GlobalErrorToast from './GlobalErrorToast';
+import ChatRoot from '../Chat/ChatRoot';
 import ViewAsBanner from '../ViewAsBanner/ViewAsBanner';
 import { auth } from '../../lib/api';
 import { authApi } from '../../lib/endpoints';
@@ -158,6 +159,10 @@ function Layout({ children }) {
       {/* App-wide "you're not allowed to do that" toast. Unconditional and
           last: a 403 can fire during setup gates too, and it never blocks. */}
       <GlobalErrorToast />
+      {/* Staff chat: floating launcher + sidebar-tab-opened drawer/full-window,
+          with the server-authoritative unread badge. Self-gates to staff
+          principals (renders nothing for students). */}
+      <ChatRoot />
     </div>
   );
 }

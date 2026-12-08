@@ -9,13 +9,12 @@ import { colors } from '../../theme/colors';
 import FiltersOptions from "../../components/FiltersOptions/FiltersOptions";
 
 const tabData = [
-    { label: "All", count: 13 },
-    { label: "Cold", count: 6 },
-    { label: "Mobile Verified", count: 4 },
-    { label: "Email Verified", count: 1 },
-    { label: "Both Verified", count: 1 },
-    { label: "Warm", count: 1 },
-
+    { label: "All" },
+    { label: "Cold" },
+    { label: "Mobile Verified" },
+    { label: "Email Verified" },
+    { label: "Both Verified" },
+    { label: "Warm" },
 ];
 
 function RawDataManager() {
@@ -35,7 +34,7 @@ function RawDataManager() {
                     {tabData.map((tab, index) => (
                         <Tab
                             key={index}
-                            label={`${tab.label} (${tab.count})`}
+                            label={tab.label}
                             className={`custom-tab-button ${value === index ? "active" : ""}`}
                             sx={{
                                 textTransform: "none",

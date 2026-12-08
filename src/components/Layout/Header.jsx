@@ -47,7 +47,6 @@ const ROUTE_TO_TAB = {
     '/dripmarketingcampaign': 'drip_marketing',
     '/remarketing': 'remarketing',
     '/automations': 'automation',
-    '/connectedaccounts': 'connected_accounts',
     '/settings': 'settings.email_templates',
     '/unmatched-recordings': 'unmatched_recordings',
     '/qa/reviews': 'qa.reviews',
@@ -209,7 +208,31 @@ function Header() {
             if (Number.isFinite(evt?.unread)) setUnreadCount(evt.unread)
             if (evt?.cleared) setLiveEvents((prev) => prev.filter((e) => !e._row))
         })
-        return () => { offNew(); offRead() }
+        // A lead was hard-deleted: drop its bell entries + refresh follow-ups.
+        const offLeadDeleted = onSocketEvent('lead:deleted', (evt) => {
+            const gone = new Set((evt?.lead_ids || []).map(String))
+            if (!gone.size) return
+            setLiveEvents((prev) => prev.filter((e) => !e.lead_id || !gone.has(String(e.lead_id))))
+            followUpsApi.myUpcoming()
+                .then((r) => setFollowUps((r?.data || []).slice(0, 10)))
+                .catch(() => {})
+        })
+        return () => { offNew(); offRead(); offLeadDeleted() }
+    }, [])
+
+    // On load, prune entries restored from localStorage whose lead was
+    // deleted while this tab was closed (missed the lead:deleted signal).
+    useEffect(() => {
+        const ids = [...new Set(liveEvents.map((e) => e.lead_id).filter(Boolean).map(String))]
+        if (!ids.length) return
+        leadsApi.existing(ids)
+            .then((r) => {
+                const alive = new Set((r?.data || []).map(String))
+                setLiveEvents((prev) => prev.filter((e) => !e.lead_id || !ids.includes(String(e.lead_id)) || alive.has(String(e.lead_id))))
+            })
+            .catch(() => {})
+        // Run once on mount against the restored list.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [])
 
     // Reset unread when user opens the panel.

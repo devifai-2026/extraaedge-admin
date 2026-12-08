@@ -75,6 +75,8 @@ export const leadsApi = {
   // assignments, family, attribution, custom values, tags, calls, payments,
   // referral edges) so the deletion is total.
   bulkDelete: (ids) => api.post('/leads/bulk-delete', { ids }),
+  // Which of these lead ids still exist → { data: [ids] }. Bell pruning.
+  existing: (ids) => api.post('/leads/existing', { ids }),
   // Download the WHOLE filtered lead list as a CSV (no pagination — every
   // matching row in the tenant). Super-admin ONLY at the API layer (403 for
   // anyone else). Uses fetch directly (not the JSON `api` client) because the
@@ -1260,4 +1262,40 @@ export const viewAsApi = {
   // Audit read-back: a branch manager's own history, or the tenant's for a
   // super_admin.
   sessions: (params) => api.get('/view-as/sessions', params),
+};
+
+// Staff chat — DMs + groups, media, read receipts, @mentions, lead sharing.
+// Realtime deltas arrive over the socket (onSocketEvent 'chat:*'); these REST
+// calls cover list/history/management. Unread is ALWAYS the server's number
+// (getUnread / the socket 'chat:unread' event) — the client never derives it.
+export const chatApi = {
+  conversations:  () => api.get('/chat/conversations'),
+  conversation:   (id) => api.get(`/chat/conversations/${id}`),
+  start:          (body) => api.post('/chat/conversations', body),
+  messages:       (id, params) => api.get(`/chat/conversations/${id}/messages`, params),
+  send:           (id, body) => api.post(`/chat/conversations/${id}/messages`, body),
+  markRead:       (id, upto) => api.post(`/chat/conversations/${id}/read`, upto ? { upto } : {}),
+  editMessage:    (messageId, body) => api.patch(`/chat/messages/${messageId}`, { body }),
+  deleteMessage:  (messageId) => api.delete(`/chat/messages/${messageId}`),
+  mediaUrl:       (messageId) => api.get(`/chat/messages/${messageId}/media`),
+  avatarUrl:      (r2Key) => api.get('/chat/avatar', { r2_key: r2Key }),
+  unread:         () => api.get('/chat/unread'),
+  people:         (params) => api.get('/chat/users', params),
+  // group management
+  update:         (id, body) => api.patch(`/chat/conversations/${id}`, body),
+  clear:          (id) => api.delete(`/chat/conversations/${id}`),
+  addMember:      (id, user_id) => api.post(`/chat/conversations/${id}/members`, { user_id }),
+  removeMember:   (id, userId) => api.delete(`/chat/conversations/${id}/members/${userId}`),
+  promote:        (id, userId) => api.post(`/chat/conversations/${id}/members/${userId}/admin`, {}),
+  leave:          (id) => api.post(`/chat/conversations/${id}/leave`, {}),
+  disband:        (id) => api.post(`/chat/conversations/${id}/disband`, {}),
+  // tenant super_admin peek (read-only, audited server-side)
+  peekList:       (params) => api.get('/chat/peek/conversations', params),
+  peekOpen:       (id, params) => api.get(`/chat/peek/conversations/${id}`, params),
+};
+
+// Product-owner cross-tenant chat peek (read-only, invisible, audited).
+export const platformChatApi = {
+  conversations: (tenantId, params) => api.get(`/platform/inspect/${tenantId}/chat/conversations`, params),
+  open:          (tenantId, conversationId, params) => api.get(`/platform/inspect/${tenantId}/chat/conversations/${conversationId}`, params),
 };

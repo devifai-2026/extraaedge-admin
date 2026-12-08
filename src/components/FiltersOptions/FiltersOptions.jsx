@@ -23,7 +23,6 @@ import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import FacebookIcon from '@mui/icons-material/Facebook';
 import StorefrontIcon from '@mui/icons-material/Storefront';
 import LanguageIcon from '@mui/icons-material/Language';
-import WhatsappModal from "../WhatsApp/WhatsApp"
 import SavedList from "../SavedList/SavedList";
 
 import {
@@ -145,7 +144,6 @@ const FiltersOptions = ({ onRefresh, onDistributeSelected, selectedCount = 0, to
         }
     };
     const [openAssign, setOpenAssign] = useState(false);
-    const [openWhatsapp, setOpenWhatsapp] = useState(false);
     const [openSort, setOpenSort] = useState(false);
     const [anchorEl, setAnchorEl] = useState(null);
     const [openListDrawer, setOpenListDrawer] = useState(false);
@@ -284,13 +282,6 @@ const FiltersOptions = ({ onRefresh, onDistributeSelected, selectedCount = 0, to
                                 </IconButton>
                             </Tooltip>
                         )}
-
-                        {/* WHATSAPP MODAL */}
-                        <Tooltip title="Send a WhatsApp message">
-                            <IconButton size="small" sx={iconBtnSx} onClick={() => setOpenWhatsapp(true)}>
-                                <WhatsAppIcon fontSize="small" sx={{ color: colors.primary }} />
-                            </IconButton>
-                        </Tooltip>
 
                         <Tooltip title="Refresh">
                             <IconButton size="small" sx={iconBtnSx} onClick={handleRefresh}>
@@ -603,11 +594,6 @@ const FiltersOptions = ({ onRefresh, onDistributeSelected, selectedCount = 0, to
                 </DialogActions>
             </Dialog>
 
-            {/* ================= WHATSAPP MODAL ================= */}
-            <WhatsappModal
-                open={openWhatsapp}
-                onClose={() => setOpenWhatsapp(false)}
-            />
 
 
             {/* ================= SORT POPOVER ================= */}
