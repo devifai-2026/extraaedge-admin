@@ -1642,7 +1642,7 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
                                                         </div>
                                                         <TextField
                                                             placeholder="What happened?"
-                                                            inputProps={{ 'aria-label': `Attempt ${idx + 1} notes` }}
+                                                            slotProps={{ htmlInput: { 'aria-label': `Attempt ${idx + 1} notes` } }}
                                                             size="small"
                                                             value={slot.comment || ''}
                                                             onChange={setSlotField(stageId, idx, 'comment')}

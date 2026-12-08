@@ -17,7 +17,6 @@ import { useMemo, useState } from 'react';
 import {
     Dialog, DialogTitle, DialogContent, DialogActions, TextField, Button,
     MenuItem, Switch, FormControlLabel, IconButton, InputAdornment, Alert,
-    ToggleButton, ToggleButtonGroup,
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import AddIcon from '@mui/icons-material/Add';
@@ -155,7 +154,7 @@ function Inner({ row, onClose, onSubmit }) {
     };
 
     return (
-        <Dialog open onClose={onClose} maxWidth="md" fullWidth PaperProps={{ className: 'pfd' }}>
+        <Dialog open onClose={onClose} maxWidth="md" fullWidth slotProps={{ paper: { className: 'pfd' } }}>
             <DialogTitle className="pfd__title">
                 <div>
                     <div className="pfd__eyebrow">{isEdit ? 'Edit program' : 'New program'}</div>
@@ -200,7 +199,7 @@ function Inner({ row, onClose, onSubmit }) {
                             <TextField
                                 size="small" type="number" label="Duration"
                                 value={f.duration_value} onChange={set('duration_value')}
-                                inputProps={{ min: 0, step: 1 }}
+                                slotProps={{ htmlInput: { min: 0, step: 1 } }}
                             />
                             <TextField size="small" select label="Unit" value={f.duration_unit} onChange={set('duration_unit')}>
                                 <MenuItem value="days">Days</MenuItem>
@@ -224,16 +223,20 @@ function Inner({ row, onClose, onSubmit }) {
                         <TextField
                             size="small" type="number" label="Course fee"
                             value={f.tuition} onChange={set('tuition')}
-                            InputProps={{ startAdornment: <InputAdornment position="start">₹</InputAdornment> }}
-                            inputProps={{ min: 0, step: 'any' }}
+                            slotProps={{
+                                input: { startAdornment: <InputAdornment position="start">₹</InputAdornment> },
+                                htmlInput: { min: 0, step: 'any' },
+                            }}
                             helperText="Excluding registration"
                         />
                         <span className="pfd-op">+</span>
                         <TextField
                             size="small" type="number" label="Registration fee"
                             value={f.registration} onChange={set('registration')}
-                            InputProps={{ startAdornment: <InputAdornment position="start">₹</InputAdornment> }}
-                            inputProps={{ min: 0, step: 'any' }}
+                            slotProps={{
+                                input: { startAdornment: <InputAdornment position="start">₹</InputAdornment> },
+                                htmlInput: { min: 0, step: 'any' },
+                            }}
                             helperText="Paid when the student registers"
                         />
                         <span className="pfd-op">=</span>
@@ -266,7 +269,7 @@ function Inner({ row, onClose, onSubmit }) {
                                 <Switch
                                     checked={f.offerInstallments}
                                     onChange={(e) => setF((p) => ({ ...p, offerInstallments: e.target.checked }))}
-                                    inputProps={{ 'aria-label': 'Offer installments' }}
+                                    slotProps={{ input: { 'aria-label': 'Offer installments' } }}
                                 />
                             </div>
 
@@ -279,8 +282,10 @@ function Inner({ row, onClose, onSubmit }) {
                                                 <TextField
                                                     size="small" type="number" value={v} onChange={setInstallment(i)}
                                                     placeholder="Amount"
-                                                    InputProps={{ startAdornment: <InputAdornment position="start">₹</InputAdornment> }}
-                                                    inputProps={{ min: 0, step: 'any', 'aria-label': `${ORDINAL[i]} installment amount` }}
+                                                    slotProps={{
+                                                        input: { startAdornment: <InputAdornment position="start">₹</InputAdornment> },
+                                                        htmlInput: { min: 0, step: 'any', 'aria-label': `${ORDINAL[i]} installment amount` },
+                                                    }}
                                                 />
                                                 <IconButton
                                                     size="small" onClick={() => removeInstallment(i)}
@@ -304,20 +309,43 @@ function Inner({ row, onClose, onSubmit }) {
                                         </span>
                                     </div>
 
-                                    <div className="pfd-default">
-                                        <span>Default for new fee offers</span>
-                                        <ToggleButtonGroup
-                                            size="small" exclusive value={f.defaultPlan}
-                                            onChange={(_e, v) => v && setF((p) => ({ ...p, defaultPlan: v }))}
-                                        >
-                                            <ToggleButton value="full">Full</ToggleButton>
-                                            <ToggleButton value="installment">Installments</ToggleButton>
-                                        </ToggleButtonGroup>
-                                    </div>
                                 </>
                             )}
                         </div>
                     </div>
+
+                    {f.offerInstallments && (
+                        <div className="pfd-default" role="radiogroup" aria-label="Pre-selected payment plan for new students">
+                            <div className="pfd-default__q">
+                                <div className="pfd-default__title">Which plan should be pre-selected for new students?</div>
+                                <div className="pfd-default__hint">Accounts can still change it for each student when setting up their fees.</div>
+                            </div>
+                            <div className="pfd-default__opts">
+                                {[
+                                    { v: 'full', label: 'Full payment', sub: hasFees ? `${money(registration)} + ${money(tuition)}` : 'One payment' },
+                                    { v: 'installment', label: 'Installments', sub: `${money(registration)} + ${f.installments.filter((x) => num(x) > 0).length || f.installments.length} parts` },
+                                ].map((o) => {
+                                    const on = f.defaultPlan === o.v;
+                                    return (
+                                        <button
+                                            key={o.v}
+                                            type="button"
+                                            role="radio"
+                                            aria-checked={on}
+                                            className={`pfd-opt${on ? ' is-on' : ''}`}
+                                            onClick={() => setF((p) => ({ ...p, defaultPlan: o.v }))}
+                                        >
+                                            <span className="pfd-opt__dot" aria-hidden="true" />
+                                            <span className="pfd-opt__text">
+                                                <span className="pfd-opt__label">{o.label}</span>
+                                                <span className="pfd-opt__sub">{o.sub}</span>
+                                            </span>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    )}
                 </section>
 
                 {/* ---------- Details ---------- */}

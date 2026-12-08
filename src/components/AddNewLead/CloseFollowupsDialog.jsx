@@ -38,7 +38,7 @@ const Inner = ({ items, fromStage, toStage, onCancel, onConfirm }) => {
     const n = items.length;
 
     return (
-        <Dialog open onClose={onCancel} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 3 } }}>
+        <Dialog open onClose={onCancel} maxWidth="sm" fullWidth slotProps={{ paper: { sx: { borderRadius: 3 } } }}>
             <DialogTitle sx={{ display: "flex", alignItems: "center", gap: 1.5, fontWeight: 700 }}>
                 <EventBusyIcon color="warning" />
                 Close {n} upcoming follow-up{n > 1 ? "s" : ""}?
@@ -76,7 +76,7 @@ const Inner = ({ items, fromStage, toStage, onCancel, onConfirm }) => {
                     onBlur={() => setTouched(true)}
                     error={touched && invalid}
                     helperText={touched && invalid ? "Please enter a reason (at least 3 characters)." : "Saved on each closed follow-up."}
-                    inputProps={{ maxLength: 500 }}
+                    slotProps={{ htmlInput: { maxLength: 500 } }}
                 />
             </DialogContent>
             <DialogActions sx={{ px: 3, py: 2 }}>

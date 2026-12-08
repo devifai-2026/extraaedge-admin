@@ -153,23 +153,55 @@
 .pfd-inst__sum.is-bad { color: #c62828; }
 
 .pfd-default {
+    margin-top: 14px;
+    padding: 14px 16px;
+    border-radius: 10px;
+    background: #f8f9fb;
+    border: 1px solid var(--pfd-border, #e7e8ec);
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
-    margin-top: 12px;
-    padding-top: 12px;
-    border-top: 1px dashed var(--pfd-border);
-    font-size: 12.5px;
-    color: #4b5160;
-    font-weight: 600;
+    gap: 12px 20px;
 }
-.pfd-default .MuiToggleButton-root { text-transform: none; padding: 3px 12px; font-size: 12.5px; }
-.pfd-default .MuiToggleButton-root.Mui-selected {
-    background: var(--pfd-accent);
-    color: #fff;
+.pfd-default__title { font-size: 13.5px; font-weight: 650; color: var(--pfd-text, #1d1f24); }
+.pfd-default__hint { font-size: 12px; color: var(--pfd-muted, #6b7280); margin-top: 2px; }
+.pfd-default__opts { display: flex; gap: 10px; flex-wrap: wrap; }
+
+.pfd-opt {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 180px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    border: 1.5px solid #d5d8de;
+    background: #fff;
+    cursor: pointer;
+    text-align: left;
+    font: inherit;
+    color: var(--pfd-text, #1d1f24);
+    transition: border-color 0.15s ease, background 0.15s ease;
 }
-.pfd-default .MuiToggleButton-root.Mui-selected:hover { background: #c62828; }
+.pfd-opt:hover { border-color: #9aa1ad; }
+.pfd-opt:focus-visible { outline: 3px solid rgba(229, 57, 53, 0.25); outline-offset: 1px; }
+.pfd-opt.is-on { border-color: var(--pfd-accent, #e53935); background: #fff5f5; }
+.pfd-opt__dot {
+    flex-shrink: 0;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 2px solid #9aa1ad;
+    background: #fff;
+}
+.pfd-opt.is-on .pfd-opt__dot {
+    border-color: var(--pfd-accent, #e53935);
+    box-shadow: inset 0 0 0 4px #fff;
+    background: var(--pfd-accent, #e53935);
+}
+.pfd-opt__text { display: flex; flex-direction: column; }
+.pfd-opt__label { font-size: 13.5px; font-weight: 650; }
+.pfd-opt__sub { font-size: 12px; color: var(--pfd-muted, #6b7280); }
 
 /* Footer */
 .pfd__actions {
@@ -182,7 +214,7 @@
 .pfd-btn { text-transform: none !important; font-weight: 600 !important; border-radius: 8px !important; }
 .pfd-btn--ghost { color: var(--pfd-text) !important; }
 .pfd-btn--primary {
-    background: var(--pfd-accent) !important;
+    background: var(--pfd-accent, #e53935) !important;
     color: #fff !important;
     padding: 7px 28px !important;
 }
