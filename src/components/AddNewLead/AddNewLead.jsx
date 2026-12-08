@@ -708,6 +708,9 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
                 next_action_datetime: new Date(formData.next_action_datetime).toISOString(),
                 comment: formData.next_action_comment || null,
                 status: 'planned',
+                // Outcome for the previous follow-up this one replaces
+                // (the server closes it as done instead of overwriting it).
+                close_reason: closeReasonRef.current || (formData.closure_remarks || '').trim() || undefined,
             });
         }
         if (followups.length) p.followups = followups;
@@ -958,7 +961,13 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
         // the new stage when that field is filled, so it is not closed.
         const adHoc = (freshLead?.upcoming_followups || []).filter((f) => f?.slot_index == null);
         adHoc.forEach((f, i) => {
-            if (i === 0 && formData.next_action_datetime) return;
+            // Left unchanged, it simply moves with the lead to the new stage.
+            if (
+                i === 0
+                && formData.next_action_datetime
+                && formData.next_action_datetime === toLocalDtInput(f.next_action_datetime)
+                && (formData.next_action_comment || '') === (f.comment || '')
+            ) return;
             if (f.stage_id && f.stage_id !== from) return;
             const when = f.next_action_datetime ? new Date(f.next_action_datetime) : null;
             if (when && when.getTime() > now) {
@@ -1628,17 +1637,17 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
                                     return (
                                         <LeadFormSection
                                             title="Follow-up history"
-                                            subtitle="What already happened with this lead. Saved entries can't be edited."
+                                            subtitle="Past follow-ups close here automatically when you set the next one. Saved entries can't be edited."
                                             icon={<EventNoteOutlinedIcon fontSize="small" />}
                                             action={canLog && !draftOpen && freeIdx >= 0 ? (
                                                 <Button size="small" variant="outlined" onClick={() => setLogOpen(true)} sx={{ textTransform: 'none' }}>
-                                                    + Log a past attempt
+                                                    + Log an unplanned call
                                                 </Button>
                                             ) : null}
                                         >
                                             {canLog && draftOpen && freeIdx >= 0 && (
                                                 <div className="ale-log">
-                                                    <div className="ale-log__title">New attempt · {logStage.name}</div>
+                                                    <div className="ale-log__title">Unplanned call · {logStage.name}</div>
                                                     <div className="ale-log__row">
                                                         <div className="ale-field">
                                                             <label className="ale-field__label">When did it happen?</label>
@@ -1665,7 +1674,7 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
                                                             Remove
                                                         </Button>
                                                     </div>
-                                                    <span className="ale-field__hint">Saved when you click Update. To plan a future call, use Next follow-up.</span>
+                                                    <span className="ale-field__hint">Only for calls that weren't scheduled (e.g. the student called you). Scheduled follow-ups move here automatically.</span>
                                                 </div>
                                             )}
                                             {canLog && freeIdx < 0 && (
