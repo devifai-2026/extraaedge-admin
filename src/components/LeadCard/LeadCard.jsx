@@ -23,9 +23,11 @@ import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import SwapHorizIcon from "@mui/icons-material/SwapHoriz";
 import PhoneMissedIcon from "@mui/icons-material/PhoneMissed";
 import MarkChatUnreadIcon from "@mui/icons-material/MarkChatUnread";
-import EventIcon from "@mui/icons-material/Event";
+import EventIcon from "@mui/icons-material/EventOutlined";
+import NotesIcon from "@mui/icons-material/NotesOutlined";
+import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
+import AddCircleOutlineIcon from "@mui/icons-material/AddCircleOutlined";
 import PersonOutlineIcon from "@mui/icons-material/PersonOutlined";
-import { colors } from '../../theme/colors';
 import WhatsappModal from "../WhatsApp/WhatsApp";
 import EmailDrawer from "../EmailDrawer/EmailDrawer";
 import CallModal from "../CallModal/CallModal";
@@ -37,7 +39,7 @@ import AddNoteDrawer from "../AddNoteDrawer/AddNoteDrawer";
 import { followUpsApi, leadsApi } from "../../lib/endpoints";
 import MaskedPhone from "../DataProtection/MaskedPhone";
 import { useDropdown } from "../../lib/useDropdowns";
-import { TONE_BG, formatLeadAge, formatTimestamp } from "../../lib/leadFlags";
+import { flagForLead, TONE_BG, formatLeadAge, formatTimestamp } from "../../lib/leadFlags";
 import { originBadge } from "../../lib/leadOrigin";
 import { isLeadOwnerRole, isRole, ROLES } from "../../lib/rbac";
 
@@ -72,6 +74,10 @@ const fmtFuDate = (v) => {
 };
 
 // Status badge resolver lives in lib/leadFlags.js — see flagForLead().
+
+// Soft tinted chip style from a solid tone colour.
+const tint = (hex) => ({ background: `${hex}14`, color: hex, borderColor: `${hex}40` });
+const initials = (name) => (name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
 
 const LeadCard = ({ lead, selected, onToggleSelect, onReassign, onChanged }) => {
     const [tab, setTab] = useState(0);
@@ -188,53 +194,41 @@ const LeadCard = ({ lead, selected, onToggleSelect, onReassign, onChanged }) => 
         return null;
     })();
     const origin = originBadge(lead);
+    const stageColor = TONE_BG[flagForLead({ stage_name: lead.stage_name })?.tone] || '#5b5bd6';
+    const nextTone = !nextFu ? null
+        : nextFu < new Date() ? 'overdue'
+            : nextFu.toDateString() === new Date().toDateString() ? 'today' : 'future';
     const stageLabel = lead.stage_name ? `${lead.stage_name}` : 'Unassigned stage';
-    const subStageLabel = lead.sub_stage_name || (flag ? '' : '—');
 
     return (
-        <div className="card">
-            {/* HEADER — clean two-row layout to keep things readable:
-                Row 1 (identity): checkbox · name + count chips · stage/sub-stage · flag
-                Row 2 (toolbar):  comm-stats · score · age · "View all" · action icons
-                Removed the absolute-positioned untouched-badge (it was overlapping
-                chips on narrow widths). The flag is now inline next to the stage chip. */}
-            <div className="card-header">
-                <div className="card-header-row card-header-identity">
-                    <Checkbox
-                        size="small"
-                        className="card-checkbox"
-                        checked={!!selected}
-                        onChange={onToggleSelect}
-                    />
-
-                    <div className="left">
-                        <div className="name-row">
-                            <Typography
-                                className="name"
-                                onClick={() => setOpenEditLead(true)}
-                                style={{ cursor: 'pointer' }}
-                                title={lead.name || lead.email || lead.phone || 'Unnamed'}
-                            >
-                                {lead.name || lead.email || lead.phone || 'Unnamed'}
-                            </Typography>
-                            {(lead.missed_calls_count ?? 0) > 0 && (
-                                <Tooltip title={`${lead.missed_calls_count} missed call(s)`}>
-                                    <span className="name-badge orange">
-                                        <PhoneMissedIcon />
-                                        {lead.missed_calls_count}
-                                    </span>
-                                </Tooltip>
-                            )}
-                            {(lead.unread_messages_count ?? 0) > 0 && (
-                                <Tooltip title={`${lead.unread_messages_count} unread message(s)`}>
-                                    <span className="name-badge green">
-                                        <MarkChatUnreadIcon />
-                                        {lead.unread_messages_count}
-                                    </span>
-                                </Tooltip>
-                            )}
-                        </div>
-                        <Typography className="phone" title={lead.phone || lead.whatsapp_number || lead.email || ''}>
+        <div className={`card lc${isExpanded ? ' lc--open' : ''}`}>
+            {/* Compact card: identity + stage, the sub-stage note with the
+                next step, owner + age, then the three everyday actions.
+                Less-used actions live in the ⋯ menu. */}
+            <div className="lc-top">
+                <Checkbox size="small" className="card-checkbox lc-check" checked={!!selected} onChange={onToggleSelect} />
+                <div className="lc-id">
+                    <div className="lc-name-row">
+                        <span
+                            className="lc-name"
+                            onClick={() => setOpenEditLead(true)}
+                            title={lead.name || lead.email || lead.phone || 'Unnamed'}
+                        >
+                            {lead.name || lead.email || lead.phone || 'Unnamed'}
+                        </span>
+                        {(lead.missed_calls_count ?? 0) > 0 && (
+                            <Tooltip title={`${lead.missed_calls_count} missed call(s)`}>
+                                <span className="name-badge orange"><PhoneMissedIcon />{lead.missed_calls_count}</span>
+                            </Tooltip>
+                        )}
+                        {(lead.unread_messages_count ?? 0) > 0 && (
+                            <Tooltip title={`${lead.unread_messages_count} unread message(s)`}>
+                                <span className="name-badge green"><MarkChatUnreadIcon />{lead.unread_messages_count}</span>
+                            </Tooltip>
+                        )}
+                    </div>
+                    <div className="lc-sub">
+                        <span className="lc-phone">
                             {lead.phone || lead.whatsapp_number
                                 ? (
                                     <MaskedPhone
@@ -245,58 +239,29 @@ const LeadCard = ({ lead, selected, onToggleSelect, onReassign, onChanged }) => 
                                     />
                                 )
                                 : (lead.email || '-')}
-                        </Typography>
-                        {/* Owner — for admins / managers scanning the list.
-                            Counsellors only ever see their own leads, so
-                            the line would just repeat their name. */}
-                        {!isLeadOwnerRole() && (
-                            <div
-                                className={`lead-owner${lead.assigned_to_name ? '' : ' is-unassigned'}`}
-                                title={lead.assigned_to_name ? `Assigned to ${lead.assigned_to_name}` : 'Not assigned to anyone'}
-                            >
-                                <PersonOutlineIcon />
-                                {lead.assigned_to_name
-                                    ? <>Assigned to <strong>{lead.assigned_to_name}</strong></>
-                                    : 'Unassigned'}
-                            </div>
-                        )}
-                    </div>
-
-                    <div className="status-block">
+                        </span>
                         {origin && (
                             <Tooltip title={`Lead came in via ${origin.label}`}>
-                                <Chip
-                                    icon={origin.key === 'whatsapp' ? <WhatsAppIcon sx={{ fontSize: 14, color: '#fff !important' }} /> : undefined}
-                                    label={origin.label}
-                                    size="small"
-                                    sx={{ height: 22, fontSize: 11, fontWeight: 600, background: origin.color, color: '#fff', '& .MuiChip-icon': { color: '#fff' } }}
-                                />
-                            </Tooltip>
-                        )}
-                        <Chip label={stageLabel} size="small" className="status-chip" />
-                        {subStageLabel && subStageLabel !== '—' && (
-                            <span className="sub-status">{subStageLabel}</span>
-                        )}
-                        {lead.is_converted && (
-                            <Tooltip title={lead.converted_at ? `Converted on ${formatTimestamp(lead.converted_at)}` : 'Converted'}>
-                                <Chip
-                                    label="Converted"
-                                    size="small"
-                                    sx={{ height: 22, fontSize: 11, background: TONE_BG.converted, color: '#fff', fontWeight: 600 }}
-                                />
-                            </Tooltip>
-                        )}
-                        {flag && (
-                            <Tooltip title={flag.tip || (nextFu ? 'Next follow-up' : '')} disableHoverListener={!nextFu}>
-                                <span
-                                    className="flag-pill"
-                                    style={{ background: TONE_BG[flag.tone] || TONE_BG.neutral }}
-                                >
-                                    {flag.text}
-                                    <span className="untouched-dot" />
+                                <span className="lc-chip" style={tint(origin.color)}>
+                                    {origin.key === 'whatsapp' && <WhatsAppIcon />}
+                                    {origin.label}
                                 </span>
                             </Tooltip>
                         )}
+                    </div>
+                </div>
+                <div className="lc-tags">
+                    <span className="lc-stage" style={tint(stageColor)}>{stageLabel}</span>
+                    {lead.is_converted && (
+                        <Tooltip title={lead.converted_at ? `Converted on ${formatTimestamp(lead.converted_at)}` : 'Converted'}>
+                            <span className="lc-chip" style={tint(TONE_BG.converted)}>Converted</span>
+                        </Tooltip>
+                    )}
+                    {flag && !nextFu && (
+                        <span className="lc-chip" style={tint(TONE_BG[flag.tone] || TONE_BG.neutral)}>
+                            <span className="lc-dot" />{flag.text}
+                        </span>
+                    )}
                         {/* Matched follow-up(s) — only present when the LeadList
                             is filtered by a follow-up date window. Surfaces WHY
                             the lead matched (the filter now matches any status,
@@ -353,73 +318,66 @@ const LeadCard = ({ lead, selected, onToggleSelect, onReassign, onChanged }) => 
                                 })()}
                             </Tooltip>
                         )}
-                    </div>
                 </div>
+            </div>
 
-                <div className="card-header-row card-header-toolbar">
-                    <div className="comm-stats">
-                        <Tooltip title="Total calls">
-                            <span className="stat-item"><CallIcon className="stat-icon" /> 0</span>
-                        </Tooltip>
-                        <Tooltip title="WhatsApp messages">
-                            <span className="stat-item"><ChatIcon className="stat-icon" /> 0</span>
-                        </Tooltip>
-                        <Tooltip title="Emails (open timeline)">
-                            <span className="stat-item" onClick={() => setOpenTimeline(true)} style={{ cursor: "pointer" }}>
-                                <EmailIcon className="stat-icon" /> 0
-                            </span>
-                        </Tooltip>
-                        <Tooltip title="SMS (open timeline)">
-                            <span className="stat-item" onClick={() => setOpenTimeline(true)} style={{ cursor: "pointer" }}>
-                                <SmsIcon className="stat-icon" /> 0
-                            </span>
-                        </Tooltip>
-                        <span className="header-divider" />
-                        <Tooltip title={`Lead score${lead.lead_score != null ? ` (${Number(lead.lead_score).toFixed(0)})` : ''}`}>
-                            <span className="stat-item" style={{ cursor: 'default', fontWeight: 600 }}>
-                                ★ {lead.lead_score != null ? Number(lead.lead_score).toFixed(0) : 0}
-                            </span>
-                        </Tooltip>
-                        <Tooltip title={lead.created_at ? `Created ${formatTimestamp(lead.created_at)}` : 'Lead age'}>
-                            <span className="stat-item" style={{ cursor: 'default' }}>
-                                {formatLeadAge(lead.created_at, lead.lead_age_days)}
-                            </span>
-                        </Tooltip>
-                        <span className="view-all" onClick={() => setOpenTimeline(true)} style={{ cursor: "pointer" }}>View all</span>
-                    </div>
-
-                    <div className="actions">
-                        <Tooltip title="Video call">
-                            <IconButton size="small" className="action-btn" onClick={() => setOpenVideo(true)}><VideoCallIcon /></IconButton>
-                        </Tooltip>
-                        <Tooltip title="Call">
-                            <IconButton size="small" className="action-btn" onClick={() => setOpenCall(true)}><CallIcon /></IconButton>
-                        </Tooltip>
-                        <Tooltip title="SMS">
-                            <IconButton size="small" className="action-btn"><SmsIcon /></IconButton>
-                        </Tooltip>
-                        <Tooltip title="Email">
-                            <IconButton size="small" className="action-btn" onClick={() => setOpenEmail(true)}><EmailIcon /></IconButton>
-                        </Tooltip>
-                        <Tooltip title="WhatsApp">
-                            <IconButton size="small" className="action-btn whatsapp" onClick={() => setOpenWhatsapp(true)}>
-                                <WhatsAppIcon sx={{ color: colors.primary }} />
-                            </IconButton>
-                        </Tooltip>
-                        {/* Refer / reassign action — hidden for counsellors who
-                            cannot reassign leads they own. Server enforces the
-                            same restriction on POST /lead-assignments. */}
-                        {!isLeadOwnerRole() && (
-                            <Tooltip title="Reassign">
-                                <IconButton size="small" className="action-btn" onClick={onReassign}><SwapHorizIcon /></IconButton>
-                            </Tooltip>
-                        )}
-                        <IconButton size="small" className="action-btn" onClick={handleMenuClick}><MoreVertIcon /></IconButton>
-                        <IconButton size="small" className="action-btn" onClick={() => setIsExpanded(!isExpanded)}>
-                            {isExpanded ? <ExpandLessIcon /> : <ChevronRightIcon />}
-                        </IconButton>
-                    </div>
+            <div className="lc-box">
+                <div className="lc-note">
+                    <NotesIcon />
+                    <span className={lead.sub_stage_name ? '' : 'is-empty'}>{lead.sub_stage_name || 'No sub-stage yet'}</span>
                 </div>
+                <div className="lc-next">
+                    <span className="lc-next__label">Next step</span>
+                    {nextFu ? (
+                        <Tooltip title={lead.next_followup?.comment || 'Next follow-up'}>
+                            <span className={`lc-date lc-date--${nextTone}`}>
+                                <EventIcon />
+                                {nextTone === 'overdue' ? 'Overdue · ' : nextTone === 'today' ? 'Today · ' : ''}
+                                {nextTone === 'today'
+                                    ? nextFu.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })
+                                    : fmtFuDate(nextFu)}
+                            </span>
+                        </Tooltip>
+                    ) : (
+                        <button type="button" className="lc-schedule" onClick={() => setOpenFollowUp(true)}>
+                            <EventIcon /> Schedule follow-up
+                        </button>
+                    )}
+                </div>
+            </div>
+
+            <div className="lc-meta">
+                {!isLeadOwnerRole() ? (
+                    <span className={`lc-owner${lead.assigned_to_name ? '' : ' is-unassigned'}`}>
+                        <span className="lc-avatar">{initials(lead.assigned_to_name)}</span>
+                        {lead.assigned_to_name || 'Unassigned'}
+                    </span>
+                ) : (
+                    <span className="lc-owner">{lead.program_name || ''}</span>
+                )}
+                <span className="lc-meta__right">
+                    <Tooltip title={lead.created_at ? `Created ${formatTimestamp(lead.created_at)}` : 'Lead age'}>
+                        <span>★ {lead.lead_score != null ? Number(lead.lead_score).toFixed(0) : 0} · {formatLeadAge(lead.created_at, lead.lead_age_days)} old</span>
+                    </Tooltip>
+                    <button type="button" className="lc-link" onClick={() => setOpenTimeline(true)}>Timeline</button>
+                </span>
+            </div>
+
+            <div className="lc-actions">
+                <button type="button" className="lc-btn" onClick={() => setOpenCall(true)}>
+                    <CallIcon /> Call
+                </button>
+                <button type="button" className="lc-btn lc-btn--wa" onClick={() => setOpenWhatsapp(true)}>
+                    <WhatsAppIcon /> WhatsApp
+                </button>
+                <button type="button" className="lc-btn lc-btn--note" onClick={() => setOpenAddNote(true)}>
+                    <AddCircleOutlineIcon /> Log Note
+                </button>
+                <Tooltip title="More">
+                    <button type="button" className="lc-btn lc-btn--more" onClick={handleMenuClick} aria-label="More actions">
+                        <MoreHorizIcon />
+                    </button>
+                </Tooltip>
             </div>
 
             {isExpanded && (
@@ -874,6 +832,9 @@ const LeadCard = ({ lead, selected, onToggleSelect, onReassign, onChanged }) => 
                 transformOrigin={{ vertical: "top", horizontal: "right" }}
             >
                 <MenuItem onClick={() => { handleMenuClose(); setOpenEditLead(true); }}>Edit Lead</MenuItem>
+                <MenuItem onClick={() => { handleMenuClose(); setIsExpanded((v) => !v); }}>{isExpanded ? 'Hide details' : 'Show details'}</MenuItem>
+                <MenuItem onClick={() => { handleMenuClose(); setOpenVideo(true); }}>Video call</MenuItem>
+                <MenuItem onClick={() => { handleMenuClose(); setOpenEmail(true); }}>Send email</MenuItem>
                 {/* View Timeline — first-class menu entry so users find
                     it from the More menu, not just from the "View all"
                     link buried under the comm-stats. */}
