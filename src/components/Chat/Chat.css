@@ -165,7 +165,7 @@
 .chat-msg.mine { flex-direction: row-reverse; }
 .chat-msg-gutter { width: 30px; flex: 0 0 auto; display: flex; align-items: flex-end; }
 .chat-msg.mine .chat-msg-gutter { display: none; }
-.chat-msg .chat-msg-col { min-width: 0; display: flex; flex-direction: column; max-width: calc(100% - 42px); }
+.chat-msg .chat-msg-col { position: relative; min-width: 0; display: flex; flex-direction: column; max-width: calc(100% - 42px); }
 .chat-msg.mine .chat-msg-col { align-items: flex-end; margin-left: auto; }
 .chat-msg-sender { font-size: 12px; font-weight: 700; color: var(--c-accent); margin: 0 10px 3px; }
 
@@ -212,15 +212,18 @@
 .chat-voice { display: flex; align-items: center; gap: 8px; min-width: 200px; }
 .chat-voice audio { height: 36px; max-width: 240px; }
 
-/* hover actions (edit/delete) — overlay in the gutter, no reserved space */
+/* hover actions (edit/delete) — a floating pill overlapping the bubble's top
+   near-corner, anchored to the message COLUMN so it always stays on-screen
+   (never clipped against the window/pane edge). */
 .chat-msg-actions {
-  position: absolute; top: 50%; transform: translateY(-50%);
-  display: flex; gap: 2px; opacity: 0; pointer-events: none; transition: opacity .12s ease; z-index: 2;
+  position: absolute; top: -10px; z-index: 3;
+  display: flex; gap: 2px; opacity: 0; pointer-events: none; transition: opacity .12s ease;
   background: var(--bg-white, #fff); border: 1px solid var(--border-grey, #e8e8ec);
-  border-radius: 999px; padding: 3px; box-shadow: 0 4px 14px rgba(16,16,32,.12);
+  border-radius: 999px; padding: 3px; box-shadow: 0 4px 14px rgba(16,16,32,.14);
 }
-.chat-msg:not(.mine) .chat-msg-actions { right: -2px; transform: translate(100%, -50%); }
-.chat-msg.mine .chat-msg-actions { left: -2px; transform: translate(-100%, -50%); }
+/* received: top-right of the bubble; mine: top-left — both inside the column */
+.chat-msg:not(.mine) .chat-msg-actions { right: -6px; }
+.chat-msg.mine .chat-msg-actions { left: -6px; }
 .chat-msg:hover .chat-msg-actions { opacity: 1; pointer-events: auto; }
 .chat-mini-btn { border: none; background: transparent; cursor: pointer; color: var(--text-muted, #9a9aa5); width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; transition: background .12s, color .12s; }
 .chat-mini-btn svg { width: 15px; height: 15px; }

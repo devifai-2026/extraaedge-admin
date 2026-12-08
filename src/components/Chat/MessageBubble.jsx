@@ -100,6 +100,13 @@ export default function MessageBubble({ msg, mine, grouped, tailEnd = true, show
           </div>
         )}
 
+        {(editable || deletable) && (
+          <div className="chat-msg-actions">
+            {editable && <button type="button" className="chat-mini-btn" title="Edit" onClick={() => onEdit(msg)}><IconEdit /></button>}
+            {deletable && <button type="button" className="chat-mini-btn" title="Delete" onClick={() => onDelete(msg)}><IconTrash /></button>}
+          </div>
+        )}
+
         {/* "Seen by" avatars under the last of my messages in a run */}
         {mine && tailEnd && !deleted && Array.isArray(msg.receipts) && msg.receipts.length > 0 && (
           <div className="chat-seen">
@@ -108,13 +115,6 @@ export default function MessageBubble({ msg, mine, grouped, tailEnd = true, show
           </div>
         )}
       </div>
-
-      {(editable || deletable) && (
-        <div className="chat-msg-actions">
-          {editable && <button type="button" className="chat-mini-btn" title="Edit" onClick={() => onEdit(msg)}><IconEdit /></button>}
-          {deletable && <button type="button" className="chat-mini-btn" title="Delete" onClick={() => onDelete(msg)}><IconTrash /></button>}
-        </div>
-      )}
 
       {lightbox && mediaUrl && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 2000, background: 'rgba(0,0,0,.82)', display: 'grid', placeItems: 'center' }} onClick={() => setLightbox(false)}>
