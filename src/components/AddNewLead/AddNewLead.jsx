@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
     Dialog,
     DialogTitle,
@@ -34,6 +34,18 @@ import { auth } from "../../lib/api";
 import { useDropdown } from "../../lib/useDropdowns";
 import QuickCreateDialog from "../QuickCreateDialog/QuickCreateDialog";
 import SubStageReviewModal from "./SubStageReviewModal";
+import CloseFollowupsDialog from "./CloseFollowupsDialog";
+import LeadFormSection from "./LeadFormSection";
+import PersonOutlineIcon from "@mui/icons-material/PersonOutlined";
+import SchoolOutlinedIcon from "@mui/icons-material/SchoolOutlined";
+import SwapHorizIcon from "@mui/icons-material/SwapHoriz";
+import FlagOutlinedIcon from "@mui/icons-material/FlagOutlined";
+import EventNoteOutlinedIcon from "@mui/icons-material/EventNoteOutlined";
+import HistoryIcon from "@mui/icons-material/History";
+import FamilyRestroomIcon from "@mui/icons-material/FamilyRestroom";
+import HomeOutlinedIcon from "@mui/icons-material/HomeOutlined";
+import CampaignOutlinedIcon from "@mui/icons-material/CampaignOutlined";
+import TuneIcon from "@mui/icons-material/Tune";
 import { isRole, ROLES, isLeadOwnerRole, isReadOnlyRole } from "../../lib/rbac";
 import { isEmail } from "../../lib/validators";
 
@@ -201,6 +213,10 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
     // per row before the payload actually hits the API.
     const [reviewOpen, setReviewOpen] = useState(false);
     const [reviewRows, setReviewRows] = useState([]);
+    // Stage-change guard: future-dated open follow-ups that the move will
+    // close. The user confirms with a reason before anything is saved.
+    const [closeItems, setCloseItems] = useState([]);
+    const closeReasonRef = useRef(null);
 
     // Once a lead has crossed into a success stage (converted_at !== null),
     // only super_admin can keep editing. The backend enforces the same rule
@@ -396,6 +412,16 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
     // A counsellor can self-apply up to 10%; higher needs manager approval.
     const discountNum = Number(formData.discount_percent);
     const discountNeedsApproval = Number.isFinite(discountNum) && discountNum > 10;
+    // Discount is mandatory on conversion; default to 0% so "no discount" is
+    // an explicit, pre-selected choice rather than an empty field.
+    useEffect(() => {
+        if (isConversionStage && (formData.discount_percent === '' || formData.discount_percent == null)) {
+            setFormData((prev) => ({ ...prev, discount_percent: 0 }));
+        }
+        // Only on entering a conversion stage — re-running on every edit would
+        // snap a field the user just cleared (to type 15) back to 0.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isConversionStage]);
 
     // Hydrate form when opening in edit mode. The list endpoint returns flat
     // fields with names; we need IDs, so fetch full lead by id.
@@ -445,6 +471,7 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
                 setFreshLead(lead);
                 const family = lead.family || {};
                 const primarySource = (lead.sources || [])[0] || {};
+                const adHocUpcoming = (lead.upcoming_followups || []).find((f) => f?.slot_index == null) || null;
                 setFormData({
                     ...blankForm,
                     name: lead.name || '',
@@ -496,10 +523,14 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
                     // `upcoming_followups[]` (status='planned', no slot_index).
                     // Hydrate the first one into the "Followup Scheduled On"
                     // field so the user can see/edit it in the form.
-                    next_action_datetime: lead.upcoming_followups?.[0]?.next_action_datetime
-                        ? toLocalDtInput(lead.upcoming_followups[0].next_action_datetime)
+                    // Only AD-HOC rows (slot_index null). upcoming_followups also
+                    // carries future-dated slot rows (status='planned'); hydrating
+                    // one here re-sent it as an ad-hoc row on save, duplicating
+                    // the slot and tripping lead_followups_no_dup_open (500).
+                    next_action_datetime: adHocUpcoming?.next_action_datetime
+                        ? toLocalDtInput(adHocUpcoming.next_action_datetime)
                         : '',
-                    next_action_comment: lead.upcoming_followups?.[0]?.comment || '',
+                    next_action_comment: adHocUpcoming?.comment || '',
                     // Per-stage 5-slot history. Backend returns followups_by_stage
                     // as { stage_id: [row|null × 5] }; we hydrate every stage the
                     // lead currently has rows for so the user sees the full
@@ -745,6 +776,7 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
                         stage_id: payload.stage_id,
                         sub_stage_id: payload.sub_stage_id,
                         remarks: payload.closure_remarks || payload.remarks,
+                        ...(closeReasonRef.current ? { close_followups_reason: closeReasonRef.current } : {}),
                         // No next_action_datetime here: the PUT above already
                         // saved the follow-up; sending it again makes the
                         // server insert a duplicate planned follow-up.
@@ -775,6 +807,7 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
             }
             setFormData(blankForm);
             setReviewOpen(false);
+            closeReasonRef.current = null;
             onClose?.(null);
         } catch (e) {
             setSubmitError(e.message || 'Save failed');
@@ -795,6 +828,15 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
             if (!formData.remarks?.trim()) missing.push('Remarks');
             if (missing.length) {
                 setSubmitError(`Required: ${missing.join(', ')}`);
+                return;
+            }
+        }
+        // Discount % is mandatory when converting (0% = no discount).
+        if (isConversionStage) {
+            const d = formData.discount_percent;
+            const n = Number(d);
+            if (d === '' || d == null || !Number.isFinite(n) || n < 0 || n > 100) {
+                setSubmitError('Discount % is required (0–100). Pick 0% for no discount.');
                 return;
             }
         }
@@ -831,6 +873,52 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
             );
             return;
         }
+        // Stage change with still-open FUTURE follow-ups on the outgoing stage:
+        // /stage will mark them done, so confirm + capture a reason first.
+        closeReasonRef.current = null;
+        const toClose = futureFollowupsClosedByMove();
+        if (toClose.length) {
+            setCloseItems(toClose);
+            return;
+        }
+        await continueSubmit();
+    };
+
+    // Which open follow-ups the stage move will close that are still in the
+    // future. Mirrors the server sweep in leads/service.changeStage: planned
+    // rows on the OUTGOING stage, plus stage-less ad-hoc rows.
+    const futureFollowupsClosedByMove = () => {
+        if (!isEditMode) return [];
+        const from = leadData?.stage_id || null;
+        const stageChanged = formData.stage_id && formData.stage_id !== from;
+        const subChanged = (formData.sub_stage_id || null) !== (leadData?.sub_stage_id || null);
+        if (!formData.stage_id || !(stageChanged || subChanged)) return [];
+        const now = Date.now();
+        const fromName = (stages.data || []).find((s) => s.id === from)?.name || 'Stage';
+        const items = [];
+        // Slot rows as they will be after the PUT (the form is the source).
+        (formData.followups_by_stage?.[from] || []).forEach((slot, i) => {
+            if (!slot?.next_action_datetime) return;
+            const when = new Date(slot.next_action_datetime);
+            if (when.getTime() > now) {
+                items.push({ key: `slot-${i}`, when, comment: slot.comment || '', label: `${fromName} · Slot ${i + 1}` });
+            }
+        });
+        // Ad-hoc rows. The one hydrated into "Followup Scheduled On" moves to
+        // the new stage when that field is filled, so it is not closed.
+        const adHoc = (freshLead?.upcoming_followups || []).filter((f) => f?.slot_index == null);
+        adHoc.forEach((f, i) => {
+            if (i === 0 && formData.next_action_datetime) return;
+            if (f.stage_id && f.stage_id !== from) return;
+            const when = f.next_action_datetime ? new Date(f.next_action_datetime) : null;
+            if (when && when.getTime() > now) {
+                items.push({ key: `adhoc-${f.id}`, when, comment: f.comment || '', label: 'Scheduled follow-up' });
+            }
+        });
+        return items;
+    };
+
+    const continueSubmit = async () => {
         // If there are filled follow-up rows, open the sub-stage review modal
         // first. The user picks a sub-stage per row and the modal calls
         // performSave with the reviewed rows. If no rows, skip straight to
@@ -990,17 +1078,37 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
         <Dialog
             open={open}
             onClose={handleCancel}
-            maxWidth="md"
+            maxWidth="lg"
             fullWidth
             slotProps={{ paper: { className: "add-lead-dialog" } }}
         >
-            <DialogTitle className="add-lead-title" sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                    {viewOnly
-                        ? `View Lead ${leadData?.name || ''}`
-                        : isEditMode ? `Edit Lead ${leadData?.name || ''}` : 'Add New Lead'}
-                </span>
-                <IconButton onClick={handleCancel} className="add-lead-close-btn">
+            <DialogTitle className="add-lead-title">
+                {(() => {
+                    const name = (isEditMode ? (formData.name || leadData?.name) : formData.name) || '';
+                    const initials = name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() || '').join('') || '+';
+                    const curStage = (stages.data || []).find((st) => st.id === (leadData?.stage_id || formData.stage_id));
+                    const owner = freshLead?.current_owner?.assigned_to_name || freshLead?.assigned_to_name || leadData?.assigned_to_name;
+                    const phone = formData.whatsapp_number || formData.phone;
+                    return (
+                        <div className="ale-head">
+                            <div className="ale-head__avatar">{initials}</div>
+                            <div className="ale-head__text">
+                                <div className="ale-head__eyebrow">
+                                    {viewOnly ? 'View lead' : isEditMode ? 'Edit lead' : 'New lead'}
+                                </div>
+                                <div className="ale-head__name">{name || (isEditMode ? 'Lead' : 'Add New Lead')}</div>
+                                {isEditMode && (
+                                    <div className="ale-head__meta">
+                                        {phone && <span>{phone}</span>}
+                                        {curStage && <span className="ale-head__stage">{curStage.name}</span>}
+                                        {owner && <span>Owner: {owner}</span>}
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    );
+                })()}
+                <IconButton onClick={handleCancel} className="add-lead-close-btn" aria-label="Close">
                     <CloseIcon />
                 </IconButton>
             </DialogTitle>
@@ -1012,7 +1120,7 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
                     variant="scrollable"
                     scrollButtons="auto"
                     allowScrollButtonsMobile
-                    TabIndicatorProps={{ style: { display: "none" } }}
+                    TabIndicatorProps={{ className: "ale-tab-indicator" }}
                 >
                     <Tab label="Lead/Applicant & Stage Details" className={activeTab === 0 ? "add-lead-tab active" : "add-lead-tab"} />
                     <Tab label="Family & Address Details"      className={activeTab === 1 ? "add-lead-tab active" : "add-lead-tab"} />
@@ -1054,15 +1162,19 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
 
                 {!hydrating && activeTab === 0 && (
                     <>
-                        <div className="add-lead-mandatory-toggle">
-                            <FormControlLabel
-                                control={<Switch checked={mandatoryOnly} onChange={(e) => setMandatoryOnly(e.target.checked)} size="small" />}
-                                label="Mandatory only"
-                                labelPlacement="start"
-                            />
-                        </div>
-
-                        <div className="add-lead-section-title">Lead Details</div>
+                        <LeadFormSection
+                            title="Applicant"
+                            subtitle="Contact details and program of interest"
+                            icon={<PersonOutlineIcon fontSize="small" />}
+                            action={
+                                <FormControlLabel
+                                    className="add-lead-mandatory-toggle"
+                                    control={<Switch checked={mandatoryOnly} onChange={(e) => setMandatoryOnly(e.target.checked)} size="small" />}
+                                    label="Mandatory only"
+                                    labelPlacement="start"
+                                />
+                            }
+                        >
                         <div className="add-lead-form-grid">
                             <TextField label="Applicant Name" required size="small" value={formData.name} onChange={setField('name')} fullWidth />
                             {/* Read-only branch the lead belongs to (snapshotted from its
@@ -1080,7 +1192,18 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
                             <TextField label="WhatsApp Number" required size="small" value={formData.whatsapp_number} onChange={setField('whatsapp_number')} fullWidth slotProps={{ htmlInput: { inputMode: 'numeric', pattern: '[0-9]*', maxLength: 15 } }} />
                             {!mandatoryOnly && <TextField label="Phone" size="small" value={formData.phone} onChange={setField('phone')} fullWidth slotProps={{ htmlInput: { inputMode: 'numeric', pattern: '[0-9]*', maxLength: 15 } }} />}
                             {!mandatoryOnly && <TextField label="Alternate Contact Number" size="small" value={formData.alternate_contact} onChange={setField('alternate_contact')} fullWidth slotProps={{ htmlInput: { inputMode: 'numeric', pattern: '[0-9]*', maxLength: 15 } }} />}
+                            {idSelect({ label: 'Program', value: formData.program_id, onChange: setField('program_id'), options: programs.data, loading: programs.loading, required: true, addNew: { type: 'programs', assignTo: 'program_id' } })}
+                            {!mandatoryOnly && idSelect({ label: 'Gender', value: formData.gender, onChange: setField('gender'), options: (genders.data || []).map((g) => ({ ...g, id: g.name })), loading: genders.loading })}
+                        </div>
+                        </LeadFormSection>
 
+                        {!mandatoryOnly && (
+                        <LeadFormSection
+                            title="Education"
+                            subtitle="Undergraduate and postgraduate background"
+                            icon={<SchoolOutlinedIcon fontSize="small" />}
+                        >
+                        <div className="add-lead-form-grid">
                             {!mandatoryOnly && idSelect({ label: 'Under Graduation Degree',  value: formData.ug_degree_id,         onChange: setField('ug_degree_id'),         options: degrees.data,      loading: degrees.loading,      addNew: { type: 'degrees',         assignTo: 'ug_degree_id' } })}
                             {!mandatoryOnly && idSelect({ label: 'UG Specialization',        value: formData.ug_specialization_id, onChange: setField('ug_specialization_id'), options: specs.data,        loading: specs.loading,        addNew: { type: 'specializations', assignTo: 'ug_specialization_id' } })}
                             {!mandatoryOnly && idSelect({ label: 'UG University',            value: formData.ug_university_id,     onChange: setField('ug_university_id'),     options: universities.data, loading: universities.loading, addNew: { type: 'universities',    assignTo: 'ug_university_id' } })}
@@ -1118,10 +1241,9 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
                                     fullWidth
                                 />
                             )}
-
-                            {idSelect({ label: 'Program', value: formData.program_id, onChange: setField('program_id'), options: programs.data, loading: programs.loading, required: true, addNew: { type: 'programs', assignTo: 'program_id' } })}
-                            {!mandatoryOnly && idSelect({ label: 'Gender', value: formData.gender, onChange: setField('gender'), options: (genders.data || []).map((g) => ({ ...g, id: g.name })), loading: genders.loading })}
                         </div>
+                        </LeadFormSection>
+                        )}
 
                         {/* Reassign section — admin / manager only, edit mode only.
                             Shows current owner + manager + a picker for the new counsellor.
@@ -1130,7 +1252,11 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
                             (handled server-side: bulkAssign / reassign both update leads.manager_id). */}
                         {canReassign && !lockedConverted && (
                             <>
-                                <div className="add-lead-section-title">Reassign Lead</div>
+                                <LeadFormSection
+                                    title="Ownership"
+                                    subtitle="Current owner and reassignment"
+                                    icon={<SwapHorizIcon fontSize="small" />}
+                                >
                                 {(() => {
                                     // Prefer freshLead (re-fetched after reassign / on open)
                                     // over the stale list-row prop.
@@ -1213,12 +1339,13 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
                                         <span style={{ fontSize: 12, color: '#d32f2f' }}>{reassignErr}</span>
                                     )}
                                 </div>
+                                </LeadFormSection>
                             </>
                         )}
 
                         {lockedConverted ? (
                             <>
-                                <div className="add-lead-section-title">Lead / Application Stage</div>
+                                <LeadFormSection title="Stage" icon={<FlagOutlinedIcon fontSize="small" />}>
                                 <div className="add-lead-form-grid">
                                     <TextField
                                         size="small" label="Stage" fullWidth
@@ -1240,10 +1367,16 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
                                         />
                                     </div>
                                 )}
+                                </LeadFormSection>
                             </>
                         ) : (
                             <>
-                                <div className="add-lead-section-title">Change Lead /Application Stage</div>
+                                <LeadFormSection
+                                    title="Stage & next step"
+                                    subtitle="Move the lead and schedule what happens next"
+                                    icon={<FlagOutlinedIcon fontSize="small" />}
+                                    tone="accent"
+                                >
                                 <div className="add-lead-form-grid">
                                     <Autocomplete
                                         size="small"
@@ -1278,16 +1411,16 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
                                     enrolled. Counsellors can self-apply up to 10%; higher
                                     routes to branch/sales-manager approval (server-enforced). */}
                                 {isConversionStage && (
-                                    <div style={{ marginTop: 12, padding: 12, border: '1px solid #eee', borderRadius: 8, background: '#fcfcfc' }}>
-                                        <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 8 }}>Discount %</div>
+                                    <div className="ale-discount">
+                                        <div className="ale-discount__label">Discount % <span style={{ color: '#d32f2f' }}>*</span></div>
                                         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                                            {[5, 10].map((pct) => (
+                                            {[0, 5, 10].map((pct) => (
                                                 <Chip
                                                     key={pct}
                                                     label={`${pct}%`}
-                                                    size="small"
-                                                    color={Number(formData.discount_percent) === pct ? 'primary' : 'default'}
-                                                    variant={Number(formData.discount_percent) === pct ? 'filled' : 'outlined'}
+                                                    className="ale-chip"
+                                                    color={formData.discount_percent !== '' && Number(formData.discount_percent) === pct ? 'primary' : 'default'}
+                                                    variant={formData.discount_percent !== '' && Number(formData.discount_percent) === pct ? 'filled' : 'outlined'}
                                                     onClick={() => setField('discount_percent')({ target: { value: pct } })}
                                                 />
                                             ))}
@@ -1295,23 +1428,20 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
                                                 size="small"
                                                 type="number"
                                                 label="Custom %"
+                                                required
+                                                error={formData.discount_percent === ''}
                                                 value={formData.discount_percent}
                                                 onChange={(e) => setField('discount_percent')({ target: { value: e.target.value } })}
                                                 inputProps={{ min: 0, max: 100, step: 1 }}
                                                 sx={{ width: 120 }}
                                             />
-                                            {formData.discount_percent !== '' && (
-                                                <Button size="small" onClick={() => { setField('discount_percent')({ target: { value: '' } }); setField('discount_reason')({ target: { value: '' } }); }}>
-                                                    Clear
-                                                </Button>
-                                            )}
                                         </div>
                                         {discountNeedsApproval && (
                                             <Alert severity="warning" sx={{ mt: 1, fontSize: 12, py: 0 }}>
                                                 Above 10% — this will be sent to a branch/sales manager for approval.
                                             </Alert>
                                         )}
-                                        {formData.discount_percent !== '' && (
+                                        {formData.discount_percent !== '' && Number(formData.discount_percent) > 0 && (
                                             <TextField
                                                 size="small"
                                                 fullWidth
@@ -1341,21 +1471,16 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
                                             {/* Native input avoids the MUI floating-label / browser
                                                 dd/mm/yyyy placeholder overlap that was visible in
                                                 the previous TextField-based render. */}
-                                            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                                                <label style={{ fontSize: 12, color: '#555', fontWeight: 500 }}>Followup Scheduled On</label>
+                                            <div className="ale-field">
+                                                <label className="ale-field__label">Followup Scheduled On</label>
                                                 <input
                                                     type="datetime-local"
                                                     value={value}
                                                     onChange={setField('next_action_datetime')}
                                                     min={minStr}
-                                                    style={{
-                                                        height: 40, padding: '8px 12px',
-                                                        border: `1px solid ${isPast ? '#d32f2f' : 'rgba(0,0,0,0.23)'}`,
-                                                        borderRadius: 4,
-                                                        fontSize: 14, fontFamily: 'inherit', boxSizing: 'border-box', width: '100%',
-                                                    }}
+                                                    className={`ale-dt${isPast ? ' ale-dt--error' : ''}`}
                                                 />
-                                                <span style={{ fontSize: 11, color: isPast ? '#d32f2f' : '#888' }}>
+                                                <span className={`ale-field__hint${isPast ? ' ale-field__hint--error' : ''}`}>
                                                     {isPast
                                                         ? 'Pick a future date and time.'
                                                         : 'Optional. Schedules a planned follow-up — lead shows up in Follow-up Manager.'}
@@ -1379,6 +1504,7 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
                                     )}
                                     <TextField label="Remarks" required={!isEditMode} size="small" multiline minRows={2} value={formData.remarks} onChange={setField('remarks')} fullWidth />
                                 </div>
+                                </LeadFormSection>
 
                                 {/* Per-stage 5-slot follow-up history. Shown for every stage
                                     EXCEPT the success ("Converted") stage. Works in both Add
@@ -1418,46 +1544,36 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
                                         const stageId = picked.id;
                                         const slots = byStage[stageId] || emptySlots();
                                         return (
-                                        <React.Fragment key={`fu-${stageId}`}>
-                                            <div className="add-lead-section-title">
-                                                Follow-up Attempts for {picked.name} (5 slots, most recent first)
-                                            </div>
+                                        <LeadFormSection
+                                            key={`fu-${stageId}`}
+                                            title={`Follow-up attempts · ${picked.name}`}
+                                            subtitle="Up to 5 slots, most recent first"
+                                            icon={<EventNoteOutlinedIcon fontSize="small" />}
+                                        >
+                                            <div className="ale-slots">
+                                                <div className="ale-slots__head">
+                                                    <span>#</span><span>Next action date</span><span>Comment</span>
+                                                </div>
                                             {slots.map((slot, idx) => {
                                                 const isDone = slot.status === 'done';
                                                 return (
-                                                <div key={`${stageId}-${idx}`}>
-                                                    <div className="add-lead-form-grid">
-                                                        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                                                            <label style={{ fontSize: 12, color: '#555', fontWeight: 500 }}>
-                                                                Next Action Date {idx + 1}
-                                                                {isDone && (
-                                                                    <span style={{
-                                                                        marginLeft: 8, fontSize: 10, fontWeight: 700,
-                                                                        background: '#e8f5e9', color: '#1b5e20',
-                                                                        padding: '2px 6px', borderRadius: 4,
-                                                                    }}>DONE</span>
-                                                                )}
-                                                            </label>
+                                                <div key={`${stageId}-${idx}`} className={`ale-slot${isDone ? ' ale-slot--done' : ''}`}>
+                                                    <div className="ale-slot__row">
+                                                        <span className="ale-slot__num">{idx + 1}</span>
+                                                        <div className="ale-slot__date">
                                                             <input
                                                                 type="datetime-local"
+                                                                aria-label={`Next Action Date ${idx + 1}`}
                                                                 value={slot.next_action_datetime || ''}
                                                                 onChange={setSlotField(stageId, idx, 'next_action_datetime')}
                                                                 disabled={isDone}
-                                                                style={{
-                                                                    height: 40,
-                                                                    padding: '8px 12px',
-                                                                    border: '1px solid rgba(0,0,0,0.23)',
-                                                                    borderRadius: 4,
-                                                                    fontSize: 14,
-                                                                    fontFamily: 'inherit',
-                                                                    boxSizing: 'border-box',
-                                                                    width: '100%',
-                                                                    background: isDone ? '#f5f5f5' : 'white',
-                                                                }}
+                                                                className="ale-dt"
                                                             />
+                                                            {isDone && <span className="ale-badge ale-badge--done">Done</span>}
                                                         </div>
                                                         <TextField
-                                                            label={`Comment ${idx + 1}`}
+                                                            placeholder={`Comment ${idx + 1}`}
+                                                            inputProps={{ 'aria-label': `Comment ${idx + 1}` }}
                                                             size="small"
                                                             value={slot.comment || ''}
                                                             onChange={setSlotField(stageId, idx, 'comment')}
@@ -1468,18 +1584,14 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
                                                         />
                                                     </div>
                                                     {isDone && slot.completion_reason && (
-                                                        <div style={{
-                                                            marginTop: -8, marginBottom: 16,
-                                                            padding: '8px 12px',
-                                                            background: '#f0fdf4', borderLeft: '3px solid #43A047',
-                                                            borderRadius: 4, fontSize: 12, color: '#1b5e20',
-                                                        }}>
+                                                        <div className="ale-slot__remark">
                                                             <strong>Closure remark:</strong> {slot.completion_reason}
                                                         </div>
                                                     )}
                                                 </div>
                                                 );
                                             })}
+                                            </div>
                                             {/* Earlier follow-up attempts for THIS stage — read-only.
                                                 The 5-slot grid above can only ever show 5 rows, and only
                                                 ones carrying slot_index 1..5. Every other completed
@@ -1566,7 +1678,7 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
                                                     </>
                                                 );
                                             })()}
-                                        </React.Fragment>
+                                        </LeadFormSection>
                                         );
                                     });
                                 })()}
@@ -1579,37 +1691,33 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
                                         <>
                                             {/* Audit timestamps. Optional — leave blank to let the server
                                                 use now() (or, on edit, keep whatever is already in DB). */}
-                                            <div className="add-lead-section-title">Audit Timestamps (optional)</div>
+                                            <LeadFormSection
+                                                title="Audit timestamps"
+                                                subtitle="Optional. Leave blank to use the current date and time"
+                                                icon={<HistoryIcon fontSize="small" />}
+                                                tone="muted"
+                                            >
                                             <div className="add-lead-form-grid">
-                                                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                                                    <label style={{ fontSize: 12, color: '#555', fontWeight: 500 }}>Lead Created On</label>
+                                                <div className="ale-field">
+                                                    <label className="ale-field__label">Lead Created On</label>
                                                     <input
                                                         type="datetime-local"
                                                         value={formData.created_at || ''}
                                                         onChange={setField('created_at')}
-                                                        style={{
-                                                            height: 40, padding: '8px 12px',
-                                                            border: '1px solid rgba(0,0,0,0.23)', borderRadius: 4,
-                                                            fontSize: 14, fontFamily: 'inherit', boxSizing: 'border-box', width: '100%',
-                                                        }}
+                                                        className="ale-dt"
                                                     />
-                                                    <span style={{ fontSize: 11, color: '#888' }}>If left blank, today&apos;s date and time will be used automatically.</span>
                                                 </div>
-                                                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                                                    <label style={{ fontSize: 12, color: '#555', fontWeight: 500 }}>Updated On</label>
+                                                <div className="ale-field">
+                                                    <label className="ale-field__label">Updated On</label>
                                                     <input
                                                         type="datetime-local"
                                                         value={formData.updated_at || ''}
                                                         onChange={setField('updated_at')}
-                                                        style={{
-                                                            height: 40, padding: '8px 12px',
-                                                            border: '1px solid rgba(0,0,0,0.23)', borderRadius: 4,
-                                                            fontSize: 14, fontFamily: 'inherit', boxSizing: 'border-box', width: '100%',
-                                                        }}
+                                                        className="ale-dt"
                                                     />
-                                                    <span style={{ fontSize: 11, color: '#888' }}>If left blank, today&apos;s date and time will be used automatically.</span>
                                                 </div>
                                             </div>
+                                            </LeadFormSection>
                                         </>
                                     );
                                 })()}
@@ -1620,7 +1728,7 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
 
                 {!hydrating && activeTab === 1 && (
                     <>
-                        <div className="add-lead-section-title">Parent's Details</div>
+                        <LeadFormSection title="Parents" subtitle="Guardian contact details" icon={<FamilyRestroomIcon fontSize="small" />}>
                         <div className="add-lead-form-grid">
                             <TextField label="Father's Full Name" size="small" value={formData.family.father_name} onChange={setFamilyField('father_name')} fullWidth />
                             <TextField label="Mother's Full Name" size="small" value={formData.family.mother_name} onChange={setFamilyField('mother_name')} fullWidth />
@@ -1629,8 +1737,9 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
                             <TextField label="Father's Email Id" size="small" value={formData.family.father_email} onChange={setFamilyField('father_email')} fullWidth />
                             <TextField label="Mother's Email Id" size="small" value={formData.family.mother_email} onChange={setFamilyField('mother_email')} fullWidth />
                         </div>
+                        </LeadFormSection>
 
-                        <div className="add-lead-section-title">Address Details</div>
+                        <LeadFormSection title="Address" icon={<HomeOutlinedIcon fontSize="small" />}>
                         <div className="add-lead-form-grid">
                             {idSelect({ label: 'Country', value: formData.country_id, onChange: setField('country_id'), options: countries.data, loading: countries.loading })}
                             <FormControl size="small" fullWidth>
@@ -1647,26 +1756,30 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
                             <TextField label="Address" size="small" value={formData.address} onChange={setField('address')} fullWidth />
                             <TextField label="Pincode" size="small" value={formData.pincode} onChange={setField('pincode')} fullWidth slotProps={{ htmlInput: { inputMode: 'numeric', pattern: '[0-9]*', maxLength: 10 } }} />
                         </div>
+                        </LeadFormSection>
                     </>
                 )}
 
                 {!hydrating && activeTab === 2 && (
                     <>
+                        <LeadFormSection title="Lead source" subtitle="Where this lead came from" icon={<CampaignOutlinedIcon fontSize="small" />}>
                         <div className="add-lead-form-grid">
                             {idSelect({ label: 'Channel', value: formData.source.channel_id, onChange: setSourceField('channel_id'), options: channels.data, loading: channels.loading })}
                             {idSelect({ label: 'Source', value: formData.source.source_id, onChange: setSourceField('source_id'), options: sources.data, loading: sources.loading })}
                             {idSelect({ label: 'Campaign', value: formData.source.campaign_id, onChange: setSourceField('campaign_id'), options: campaigns.data, loading: campaigns.loading })}
                             {idSelect({ label: 'Medium', value: formData.source.medium_id, onChange: setSourceField('medium_id'), options: mediums.data, loading: mediums.loading })}
                         </div>
+                        </LeadFormSection>
                     </>
                 )}
 
                 {!hydrating && activeTab === 3 && visibleCustomFields.length > 0 && (
                     <>
-                        <div className="add-lead-section-title">Additional Fields</div>
+                        <LeadFormSection title="Additional fields" icon={<TuneIcon fontSize="small" />}>
                         <div className="add-lead-form-grid">
                             {visibleCustomFields.map(renderCustomField)}
                         </div>
+                        </LeadFormSection>
                     </>
                 )}
 
@@ -1741,6 +1854,18 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
                 subStages={subStages.data || []}
                 onCancel={() => setReviewOpen(false)}
                 onConfirm={(rows) => performSave(rows)}
+            />
+            <CloseFollowupsDialog
+                open={closeItems.length > 0}
+                items={closeItems}
+                fromStage={(stages.data || []).find((s) => s.id === leadData?.stage_id)?.name}
+                toStage={(stages.data || []).find((s) => s.id === formData.stage_id)?.name}
+                onCancel={() => { closeReasonRef.current = null; setCloseItems([]); }}
+                onConfirm={(reason) => {
+                    closeReasonRef.current = reason;
+                    setCloseItems([]);
+                    continueSubmit();
+                }}
             />
         </Dialog>
     );

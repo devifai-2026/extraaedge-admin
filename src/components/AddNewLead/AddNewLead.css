@@ -1,82 +1,463 @@
+/* ==========================================================================
+   Add / Edit Lead dialog
+   Card-based layout: identity header, underline tabs, grouped sections,
+   consistent 40px inputs, sticky footer.
+   ========================================================================== */
+
 .add-lead-dialog {
-    border-radius: 12px !important;
-    max-height: 90vh;
+    --ale-radius: 12px;
+    --ale-input-radius: 8px;
+    --ale-border: #e7e8ec;
+    --ale-surface: #f6f7f9;
+    --ale-text: #1d1f24;
+    --ale-muted: #6b7280;
+    --ale-input-border: #d5d8de;
+
+    border-radius: 16px !important;
+    max-height: 92vh;
+    max-width: 1040px !important;
+    background: var(--ale-surface) !important;
+    overflow: hidden;
 }
 
+/* ---------- Header ---------- */
 .add-lead-title {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    font-weight: 600 !important;
-    font-size: 18px !important;
-    padding: 16px 24px !important;
-    border-bottom: 1px solid var(--border-grey);
+    gap: 16px;
+    padding: 18px 24px !important;
+    background: #fff;
+    border-bottom: 1px solid var(--ale-border);
+}
+
+.ale-head {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+}
+
+.ale-head__avatar {
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    font-weight: 700;
+    font-size: 16px;
+    letter-spacing: 0.5px;
+    color: var(--primary);
+    background: var(--primary-light, #fdecea);
+}
+
+.ale-head__text { min-width: 0; }
+
+.ale-head__eyebrow {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ale-muted);
+    line-height: 1.2;
+}
+
+.ale-head__name {
+    font-size: 19px;
+    font-weight: 700;
+    color: var(--ale-text);
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ale-head__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 14px;
+    margin-top: 2px;
+    font-size: 12.5px;
+    font-weight: 400;
+    color: var(--ale-muted);
+}
+
+.ale-head__stage {
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: #eef2ff;
+    color: #3949ab;
+    font-weight: 600;
+    font-size: 12px;
 }
 
 .add-lead-close-btn {
-    color: var(--text-secondary) !important;
+    color: var(--ale-muted) !important;
 }
 
+/* ---------- Tabs (underline) ---------- */
 .add-lead-tabs-wrapper {
-    padding: 12px 24px 0;
+    padding: 0 16px;
+    background: #fff;
+    border-bottom: 1px solid var(--ale-border);
 }
 
-.add-lead-tabs-wrapper .MuiTabs-root {
-    min-height: 40px;
-}
+.add-lead-tabs-wrapper .MuiTabs-root { min-height: 46px; }
 
 .add-lead-tabs-wrapper .MuiTabs-scroller {
     overflow-x: auto !important;
-    scrollbar-width: thin;
+    scrollbar-width: none;
 }
+.add-lead-tabs-wrapper .MuiTabs-scroller::-webkit-scrollbar { display: none; }
 
-.add-lead-tabs-wrapper .MuiTabs-scroller::-webkit-scrollbar {
-    height: 6px;
-}
+.add-lead-tabs-wrapper .MuiTabs-scrollButtons.Mui-disabled { opacity: 0.25; }
 
-.add-lead-tabs-wrapper .MuiTabs-scroller::-webkit-scrollbar-thumb {
-    background: var(--border-grey);
-    border-radius: 3px;
-}
-
-.add-lead-tabs-wrapper .MuiTabs-scrollButtons.Mui-disabled {
-    opacity: 0.3;
+.ale-tab-indicator {
+    background-color: var(--primary) !important;
+    height: 3px !important;
+    border-radius: 3px 3px 0 0;
 }
 
 .add-lead-tab {
     text-transform: none !important;
-    font-size: 13px !important;
-    min-height: 36px !important;
-    padding: 6px 16px !important;
-    border-radius: 20px !important;
-    margin-right: 8px !important;
-    color: var(--text-secondary) !important;
-    border: 1px solid var(--border-grey) !important;
+    font-size: 13.5px !important;
+    font-weight: 500 !important;
+    min-height: 46px !important;
+    padding: 10px 14px !important;
+    color: var(--ale-muted) !important;
 }
+
+.add-lead-tab:hover { color: var(--ale-text) !important; }
 
 .add-lead-tab.active {
+    color: var(--primary) !important;
+    font-weight: 600 !important;
+}
+
+/* ---------- Content ---------- */
+.add-lead-content {
+    padding: 20px 24px 8px !important;
+    background: var(--ale-surface);
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+/* ---------- Section cards ---------- */
+.ale-card {
+    background: #fff;
+    border: 1px solid var(--ale-border);
+    border-radius: var(--ale-radius);
+    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+}
+
+.ale-card--accent { border-top: 3px solid var(--primary); }
+.ale-card--muted { background: #fbfbfc; }
+
+.ale-card__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 20px;
+    border-bottom: 1px solid #f0f1f4;
+}
+
+.ale-card__titles {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.ale-card__icon {
+    flex-shrink: 0;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    display: grid;
+    place-items: center;
+    background: var(--ale-surface);
+    color: var(--ale-muted);
+}
+
+.ale-card__title {
+    font-size: 14.5px;
+    font-weight: 650;
+    color: var(--ale-text);
+    line-height: 1.3;
+}
+
+.ale-card__subtitle {
+    font-size: 12px;
+    color: var(--ale-muted);
+    margin-top: 1px;
+}
+
+.ale-card__body { padding: 18px 20px 4px; }
+
+/* Legacy section titles still used by nested tabs */
+.add-lead-section-title {
+    font-weight: 600;
+    font-size: 14px;
+    color: var(--ale-text);
+    margin: 4px 0 12px;
+}
+
+.add-lead-mandatory-toggle { margin: 0 !important; }
+.add-lead-mandatory-toggle .MuiFormControlLabel-label {
+    font-size: 12.5px;
+    color: var(--ale-muted);
+}
+
+/* ---------- Field grid ---------- */
+.add-lead-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px 16px;
+    margin-bottom: 18px;
+    align-items: start;
+}
+
+@media (max-width: 720px) {
+    .add-lead-form-grid { grid-template-columns: 1fr; }
+    .add-lead-content { padding: 14px 12px 8px !important; }
+    .ale-card__body { padding: 14px 14px 2px; }
+}
+
+/* MUI inputs: one height, one radius, one focus treatment */
+.add-lead-dialog .MuiOutlinedInput-root {
+    border-radius: var(--ale-input-radius);
+    background: #fff;
+    transition: box-shadow 0.15s ease;
+}
+
+.add-lead-dialog .MuiInputBase-sizeSmall:not(.MuiInputBase-multiline) {
+    min-height: 40px;
+}
+
+.add-lead-dialog .MuiOutlinedInput-notchedOutline {
+    border-color: var(--ale-input-border);
+}
+
+.add-lead-dialog .MuiOutlinedInput-root:hover:not(.Mui-disabled) .MuiOutlinedInput-notchedOutline {
+    border-color: #9aa1ad;
+}
+
+.add-lead-dialog .MuiOutlinedInput-root.Mui-focused .MuiOutlinedInput-notchedOutline {
+    border-color: var(--primary);
+    border-width: 1.5px;
+}
+
+.add-lead-dialog .MuiOutlinedInput-root.Mui-focused {
+    box-shadow: 0 0 0 3px rgba(211, 47, 47, 0.12);
+}
+
+.add-lead-dialog .MuiInputLabel-root.Mui-focused { color: var(--primary); }
+
+.add-lead-dialog .MuiOutlinedInput-root.Mui-disabled { background: #f7f8fa; }
+
+.add-lead-dialog .MuiFormHelperText-root {
+    margin-left: 2px;
+    font-size: 11.5px;
+}
+
+/* Native datetime inputs, matched to the MUI fields */
+.ale-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.ale-field__label {
+    font-size: 12px;
+    font-weight: 600;
+    color: #4b5160;
+}
+
+.ale-field__hint {
+    font-size: 11.5px;
+    color: var(--ale-muted);
+}
+.ale-field__hint--error { color: #d32f2f; }
+
+.ale-dt {
+    height: 40px;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 8px 12px;
+    border: 1px solid var(--ale-input-border);
+    border-radius: var(--ale-input-radius);
+    background: #fff;
+    font-family: inherit;
+    font-size: 14px;
+    color: var(--ale-text);
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.ale-dt:hover:not(:disabled) { border-color: #9aa1ad; }
+.ale-dt:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(211, 47, 47, 0.12);
+}
+.ale-dt:disabled {
+    background: #f3f4f6;
+    color: var(--ale-muted);
+    cursor: not-allowed;
+}
+.ale-dt--error { border-color: #d32f2f; }
+
+/* ---------- Discount ---------- */
+.ale-discount {
+    margin: 0 0 18px;
+    padding: 14px 16px;
+    border: 1px dashed #d9dce3;
+    border-radius: 10px;
+    background: #fcfcfd;
+}
+
+.ale-discount__label {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #4b5160;
+    margin-bottom: 10px;
+}
+
+.ale-chip.MuiChip-root {
+    height: 32px;
+    min-width: 56px;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 13px;
+}
+
+/* ---------- Follow-up slots ---------- */
+.ale-slots {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 16px;
+}
+
+.ale-slots__head,
+.ale-slot__row {
+    display: grid;
+    grid-template-columns: 28px minmax(220px, 260px) minmax(0, 1fr);
+    gap: 12px;
+    align-items: start;
+}
+
+.ale-slots__head {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ale-muted);
+    padding: 0 0 2px;
+}
+
+.ale-slot__num {
+    width: 28px;
+    height: 40px;
+    display: grid;
+    place-items: center;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ale-muted);
+}
+
+.ale-slot__date {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.ale-slot--done .ale-slot__num { color: #2e7d32; }
+
+.ale-badge {
+    align-self: flex-start;
+    padding: 1px 8px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+.ale-badge--done { background: #e8f5e9; color: #1b5e20; }
+
+.ale-slot__remark {
+    margin: 6px 0 4px 40px;
+    padding: 8px 12px;
+    background: #f0fdf4;
+    border-left: 3px solid #43a047;
+    border-radius: 6px;
+    font-size: 12px;
+    color: #1b5e20;
+}
+
+@media (max-width: 720px) {
+    .ale-slots__head { display: none; }
+    .ale-slot__row { grid-template-columns: 28px minmax(0, 1fr); }
+    .ale-slot__row > .MuiTextField-root { grid-column: 2; }
+    .ale-slot__remark { margin-left: 0; }
+}
+
+/* ---------- Footer ---------- */
+.add-lead-actions {
+    position: sticky;
+    bottom: 0;
+    padding: 14px 24px !important;
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    background: #fff;
+    border-top: 1px solid var(--ale-border);
+    box-shadow: 0 -4px 12px rgba(16, 24, 40, 0.04);
+}
+
+.add-lead-cancel-btn {
+    text-transform: none !important;
+    font-weight: 600 !important;
+    color: var(--ale-text) !important;
+    border-color: var(--ale-input-border) !important;
+    border-radius: 8px !important;
+    padding: 7px 24px !important;
+}
+
+.add-lead-cancel-btn:hover {
+    background-color: var(--ale-surface) !important;
+    border-color: #9aa1ad !important;
+}
+
+.add-lead-add-btn {
+    text-transform: none !important;
+    font-weight: 600 !important;
     background-color: var(--primary) !important;
     color: var(--white) !important;
-    border-color: var(--primary) !important;
+    border-radius: 8px !important;
+    padding: 7px 36px !important;
+    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.12) !important;
 }
 
-.add-lead-content {
-    padding: 16px 24px !important;
+.add-lead-add-btn:hover { background-color: var(--primary-dark) !important; }
+
+.add-lead-add-btn.Mui-disabled {
+    opacity: 0.55;
+    color: var(--white) !important;
 }
 
-/* Converted-lead lock: dim every input, disable pointer interaction and
-   keyboard focus on form controls. The Update button is already disabled
-   via the lockedConverted flag, and the server rejects edits anyway —
-   this just makes the read-only state visually clear.
-
-   Buttons tagged with .always-clickable opt out — these are read-only
-   actions (View admission form, Download PDF, navigation chips) that
-   should keep working in viewOnly mode. */
+/* ---------- Converted-lead lock ----------
+   Dim every input, disable pointer interaction and keyboard focus on form
+   controls. Buttons tagged .always-clickable opt out — read-only actions
+   (View admission form, Download PDF, navigation chips) keep working. */
 .add-lead-content.locked-converted .MuiInputBase-root,
 .add-lead-content.locked-converted .MuiAutocomplete-root,
 .add-lead-content.locked-converted .MuiSelect-select,
 .add-lead-content.locked-converted .MuiCheckbox-root,
 .add-lead-content.locked-converted .MuiSwitch-root,
+.add-lead-content.locked-converted .ale-dt,
 .add-lead-content.locked-converted button.MuiButton-root:not(.always-clickable) {
     pointer-events: none;
     opacity: 0.7;
@@ -86,116 +467,10 @@
     cursor: not-allowed;
 }
 
-.add-lead-mandatory-toggle {
-    display: flex;
-    justify-content: flex-end;
-    margin-bottom: 8px;
-}
-
-.add-lead-mandatory-toggle .MuiFormControlLabel-label {
-    font-size: 13px;
-    color: var(--text-secondary);
-}
-
-.add-lead-section-title {
-    font-weight: 600;
-    font-size: 15px;
-    color: var(--dark-grey);
-    margin-bottom: 16px;
-    margin-top: 8px;
-}
-
-.add-lead-form-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 16px;
-    margin-bottom: 20px;
-    /* Align the actual input controls to the bottom of each row so
-       label-above-input cells line up with MUI floating-label cells.
-       Without this the native-label column ends up taller than the
-       MUI column and the inputs drift out of horizontal alignment. */
-    align-items: end;
-}
-
-.add-lead-form-grid .MuiOutlinedInput-root {
-    border-radius: 6px;
-}
-
-.add-lead-form-grid .MuiOutlinedInput-root:hover .MuiOutlinedInput-notchedOutline {
-    border-color: var(--primary);
-}
-
-.add-lead-form-grid .MuiOutlinedInput-root.Mui-focused .MuiOutlinedInput-notchedOutline {
-    border-color: var(--primary);
-}
-
-.add-lead-form-grid .MuiInputLabel-root.Mui-focused {
-    color: var(--primary);
-}
-
-.add-lead-remarks {
-    margin-bottom: 8px;
-}
-
-.add-lead-remarks .MuiOutlinedInput-root {
-    border-radius: 6px;
-}
-
-.add-lead-remarks .MuiOutlinedInput-root:hover .MuiOutlinedInput-notchedOutline {
-    border-color: var(--primary);
-}
-
-.add-lead-remarks .MuiOutlinedInput-root.Mui-focused .MuiOutlinedInput-notchedOutline {
-    border-color: var(--primary);
-}
-
-.add-lead-remarks .MuiInputLabel-root.Mui-focused {
-    color: var(--primary);
-}
-
-.add-lead-actions {
-    padding: 12px 24px 20px !important;
-    display: flex;
-    justify-content: flex-end;
-    gap: 12px;
-}
-
-.add-lead-cancel-btn {
-    text-transform: none !important;
-    color: var(--primary) !important;
-    border-color: var(--primary) !important;
-    border-radius: 6px !important;
-    padding: 6px 28px !important;
-}
-
-.add-lead-cancel-btn:hover {
-    background-color: var(--primary-light) !important;
-    border-color: var(--primary) !important;
-}
-
-.add-lead-add-btn {
-    text-transform: none !important;
-    background-color: var(--primary) !important;
-    color: var(--white) !important;
-    border-radius: 6px !important;
-    padding: 6px 36px !important;
-}
-
-.add-lead-add-btn:hover {
-    background-color: var(--primary-dark) !important;
-}
-
-/* Required-field asterisks (the * MUI appends to <TextField required ... />
- * labels) need to read as a real "this field is required" cue, not a faint
- * grey character users skim past. Scope is the AddNewLead dialog only —
- * other forms in the app are free to style their own way.
- *
- * Targets both the floating label asterisk and the legend asterisk that
- * shows inside the outlined notch when the label has shrunk up. */
+/* Required-field asterisks read as a real cue, not a faint grey glyph. */
 .add-lead-dialog .MuiFormLabel-asterisk,
 .add-lead-dialog .MuiInputLabel-asterisk,
 .add-lead-dialog legend .MuiFormLabel-asterisk {
     color: #d32f2f !important;
     font-weight: 600;
 }
-
