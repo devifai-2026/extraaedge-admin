@@ -8,7 +8,7 @@ import {
     Checkbox,
     Tooltip,
 } from "@mui/material";
-import { Menu, MenuItem } from "@mui/material";
+import { Menu, MenuItem, Divider, Dialog, DialogTitle, DialogContent, DialogActions, Button, Alert } from "@mui/material";
 
 import CallIcon from "@mui/icons-material/Call";
 import ChatIcon from "@mui/icons-material/Chat";
@@ -38,7 +38,7 @@ import MaskedPhone from "../DataProtection/MaskedPhone";
 import { useDropdown } from "../../lib/useDropdowns";
 import { flagForLead, TONE_BG, formatLeadAge, formatTimestamp } from "../../lib/leadFlags";
 import { originBadge } from "../../lib/leadOrigin";
-import { isLeadOwnerRole } from "../../lib/rbac";
+import { isLeadOwnerRole, isRole, ROLES } from "../../lib/rbac";
 
 import "./LeadCard.css";
 
@@ -91,6 +91,9 @@ const LeadCard = ({ lead, selected, onToggleSelect, onReassign, onChanged }) => 
     const [openEditLead, setOpenEditLead] = useState(false);
     const [openFollowUp, setOpenFollowUp] = useState(false);
     const [openAddNote, setOpenAddNote] = useState(false);
+    const [openDelete, setOpenDelete] = useState(false);
+    const [deleting, setDeleting] = useState(false);
+    const [deleteErr, setDeleteErr] = useState("");
     const [anchorEl, setAnchorEl] = useState(null);
     const [followUp, setFollowUp] = useState(null);
     // All past (status != 'planned') follow-ups for this lead, most-recent first.
@@ -847,7 +850,55 @@ const LeadCard = ({ lead, selected, onToggleSelect, onReassign, onChanged }) => 
                 )}
                 <MenuItem onClick={() => { handleMenuClose(); setOpenFollowUp(true); }}>Add Follow Up</MenuItem>
                 <MenuItem onClick={() => { handleMenuClose(); setOpenAddNote(true); }}>Add Note</MenuItem>
+                {/* Tenant admin only — the server enforces the same rule
+                    (DELETE /leads/:id requires super_admin). */}
+                {isRole(ROLES.SUPER_ADMIN) && <Divider />}
+                {isRole(ROLES.SUPER_ADMIN) && (
+                    <MenuItem
+                        onClick={() => { handleMenuClose(); setDeleteErr(''); setOpenDelete(true); }}
+                        sx={{ color: '#d32f2f' }}
+                    >
+                        Delete Lead
+                    </MenuItem>
+                )}
             </Menu>
+
+            <Dialog open={openDelete} onClose={() => !deleting && setOpenDelete(false)} maxWidth="xs" fullWidth>
+                <DialogTitle sx={{ fontWeight: 700 }}>Delete {lead?.name || 'this lead'}?</DialogTitle>
+                <DialogContent>
+                    <Alert severity="error" sx={{ mb: 1.5 }}>
+                        This permanently deletes the lead and everything attached to it: follow-ups,
+                        notes, calls, messages and timeline. It cannot be undone.
+                    </Alert>
+                    {deleteErr && <Alert severity="warning">{deleteErr}</Alert>}
+                </DialogContent>
+                <DialogActions sx={{ px: 3, pb: 2 }}>
+                    <Button onClick={() => setOpenDelete(false)} disabled={deleting} sx={{ textTransform: 'none' }}>
+                        Cancel
+                    </Button>
+                    <Button
+                        variant="contained"
+                        color="error"
+                        disabled={deleting}
+                        sx={{ textTransform: 'none', fontWeight: 600 }}
+                        onClick={async () => {
+                            setDeleting(true);
+                            setDeleteErr('');
+                            try {
+                                await leadsApi.delete(lead.id);
+                                setOpenDelete(false);
+                                onChanged?.();
+                            } catch (e) {
+                                setDeleteErr(e?.message || 'Delete failed');
+                            } finally {
+                                setDeleting(false);
+                            }
+                        }}
+                    >
+                        {deleting ? 'Deleting…' : 'Delete permanently'}
+                    </Button>
+                </DialogActions>
+            </Dialog>
         </div>
     );
 };
