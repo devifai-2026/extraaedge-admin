@@ -447,6 +447,10 @@ export const firstAllowedRoute = () => {
   // alone sent them to /trainer/courses on every login instead of their own
   // dashboard. It still lands a head_trainer there, but only alongside a real
   // trainer tab, which is what actually identifies a trainer-shaped user.
+  // 0. Anyone who can see the main CRM dashboard starts there, even if they
+  //    also hold a department home (HR, trainer, placement).
+  if (hasOrWild('dashboard')) return TAB_TO_ROUTE.dashboard || '/dashboard';
+
   if (!candidates.includes('*')) {
     const isTrainerShaped = ['trainer.classes', 'trainer.attendance'].some(has);
     for (const key of ['courses.manage', 'trainer.classes', 'trainer.attendance', 'hr.dashboard', 'placement.dashboard']) {
