@@ -1073,7 +1073,7 @@ function FeesOfferSection({ offer, accent, isNarrow, modeOfPayment, onChangeMode
       {/* Top row: course fees (read-only) + mode of payment (student-editable
           when the offer has an installment plan to opt out of). */}
       <GridRow cols={isNarrow ? 1 : 2}>
-        <ReadOnlyField label="Course Fees" value={fmtMoney(offer.course_fees)} accent={accent} />
+        <ReadOnlyField label="Total Fee" value={fmtMoney(offer.course_fees)} accent={accent} />
         <FieldSelect
           label="Mode of Payment"
           required

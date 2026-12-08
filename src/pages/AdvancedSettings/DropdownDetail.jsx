@@ -8,6 +8,7 @@ import { dropdownsApi, programsApi, customFieldsApi } from '../../lib/endpoints'
 import { isRole, ROLES } from '../../lib/rbac';
 import Breadcrumb from './Breadcrumb';
 import SettingsTable from './SettingsTable';
+import ProgramFormDialog from './ProgramFormDialog';
 
 // Seed dropdown types known to the backend.
 const TYPE_CONFIG = {
@@ -157,28 +158,33 @@ const TYPE_CONFIG = {
       { key: 'name', label: 'Program' },
       { key: 'is_active', label: 'Activated', render: (r) => r.is_active ? 'True' : 'False' },
       { key: 'type', label: 'Type', render: (r) => r.type || '—' },
-      // Total Fees = course_fees + registration_amount. Shown only when
-      // course_fees is set; registration_amount defaults to 0 if null so
-      // programs that haven't been re-saved with a registration component
-      // still render a sensible total.
+      // course_fees is already the TOTAL (registration included) — that's
+      // how admissions, fee offers and receipts read it. This column used
+      // to add registration_amount on top, double-counting it (45k showed
+      // as 50k).
       {
         key: 'total_fees',
         label: 'Total Fees',
         render: (r) => {
           if (r.course_fees == null) return '—';
-          const total = Number(r.course_fees) + Number(r.registration_amount || 0);
-          return total.toFixed(2);
+          const inr = (n) => `₹${Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+          const reg = Number(r.registration_amount || 0);
+          return reg
+            ? `${inr(r.course_fees)} (incl. ${inr(reg)} reg.)`
+            : inr(r.course_fees);
         },
       },
-      // Payment Type comes straight from the API (`payment_mode` enum:
-      // 'full' | 'installment'). Capitalised for display; em dash when
-      // the program has no fee structure configured yet.
+      // Plans on offer. Full is always available; an installment plan is
+      // an extra option on the same course. ★ marks the default.
       {
         key: 'payment_mode',
-        label: 'Payment Type',
+        label: 'Payment Plans',
         render: (r) => {
-          if (!r.payment_mode) return '—';
-          return r.payment_mode === 'full' ? 'Full' : 'Installment';
+          if (r.course_fees == null) return '—';
+          const n = Array.isArray(r.fee_installments) ? r.fee_installments.length : 0;
+          if (!n) return 'Full';
+          const inst = `${n} installment${n > 1 ? 's' : ''}`;
+          return r.payment_mode === 'installment' ? `Full · ${inst} ★` : `Full ★ · ${inst}`;
         },
       },
     ],
@@ -538,7 +544,22 @@ export default function DropdownDetail() {
         emptyMessage={`No ${heading.toLowerCase()} values yet`}
       />
 
-      <Dialog open={dialogOpen} onClose={() => { setDialogOpen(false); setEditingRow(null); }} maxWidth={cfg?.api === 'programs' ? 'md' : 'sm'} fullWidth>
+      {cfg?.api === 'programs' && (
+        <ProgramFormDialog
+          open={dialogOpen}
+          row={editingRow}
+          onClose={() => { setDialogOpen(false); setEditingRow(null); }}
+          onSubmit={async (payload) => {
+            if (editingRow) await apiUpdate(editingRow, payload);
+            else await apiCreate(payload);
+            setDialogOpen(false);
+            setEditingRow(null);
+            load();
+          }}
+        />
+      )}
+
+      <Dialog open={dialogOpen && cfg?.api !== 'programs'} onClose={() => { setDialogOpen(false); setEditingRow(null); }} maxWidth="sm" fullWidth>
         <DialogTitle>{editingRow ? `Edit ${heading}` : `Add ${heading}`}</DialogTitle>
         <DialogContent>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingTop: 8 }}>

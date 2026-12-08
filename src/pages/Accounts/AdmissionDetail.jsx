@@ -902,7 +902,7 @@ const EditScheduleDialog = ({ open, onClose, onSaved, admissionId, installments,
       <DialogTitle>Edit fee schedule</DialogTitle>
       <DialogContent dividers>
         <div style={{ fontSize: 12.5, color: '#475569', marginBottom: 12 }}>
-          Course fees ₹ {fmtMoney(totalFees)}{registration ? ` · Registration ₹ ${fmtMoney(registration)}` : ''} · To schedule ₹ {fmtMoney(expected)}
+          Total fee ₹ {fmtMoney(totalFees)}{registration ? ` (incl. registration ₹ ${fmtMoney(registration)})` : ''} · To schedule ₹ {fmtMoney(expected)}
         </div>
         {rows.map((r, i) => {
           const paid = Boolean(paidIndex?.installments?.[r.installment_no]);
@@ -925,7 +925,7 @@ const EditScheduleDialog = ({ open, onClose, onSaved, admissionId, installments,
         {Math.abs(diff) > 0.01 && (
           <Alert severity="warning" sx={{ mt: 1.5 }}>
             {diff > 0
-              ? `₹ ${fmtMoney(diff)} of the course fees is not scheduled yet.`
+              ? `₹ ${fmtMoney(diff)} of the fee is not scheduled yet.`
               : `Scheduled payments are ₹ ${fmtMoney(-diff)} more than the remaining fees.`}
           </Alert>
         )}

@@ -1,0 +1,196 @@
+.pfd {
+    --pfd-border: #e7e8ec;
+    --pfd-surface: #f6f7f9;
+    --pfd-text: #1d1f24;
+    --pfd-muted: #6b7280;
+    --pfd-accent: #e53935;
+    border-radius: 16px !important;
+    background: var(--pfd-surface) !important;
+    overflow: hidden;
+}
+
+.pfd__title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    background: #fff;
+    border-bottom: 1px solid var(--pfd-border);
+    padding: 18px 24px !important;
+}
+.pfd__eyebrow {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--pfd-muted);
+}
+.pfd__name {
+    font-size: 19px;
+    font-weight: 700;
+    color: var(--pfd-text);
+    line-height: 1.3;
+}
+
+.pfd__content {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 20px 24px !important;
+}
+
+.pfd-card {
+    background: #fff;
+    border: 1px solid var(--pfd-border);
+    border-radius: 12px;
+    padding: 0 20px 20px;
+    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+}
+.pfd-card--accent { border-top: 3px solid var(--pfd-accent); }
+
+.pfd-card__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 0;
+    margin-bottom: 16px;
+    border-bottom: 1px solid #f0f1f4;
+}
+.pfd-card__title { font-size: 14.5px; font-weight: 650; color: var(--pfd-text); }
+.pfd-card__sub { font-size: 12px; color: var(--pfd-muted); margin-top: 1px; }
+.pfd-switch { margin: 0 !important; }
+.pfd-switch .MuiFormControlLabel-label { font-size: 12.5px; color: var(--pfd-muted); }
+
+.pfd-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px 16px;
+}
+.pfd-span2 { grid-column: 1 / -1; }
+.pfd-duration {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 130px;
+    gap: 8px;
+}
+
+/* Inputs */
+.pfd .MuiOutlinedInput-root { border-radius: 8px; background: #fff; }
+.pfd .MuiOutlinedInput-root.Mui-focused .MuiOutlinedInput-notchedOutline { border-color: var(--pfd-accent); }
+.pfd .MuiInputLabel-root.Mui-focused { color: var(--pfd-accent); }
+.pfd .MuiFormLabel-asterisk { color: #d32f2f; }
+
+/* Fee equation */
+.pfd-fees {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr) 20px minmax(150px, 0.9fr);
+    align-items: start;
+    gap: 10px;
+}
+.pfd-op {
+    height: 40px;
+    display: grid;
+    place-items: center;
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--pfd-muted);
+}
+.pfd-total {
+    height: 40px;
+    padding: 0 14px;
+    border-radius: 8px;
+    background: #fdecea;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+.pfd-total__label {
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #b71c1c;
+}
+.pfd-total__value { font-size: 16px; font-weight: 700; color: var(--pfd-text); line-height: 1.2; }
+
+/* Payment plans */
+.pfd-plans {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+    gap: 12px;
+    margin-top: 18px;
+    align-items: start;
+}
+.pfd-plan {
+    border: 1px solid var(--pfd-border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    background: #fcfcfd;
+}
+.pfd-plan--on { border-color: #f3b4b1; background: #fffafa; }
+.pfd-plan__row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.pfd-plan__title { font-size: 13.5px; font-weight: 650; color: var(--pfd-text); }
+.pfd-plan__desc { font-size: 12px; color: var(--pfd-muted); margin-top: 2px; }
+
+.pfd-inst { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.pfd-inst__row {
+    display: grid;
+    grid-template-columns: 110px minmax(0, 1fr) 32px;
+    align-items: center;
+    gap: 8px;
+}
+.pfd-inst__label { font-size: 12.5px; font-weight: 600; color: #4b5160; }
+.pfd-inst__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    margin-top: 8px;
+}
+.pfd-inst__actions .MuiButton-root { text-transform: none; color: var(--pfd-accent); font-weight: 600; }
+.pfd-inst__sum { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--pfd-muted); }
+.pfd-inst__sum.is-ok { color: #2e7d32; }
+.pfd-inst__sum.is-bad { color: #c62828; }
+
+.pfd-default {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px dashed var(--pfd-border);
+    font-size: 12.5px;
+    color: #4b5160;
+    font-weight: 600;
+}
+.pfd-default .MuiToggleButton-root { text-transform: none; padding: 3px 12px; font-size: 12.5px; }
+.pfd-default .MuiToggleButton-root.Mui-selected {
+    background: var(--pfd-accent);
+    color: #fff;
+}
+.pfd-default .MuiToggleButton-root.Mui-selected:hover { background: #c62828; }
+
+/* Footer */
+.pfd__actions {
+    background: #fff;
+    border-top: 1px solid var(--pfd-border);
+    padding: 14px 24px !important;
+    gap: 8px;
+}
+.pfd__error { margin-right: auto; flex: 1; padding-top: 0 !important; padding-bottom: 0 !important; font-size: 13px; }
+.pfd-btn { text-transform: none !important; font-weight: 600 !important; border-radius: 8px !important; }
+.pfd-btn--ghost { color: var(--pfd-text) !important; }
+.pfd-btn--primary {
+    background: var(--pfd-accent) !important;
+    color: #fff !important;
+    padding: 7px 28px !important;
+}
+.pfd-btn--primary.Mui-disabled { opacity: 0.6; }
+
+@media (max-width: 720px) {
+    .pfd-grid, .pfd-plans { grid-template-columns: 1fr; }
+    .pfd-fees { grid-template-columns: 1fr; }
+    .pfd-op { display: none; }
+    .pfd__content { padding: 14px 12px !important; }
+}

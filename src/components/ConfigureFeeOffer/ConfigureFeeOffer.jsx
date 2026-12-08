@@ -320,7 +320,8 @@ export default function ConfigureFeeOffer({ open, leadId, onClose, onSaved }) {
   const save = async () => {
     setError('');
     if (!form.program_id) { setError('Pick a course first.'); return; }
-    if (!form.course_fees) { setError('Course Fees is required.'); return; }
+    if (!form.course_fees) { setError('Total fee is required.'); return; }
+    if (reg > cf) { setError('Registration cannot be more than the total fee.'); return; }
     if (isInstallment) {
       const slots = form.fee_installments
         .filter((r) => Number(r.amount || 0) > 0);
@@ -330,7 +331,7 @@ export default function ConfigureFeeOffer({ open, leadId, onClose, onSaved }) {
         return;
       }
       if (!sumOk) {
-        setError(`Registration + installments (${total.toFixed(2)}) must equal course fees (${cf.toFixed(2)}).`);
+        setError(`Registration + installments (${total.toFixed(2)}) must equal the total fee (${cf.toFixed(2)}).`);
         return;
       }
     }
@@ -422,9 +423,17 @@ export default function ConfigureFeeOffer({ open, leadId, onClose, onSaved }) {
                 ))}
               </TextField>
               <TextField
-                size="small" label="Course Fees *" type="number"
+                size="small" label="Total fee (incl. registration) *" type="number"
                 value={form.course_fees} onChange={setKey('course_fees')}
                 inputProps={{ min: 0, step: 'any' }}
+                // course_fees is the TOTAL the student pays, registration
+                // included (admission total / balance are derived from it).
+                // Spell out the split so nobody enters the course fee alone.
+                helperText={
+                  cf > 0
+                    ? `Course fee ₹${Math.max(0, cf - reg).toLocaleString('en-IN')} + registration ₹${reg.toLocaleString('en-IN')}`
+                    : 'Course fee + registration'
+                }
               />
               {/* Mode of Training: gets pre-filled and locked on the
                   student's admission form once saved. Optional here so
@@ -532,7 +541,7 @@ export default function ConfigureFeeOffer({ open, leadId, onClose, onSaved }) {
                   <Typography sx={{ fontSize: 12, fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: 0.4 }}>
                     Fees Payment Breakup
                   </Typography>
-                  <Tooltip title="Distribute (course fees − registration) evenly across 4 slots">
+                  <Tooltip title="Split the course fee (total − registration) evenly across 4 installments">
                     <span>
                       <Button
                         size="small"
@@ -612,11 +621,11 @@ export default function ConfigureFeeOffer({ open, leadId, onClose, onSaved }) {
               }}>
                 <span>
                   Registration + Installments = <strong>{total.toFixed(2)}</strong>
-                  {cf > 0 && <> / Course Fees <strong>{cf.toFixed(2)}</strong></>}
+                  {cf > 0 && <> / Total fee <strong>{cf.toFixed(2)}</strong></>}
                 </span>
                 {cf > 0 && (
                   <span style={{ color: sumOk ? '#16a34a' : '#dc2626', fontWeight: 600 }}>
-                    {sumOk ? '✓ Matches course fees' : delta > 0 ? `Short by ${delta.toFixed(2)}` : `Over by ${Math.abs(delta).toFixed(2)}`}
+                    {sumOk ? '✓ Matches total fee' : delta > 0 ? `Short by ${delta.toFixed(2)}` : `Over by ${Math.abs(delta).toFixed(2)}`}
                   </span>
                 )}
               </Box>

@@ -409,6 +409,11 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
     // stage), using the flag rather than a hardcoded stage code.
     const selectedStage = (stages.data || []).find((s) => s.id === formData.stage_id) || null;
     const isConversionStage = selectedStage?.is_success === true;
+    // True when this edit moves the lead (stage or sub-stage differs from saved).
+    const stageIsChanging = isEditMode && Boolean(formData.stage_id) && (
+        formData.stage_id !== (leadData?.stage_id || '')
+        || (formData.sub_stage_id || '') !== (leadData?.sub_stage_id || '')
+    );
     // A counsellor can self-apply up to 10%; higher needs manager approval.
     const discountNum = Number(formData.discount_percent);
     const discountNeedsApproval = Number.isFinite(discountNum) && discountNum > 10;
@@ -499,7 +504,11 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
                     stage_id: lead.stage_id || '',
                     sub_stage_id: lead.sub_stage_id || '',
                     remarks: lead.remarks || '',
-                    closure_remarks: lead.closure_remarks || '',
+                    // Update note starts EMPTY on every edit. Prefilling the last
+                    // note meant it was silently re-sent as the note for the next
+                    // stage change (and re-fed the Cold Enquiries reason chart).
+                    // The previous note is shown as helper text instead.
+                    closure_remarks: '',
                     family: {
                         father_name: family.father_name || '',
                         father_mobile: family.father_mobile || '',
@@ -775,7 +784,7 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
                     stageResp = await leadsApi.changeStage(leadData.id, {
                         stage_id: payload.stage_id,
                         sub_stage_id: payload.sub_stage_id,
-                        remarks: payload.closure_remarks || payload.remarks,
+                        remarks: (formData.closure_remarks || '').trim() || undefined,
                         ...(closeReasonRef.current ? { close_followups_reason: closeReasonRef.current } : {}),
                         // No next_action_datetime here: the PUT above already
                         // saved the follow-up; sending it again makes the
@@ -840,12 +849,40 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
                 return;
             }
         }
+        if (stageIsChanging && !(formData.closure_remarks || '').trim()) {
+            setSubmitError('Add an update note explaining the stage change.');
+            return;
+        }
+        // Attempt history is for attempts that already happened. A NEW or
+        // CHANGED slot date in the future is a scheduling mistake: it belongs
+        // in "Next follow-up" (two places to schedule caused duplicate rows).
+        // Slots loaded from the server unchanged are left alone.
+        {
+            const orig = hydrateFollowupsByStage(freshLead?.followups_by_stage || {});
+            const nowMs = Date.now();
+            const bad = [];
+            const stageNames = stages.data || [];
+            for (const [sid, slots] of Object.entries(formData.followups_by_stage || {})) {
+                (slots || []).forEach((slot, i) => {
+                    const v = slot?.next_action_datetime;
+                    if (!v || slot.status === 'done') return;
+                    if (orig?.[sid]?.[i]?.next_action_datetime === v) return;
+                    if (new Date(v).getTime() > nowMs) {
+                        bad.push(`${stageNames.find((x) => x.id === sid)?.name || 'Stage'} #${i + 1}`);
+                    }
+                });
+            }
+            if (bad.length) {
+                setSubmitError(`Attempt history is for past attempts. Use "Next follow-up" to schedule a future one (${bad.join(', ')}).`);
+                return;
+            }
+        }
         // Reject past-dated planned follow-ups before any network call.
         if (
             formData.next_action_datetime &&
             new Date(formData.next_action_datetime).getTime() < Date.now()
         ) {
-            setSubmitError('Follow-up date and time must be in the future');
+            setSubmitError('Next follow-up must be in the future.');
             return;
         }
         // A comment without a date is not applicable — every comment must be
@@ -854,7 +891,7 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
         const commentNoDate = [];
         const topComment = (formData.next_action_comment || '').trim();
         if (topComment && !formData.next_action_datetime) {
-            commentNoDate.push('Follow up Comments');
+            commentNoDate.push('What to do next');
         }
         const stagesData = stages.data || [];
         for (const [stageId, slots] of Object.entries(formData.followups_by_stage || {})) {
@@ -863,13 +900,13 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
             (slots || []).forEach((slot, idx) => {
                 const hasComment = typeof slot?.comment === 'string' && slot.comment.trim();
                 if (hasComment && !slot?.next_action_datetime) {
-                    commentNoDate.push(`${stageName} — Comment ${idx + 1}`);
+                    commentNoDate.push(`${stageName} — attempt ${idx + 1}`);
                 }
             });
         }
         if (commentNoDate.length) {
             setSubmitError(
-                `A comment needs a Next Action Date. Add a date (or clear the comment) for: ${commentNoDate.join(', ')}`,
+                `Add a date (or clear the text) for: ${commentNoDate.join(', ')}`,
             );
             return;
         }
@@ -1195,6 +1232,20 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
                             {idSelect({ label: 'Program', value: formData.program_id, onChange: setField('program_id'), options: programs.data, loading: programs.loading, required: true, addNew: { type: 'programs', assignTo: 'program_id' } })}
                             {!mandatoryOnly && idSelect({ label: 'Gender', value: formData.gender, onChange: setField('gender'), options: (genders.data || []).map((g) => ({ ...g, id: g.name })), loading: genders.loading })}
                         </div>
+                        <div className="ale-full">
+                            <TextField
+                                label="Lead notes"
+                                required={!isEditMode}
+                                size="small"
+                                multiline
+                                minRows={2}
+                                value={formData.remarks}
+                                onChange={setField('remarks')}
+                                fullWidth
+                                placeholder="Background on this lead, e.g. needs to arrange the fee in a week"
+                                helperText="General notes about the lead. Not tied to any single update."
+                            />
+                        </div>
                         </LeadFormSection>
 
                         {!mandatoryOnly && (
@@ -1358,11 +1409,11 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
                                         InputProps={{ readOnly: true }}
                                     />
                                 </div>
-                                {formData.closure_remarks && (
+                                {freshLead?.closure_remarks && (
                                     <div className="add-lead-form-grid">
                                         <TextField
-                                            size="small" label="Closure Remarks" fullWidth multiline
-                                            value={formData.closure_remarks}
+                                            size="small" label="Last update note" fullWidth multiline
+                                            value={freshLead.closure_remarks}
                                             InputProps={{ readOnly: true }}
                                         />
                                     </div>
@@ -1472,7 +1523,7 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
                                                 dd/mm/yyyy placeholder overlap that was visible in
                                                 the previous TextField-based render. */}
                                             <div className="ale-field">
-                                                <label className="ale-field__label">Followup Scheduled On</label>
+                                                <label className="ale-field__label">Next follow-up</label>
                                                 <input
                                                     type="datetime-local"
                                                     value={value}
@@ -1483,27 +1534,42 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
                                                 <span className={`ale-field__hint${isPast ? ' ale-field__hint--error' : ''}`}>
                                                     {isPast
                                                         ? 'Pick a future date and time.'
-                                                        : 'Optional. Schedules a planned follow-up — lead shows up in Follow-up Manager.'}
+                                                        : 'Optional. The lead shows up in the Follow-up Manager at this time.'}
                                                 </span>
                                             </div>
                                             <TextField
-                                                label="Follow up Comments"
+                                                label="What to do next"
                                                 size="small"
                                                 value={formData.next_action_comment || ''}
                                                 onChange={setField('next_action_comment')}
                                                 fullWidth
-                                                helperText="Comment for the scheduled follow-up."
+                                                placeholder="e.g. Call about fee payment"
+                                                helperText="Shown with the follow-up in the Follow-up Manager."
                                             />
                                         </div>
                                     );
                                 })()}
 
-                                <div className="add-lead-form-grid">
-                                    {isEditMode && (
-                                        <TextField label="Closure Remarks" required size="small" value={formData.closure_remarks} onChange={setField('closure_remarks')} fullWidth />
-                                    )}
-                                    <TextField label="Remarks" required={!isEditMode} size="small" multiline minRows={2} value={formData.remarks} onChange={setField('remarks')} fullWidth />
-                                </div>
+                                {isEditMode && (
+                                    <div className="ale-full">
+                                        <TextField
+                                            label="Update note"
+                                            required={stageIsChanging}
+                                            size="small"
+                                            multiline
+                                            minRows={2}
+                                            value={formData.closure_remarks}
+                                            onChange={setField('closure_remarks')}
+                                            fullWidth
+                                            placeholder={stageIsChanging ? 'Why is the stage changing? e.g. Attended demo, asked for fee structure' : 'Anything that happened in this update'}
+                                            helperText={
+                                                freshLead?.closure_remarks
+                                                    ? `Last note: ${freshLead.closure_remarks}`
+                                                    : (stageIsChanging ? 'Required when the stage changes. Saved to the timeline.' : 'Optional. Saved to the lead.')
+                                            }
+                                        />
+                                    </div>
+                                )}
                                 </LeadFormSection>
 
                                 {/* Per-stage 5-slot follow-up history. Shown for every stage
@@ -1546,13 +1612,13 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
                                         return (
                                         <LeadFormSection
                                             key={`fu-${stageId}`}
-                                            title={`Follow-up attempts · ${picked.name}`}
-                                            subtitle="Up to 5 slots, most recent first"
+                                            title={`Attempt history · ${picked.name}`}
+                                            subtitle="Log calls or meetings that already happened (up to 5). To schedule one, use Next follow-up."
                                             icon={<EventNoteOutlinedIcon fontSize="small" />}
                                         >
                                             <div className="ale-slots">
                                                 <div className="ale-slots__head">
-                                                    <span>#</span><span>Next action date</span><span>Comment</span>
+                                                    <span>#</span><span>When</span><span>What happened</span>
                                                 </div>
                                             {slots.map((slot, idx) => {
                                                 const isDone = slot.status === 'done';
@@ -1563,17 +1629,20 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
                                                         <div className="ale-slot__date">
                                                             <input
                                                                 type="datetime-local"
-                                                                aria-label={`Next Action Date ${idx + 1}`}
+                                                                aria-label={`Attempt ${idx + 1} date`}
                                                                 value={slot.next_action_datetime || ''}
                                                                 onChange={setSlotField(stageId, idx, 'next_action_datetime')}
                                                                 disabled={isDone}
                                                                 className="ale-dt"
                                                             />
                                                             {isDone && <span className="ale-badge ale-badge--done">Done</span>}
+                                                            {!isDone && slot.next_action_datetime && new Date(slot.next_action_datetime).getTime() > Date.now() && (
+                                                                <span className="ale-badge ale-badge--planned">Planned</span>
+                                                            )}
                                                         </div>
                                                         <TextField
-                                                            placeholder={`Comment ${idx + 1}`}
-                                                            inputProps={{ 'aria-label': `Comment ${idx + 1}` }}
+                                                            placeholder="What happened?"
+                                                            inputProps={{ 'aria-label': `Attempt ${idx + 1} notes` }}
                                                             size="small"
                                                             value={slot.comment || ''}
                                                             onChange={setSlotField(stageId, idx, 'comment')}
@@ -2389,7 +2458,7 @@ const buildAdmissionFormHtml = ({
                    <span class="muted">${esc(courseFeeSource.label)}</span>
                  </td>
                </tr>
-               ${row('Total course fees', `<strong>${escMoney(courseFeeSource.data.course_fees)}</strong>`)}
+               ${row('Total fee (incl. registration)', `<strong>${escMoney(courseFeeSource.data.course_fees)}</strong>`)}
                ${row('Registration amount', escMoney(courseFeeSource.data.registration_amount ?? 0))}
                ${row('Payment mode', esc(courseFeeSource.data.payment_mode))}
              </tbody>
@@ -3047,7 +3116,7 @@ function AdmissionTimelineTab({ leadId }) {
                         display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)',
                         gap: 12, marginBottom: feeSchedule.length ? 12 : 0,
                     }}>
-                        <Field label="Total course fees" value={fmtMoney(courseFeeSource.data.course_fees)} />
+                        <Field label="Total fee (incl. registration)" value={fmtMoney(courseFeeSource.data.course_fees)} />
                         <Field label="Registration amount" value={fmtMoney(courseFeeSource.data.registration_amount ?? 0)} />
                         <Field label="Payment mode" value={courseFeeSource.data.payment_mode} />
                     </div>

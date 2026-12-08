@@ -203,7 +203,7 @@ const NewAdmission = () => {
     if (!form.last_name?.trim()) missing.push('Last Name');
     if (!form.email?.trim()) missing.push('Email');
     if (!form.whatsapp_number?.trim()) missing.push('WhatsApp');
-    if (!form.total_fees) missing.push('Course Fees');
+    if (!form.total_fees) missing.push('Total fee');
     if (missing.length) { setError(`Required: ${missing.join(', ')}`); return; }
 
     // Strip blank-string ids → undefined so backend zod doesn't reject.
@@ -396,12 +396,12 @@ const NewAdmission = () => {
               borderRadius: 6, padding: '8px 12px', marginBottom: 10,
               fontSize: 12, color: '#9a3412',
             }}>
-              Course fees are set by the admin / accounts team via the
+              Fees are set by the admin / accounts team via the
               per-lead fee offer. Contact them if pricing needs to change.
             </div>
           )}
           <Grid>
-            <Field label={`Course Fees${feesReadOnly ? '' : ' *'}`}>
+            <Field label={`Total fee (incl. registration)${feesReadOnly ? '' : ' *'}`}>
               <TextField
                 type="number"
                 value={form.total_fees}

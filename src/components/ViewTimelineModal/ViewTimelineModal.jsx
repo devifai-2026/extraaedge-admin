@@ -629,7 +629,7 @@ const DayGroup = ({ day, rows, initialExpanded = true, leadId }) => {
                           background: '#fff7ed', borderLeft: '3px solid #E87B2F',
                           padding: '6px 10px', borderRadius: 4, fontSize: 12, color: '#9a3412',
                         }}>
-                          Course fees <strong>₹{Number(md.course_fees || 0).toLocaleString('en-IN')}</strong>
+                          Total fee <strong>₹{Number(md.course_fees || 0).toLocaleString('en-IN')}</strong>
                           {md.registration_amount != null && (
                             <> · Registration <strong>₹{Number(md.registration_amount).toLocaleString('en-IN')}</strong></>
                           )}
