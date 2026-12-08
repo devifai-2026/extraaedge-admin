@@ -54,9 +54,11 @@ export default function MessageBubble({ msg, mine, grouped, tailEnd = true, show
 
   const deleted = msg.deleted || msg.kind === 'deleted';
   const emojiOnly = !deleted && msg.kind === 'text' && isEmojiOnly(msg.body);
+  // Name shows only in groups (a DM's sender is obvious from the header).
   const showName = showSender && !mine && !grouped;
-  // Avatar renders once per run — on the last bubble (aligned to the tail).
-  const showAvatar = showSender && !mine && tailEnd;
+  // Avatar renders for every received message (DMs included) once per run — on
+  // the last bubble, aligned to the tail — so you always see who sent it.
+  const showAvatar = !mine && tailEnd;
 
   const rowClass = [
     'chat-msg',
