@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import Avatar from './Avatar';
 import LeadChip from './LeadChip';
 import { messageMediaUrl, fmtTime } from './chatMedia';
-import { IconEdit, IconTrash } from './icons';
+import { IconEdit, IconTrash, IconReply } from './icons';
 
 const WINDOW_MS = 60 * 60 * 1000;
 
@@ -33,7 +33,7 @@ const isEmojiOnly = (b) => {
 // within the 1-hour window for my own messages — the same rule the server
 // enforces. A deleted message renders as a neutral placeholder; nothing reveals
 // the row still exists.
-export default function MessageBubble({ msg, mine, grouped, tailEnd = true, showSender, onEdit, onDelete, onLeadNavigate, readOnly }) {
+export default function MessageBubble({ msg, mine, grouped, tailEnd = true, showSender, onEdit, onDelete, onReply, onJumpTo, onLeadNavigate, readOnly }) {
   const [mediaUrl, setMediaUrl] = useState(null);
   const [lightbox, setLightbox] = useState(false);
 
@@ -53,7 +53,8 @@ export default function MessageBubble({ msg, mine, grouped, tailEnd = true, show
     && (Date.now() - new Date(msg.created_at).getTime() <= WINDOW_MS);
 
   const deleted = msg.deleted || msg.kind === 'deleted';
-  const emojiOnly = !deleted && msg.kind === 'text' && isEmojiOnly(msg.body);
+  const replyable = !readOnly && !deleted && typeof onReply === 'function';
+  const emojiOnly = !deleted && msg.kind === 'text' && isEmojiOnly(msg.body) && !msg.reply_to;
   // Name shows only in groups (a DM's sender is obvious from the header).
   const showName = showSender && !mine && !grouped;
   // Avatar renders for every received message (DMs included) once per run — on
@@ -68,7 +69,7 @@ export default function MessageBubble({ msg, mine, grouped, tailEnd = true, show
   ].filter(Boolean).join(' ');
 
   return (
-    <div className={rowClass}>
+    <div className={rowClass} data-mid={msg.id}>
       {!mine && (
         <div className="chat-msg-gutter">
           {showAvatar ? <Avatar name={msg.sender_name} r2Key={msg.sender_avatar_r2_key} size="sm" /> : null}
@@ -81,6 +82,17 @@ export default function MessageBubble({ msg, mine, grouped, tailEnd = true, show
           <div className="chat-bubble is-deleted">This message was deleted</div>
         ) : (
           <div className={`chat-bubble ${msg.kind === 'text' ? '' : 'has-block'} ${emojiOnly ? 'emoji-only' : ''}`}>
+            {msg.reply_to && (
+              <button
+                type="button"
+                className="chat-reply-ref"
+                onClick={() => onJumpTo?.(msg.reply_to.id)}
+                title="Go to message"
+              >
+                <span className="chat-reply-who">{msg.reply_to.sender_name || 'Message'}</span>
+                <span className="chat-reply-snip">{msg.reply_to.snippet || ''}</span>
+              </button>
+            )}
             {msg.kind === 'text' && <span className="chat-text">{renderBody(msg.body)}</span>}
             {msg.kind === 'image' && (mediaUrl
               ? <img className="chat-img" src={mediaUrl} alt="shared" onClick={() => setLightbox(true)} />
@@ -100,8 +112,9 @@ export default function MessageBubble({ msg, mine, grouped, tailEnd = true, show
           </div>
         )}
 
-        {(editable || deletable) && (
+        {(replyable || editable || deletable) && (
           <div className="chat-msg-actions">
+            {replyable && <button type="button" className="chat-mini-btn" title="Reply" onClick={() => onReply(msg)}><IconReply /></button>}
             {editable && <button type="button" className="chat-mini-btn" title="Edit" onClick={() => onEdit(msg)}><IconEdit /></button>}
             {deletable && <button type="button" className="chat-mini-btn" title="Delete" onClick={() => onDelete(msg)}><IconTrash /></button>}
           </div>

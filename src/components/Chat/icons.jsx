@@ -20,3 +20,4 @@ export const IconInfo = svg(<><circle cx="12" cy="12" r="10" /><path d="M12 16v-
 export const IconLead = svg(<><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></>);
 export const IconCheck = svg(<path d="M20 6 9 17l-5-5" />);
 export const IconSmile = svg(<><circle cx="12" cy="12" r="10" /><path d="M8 14s1.5 2 4 2 4-2 4-2" /><path d="M9 9h.01" /><path d="M15 9h.01" /></>);
+export const IconReply = svg(<><path d="M9 17l-5-5 5-5" /><path d="M4 12h11a5 5 0 0 1 5 5v2" /></>);

@@ -2,8 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { chatApi } from '../../lib/endpoints';
 import { uploadChatFile } from './upload';
 import Avatar from './Avatar';
-import ShareLeadDialog from './ShareLeadDialog';
-import { IconSend, IconPaperclip, IconMic, IconLead, IconClose, IconEdit, IconSmile } from './icons';
+import { IconSend, IconPaperclip, IconMic, IconLead, IconClose, IconEdit, IconSmile, IconReply } from './icons';
 
 // Lazy so the (sizeable) emoji dataset is only fetched when the picker opens.
 const EmojiPicker = lazy(() => import('emoji-picker-react'));
@@ -11,12 +10,11 @@ const EmojiPicker = lazy(() => import('emoji-picker-react'));
 // Text + @mention autocomplete + photo attach + voice record + share-lead.
 // Edit mode reuses the same box (the parent passes `editing`). Enter sends;
 // Shift+Enter is a newline.
-export default function Composer({ conversation, editing, onCancelEdit, onSent, onEdited }) {
+export default function Composer({ conversation, editing, replying, onCancelEdit, onCancelReply, onSent, onEdited, onShareLead }) {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [mention, setMention] = useState(null); // { query, options, index, start }
   const [recording, setRecording] = useState(false);
-  const [showShare, setShowShare] = useState(false);
   const [showEmoji, setShowEmoji] = useState(false);
   const taRef = useRef(null);
   const fileRef = useRef(null);
@@ -26,6 +24,17 @@ export default function Composer({ conversation, editing, onCancelEdit, onSent, 
   useEffect(() => {
     if (editing) { setText(editing.body || ''); taRef.current?.focus(); }
   }, [editing]);
+
+  useEffect(() => { if (replying) taRef.current?.focus(); }, [replying]);
+
+  // A one-line snippet for the reply banner / preview.
+  const replySnippet = (m) => {
+    if (!m) return '';
+    if (m.kind === 'image') return '📷 Photo';
+    if (m.kind === 'voice') return '🎤 Voice message';
+    if (m.kind === 'lead') return '👤 Shared lead';
+    return (m.body || '').slice(0, 120);
+  };
 
   const resize = () => {
     const el = taRef.current; if (!el) return;
@@ -89,7 +98,9 @@ export default function Composer({ conversation, editing, onCancelEdit, onSent, 
         const res = await chatApi.editMessage(editing.id, body);
         onEdited(res?.data ?? res);
       } else {
-        const res = await chatApi.send(conversation.id, { kind: 'text', body });
+        const payload = { kind: 'text', body };
+        if (replying?.id) payload.reply_to_id = replying.id;
+        const res = await chatApi.send(conversation.id, payload);
         onSent(res?.data ?? res);
       }
       setText(''); resize();
@@ -141,21 +152,23 @@ export default function Composer({ conversation, editing, onCancelEdit, onSent, 
   };
   const stopRec = () => { recRef.current?.stop(); setRecording(false); };
 
-  const shareLead = async (leadId) => {
-    setShowShare(false);
-    setBusy(true);
-    try {
-      const res = await chatApi.send(conversation.id, { kind: 'lead', shared_lead_id: leadId });
-      onSent(res?.data ?? res);
-    } finally { setBusy(false); }
-  };
-
   return (
     <div className="chat-composer">
       {editing && (
         <div className="chat-edit-banner">
           <IconEdit style={{ width: 14, height: 14 }} /> Editing message
           <button type="button" className="chat-mini-btn" onClick={() => { onCancelEdit(); setText(''); }} style={{ marginLeft: 'auto' }}><IconClose /></button>
+        </div>
+      )}
+
+      {replying && !editing && (
+        <div className="chat-reply-banner">
+          <IconReply style={{ width: 15, height: 15, flex: '0 0 auto', color: 'var(--c-accent)' }} />
+          <div className="chat-reply-banner-body">
+            <div className="chat-reply-who">Replying to {replying.sender_name || (replying.sender_id ? 'message' : 'you')}</div>
+            <div className="chat-reply-snip">{replySnippet(replying)}</div>
+          </div>
+          <button type="button" className="chat-mini-btn" onClick={onCancelReply} style={{ marginLeft: 'auto', flex: '0 0 auto' }}><IconClose /></button>
         </div>
       )}
 
@@ -180,7 +193,7 @@ export default function Composer({ conversation, editing, onCancelEdit, onSent, 
       ) : (
         <div className="chat-composer-row">
           <button type="button" className="chat-icon-btn chat-attach" title="Photo" disabled={busy} onClick={() => fileRef.current?.click()}><IconPaperclip /></button>
-          <button type="button" className="chat-icon-btn chat-attach" title="Share a lead" disabled={busy} onClick={() => setShowShare(true)}><IconLead /></button>
+          <button type="button" className="chat-icon-btn chat-attach" title="Share a lead" disabled={busy} onClick={onShareLead}><IconLead /></button>
           <button type="button" className="chat-icon-btn chat-attach" title="Voice message" disabled={busy} onClick={startRec}><IconMic /></button>
           <button type="button" className={`chat-icon-btn chat-attach chat-emoji-btn ${showEmoji ? 'active' : ''}`} title="Emoji" disabled={busy} onClick={() => setShowEmoji((v) => !v)}><IconSmile /></button>
           <textarea
@@ -212,7 +225,6 @@ export default function Composer({ conversation, editing, onCancelEdit, onSent, 
       )}
 
       <input ref={fileRef} type="file" accept="image/*" hidden onChange={attach} />
-      {showShare && <ShareLeadDialog onClose={() => setShowShare(false)} onShare={shareLead} />}
     </div>
   );
 }

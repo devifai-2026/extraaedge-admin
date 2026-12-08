@@ -13,13 +13,23 @@ const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateStrin
 // tab is visible, it marks everything read up to the newest message, which makes
 // the server recompute + emit the exact unread (handled in ChatProvider). No
 // local count math happens here.
-export default function MessagePane({ conversation, readOnly = false }) {
+export default function MessagePane({ conversation, readOnly = false, onShareLead }) {
   const { me } = useChat();
   const convId = conversation.id;
   const [messages, setMessages] = useState(null);
   const [editing, setEditing] = useState(null); // message being edited
+  const [replying, setReplying] = useState(null); // message being replied to
   const scrollRef = useRef(null);
   const atBottomRef = useRef(true);
+
+  // Scroll to a message by id and flash it (used by the quoted-reply header).
+  const jumpTo = useCallback((id) => {
+    const el = scrollRef.current?.querySelector(`[data-mid="${id}"]`);
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el.classList.add('chat-msg-flash');
+    setTimeout(() => el.classList.remove('chat-msg-flash'), 1400);
+  }, []);
 
   const scrollToBottom = () => {
     const el = scrollRef.current;
@@ -128,6 +138,8 @@ export default function MessagePane({ conversation, readOnly = false }) {
               showSender={conversation.kind === 'group'}
               onEdit={doEdit}
               onDelete={doDelete}
+              onReply={setReplying}
+              onJumpTo={jumpTo}
               readOnly={readOnly}
             />
           )))}
@@ -136,9 +148,12 @@ export default function MessagePane({ conversation, readOnly = false }) {
         <Composer
           conversation={conversation}
           editing={editing}
+          replying={replying}
           onCancelEdit={() => setEditing(null)}
-          onSent={handleSent}
+          onCancelReply={() => setReplying(null)}
+          onSent={(m) => { setReplying(null); handleSent(m); }}
           onEdited={(m) => { setEditing(null); setMessages((prev) => prev?.map((x) => (x.id === m.id ? { ...x, ...m } : x)) ?? prev); }}
+          onShareLead={onShareLead}
         />
       )}
     </>

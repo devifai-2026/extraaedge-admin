@@ -5,6 +5,7 @@ import { useChat } from './ChatProvider';
 import ConversationList from './ConversationList';
 import MessagePane from './MessagePane';
 import GroupInfoDrawer from './GroupInfoDrawer';
+import ShareLeadDialog from './ShareLeadDialog';
 import Avatar from './Avatar';
 import { IconClose, IconExpand, IconCollapse, IconBack, IconInfo, IconChat } from './icons';
 
@@ -15,6 +16,7 @@ export default function ChatShell({ twoPane }) {
   const { activeId, setActiveId, closeChat, expanded, setExpanded } = useChat();
   const [conversation, setConversation] = useState(null);
   const [showInfo, setShowInfo] = useState(false);
+  const [showShare, setShowShare] = useState(false);
 
   const loadConversation = (id) => {
     if (!id) { setConversation(null); return; }
@@ -89,13 +91,22 @@ export default function ChatShell({ twoPane }) {
       {conversation ? (
         <>
           {convoHeader}
-          <MessagePane conversation={conversation} />
+          <MessagePane conversation={conversation} onShareLead={() => setShowShare(true)} />
           {showInfo && conversation.kind === 'group' && (
             <GroupInfoDrawer
               conversation={conversation}
               onClose={() => setShowInfo(false)}
               onChanged={() => loadConversation(activeId)}
               onGone={() => { setShowInfo(false); setActiveId(null); setConversation(null); }}
+            />
+          )}
+          {showShare && (
+            <ShareLeadDialog
+              onClose={() => setShowShare(false)}
+              onShare={(leadId) => {
+                setShowShare(false);
+                chatApi.send(conversation.id, { kind: 'lead', shared_lead_id: leadId }).catch(() => {});
+              }}
             />
           )}
         </>
