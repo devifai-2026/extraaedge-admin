@@ -24,6 +24,7 @@ import SwapHorizIcon from "@mui/icons-material/SwapHoriz";
 import PhoneMissedIcon from "@mui/icons-material/PhoneMissed";
 import MarkChatUnreadIcon from "@mui/icons-material/MarkChatUnread";
 import EventIcon from "@mui/icons-material/Event";
+import PersonOutlineIcon from "@mui/icons-material/PersonOutlined";
 import { colors } from '../../theme/colors';
 import WhatsappModal from "../WhatsApp/WhatsApp";
 import EmailDrawer from "../EmailDrawer/EmailDrawer";
@@ -229,6 +230,20 @@ const LeadCard = ({ lead, selected, onToggleSelect, onReassign, onChanged }) => 
                                 )
                                 : (lead.email || '-')}
                         </Typography>
+                        {/* Owner — for admins / managers scanning the list.
+                            Counsellors only ever see their own leads, so
+                            the line would just repeat their name. */}
+                        {!isLeadOwnerRole() && (
+                            <div
+                                className={`lead-owner${lead.assigned_to_name ? '' : ' is-unassigned'}`}
+                                title={lead.assigned_to_name ? `Assigned to ${lead.assigned_to_name}` : 'Not assigned to anyone'}
+                            >
+                                <PersonOutlineIcon />
+                                {lead.assigned_to_name
+                                    ? <>Assigned to <strong>{lead.assigned_to_name}</strong></>
+                                    : 'Unassigned'}
+                            </div>
+                        )}
                     </div>
 
                     <div className="status-block">

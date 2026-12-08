@@ -572,3 +572,17 @@
     display: none;
   }
 }
+
+/* "Assigned to" line under the phone (admins / managers only). */
+.lead-owner {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 4px;
+    font-size: 12.5px;
+    color: #4b5563;
+}
+.lead-owner svg { font-size: 15px; color: #9ca3af; }
+.lead-owner strong { font-weight: 600; color: #111827; }
+.lead-owner.is-unassigned { color: #b45309; font-weight: 600; }
+.lead-owner.is-unassigned svg { color: #d97706; }

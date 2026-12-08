@@ -83,6 +83,9 @@ const QuickAdd = ({ open, onClose, onCreated }) => {
         if (!formData.program_id) return 'Program is required';
         if (!formData.channel_id) return 'Channel is required';
         if (!formData.source_id)  return 'Source is required';
+        // The server rejects a new lead without notes (leads/schema.js), so
+        // say so here instead of surfacing "Validation failed — remarks".
+        if (!formData.remarks.trim()) return 'Lead notes are required';
         return null;
     };
 
@@ -264,9 +267,9 @@ const QuickAdd = ({ open, onClose, onCreated }) => {
                         </div>
 
                         <div className="quick-add-field full-width">
-                            <label>Remarks</label>
+                            <label>Lead notes<span className="required">*</span></label>
                             <textarea
-                                placeholder="Add a note about this lead (optional)"
+                                placeholder="Background on this lead, e.g. asked about weekend batches"
                                 rows={3}
                                 value={formData.remarks}
                                 onChange={handleChange('remarks')}

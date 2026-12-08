@@ -217,6 +217,10 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
     // close. The user confirms with a reason before anything is saved.
     const [closeItems, setCloseItems] = useState([]);
     const closeReasonRef = useRef(null);
+    // "Log a past attempt" row visibility, and the id of the planned row
+    // shown in "Next follow-up" (kept out of the history list).
+    const [logOpen, setLogOpen] = useState(false);
+    const nextFollowupIdRef = useRef(null);
 
     // Once a lead has crossed into a success stage (converted_at !== null),
     // only super_admin can keep editing. The backend enforces the same rule
@@ -435,6 +439,9 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
         if (!isEditMode) {
             // Seed the phone when creating a lead from an unmatched recording.
             setFormData(phonePrefill ? { ...blankForm, phone: phonePrefill } : blankForm);
+            setFreshLead(null);
+            setLogOpen(false);
+            nextFollowupIdRef.current = null;
             setActiveTab(0);
             setSubmitError('');
             return;
@@ -477,6 +484,8 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
                 const family = lead.family || {};
                 const primarySource = (lead.sources || [])[0] || {};
                 const adHocUpcoming = (lead.upcoming_followups || []).find((f) => f?.slot_index == null) || null;
+                nextFollowupIdRef.current = adHocUpcoming?.id || null;
+                setLogOpen(false);
                 setFormData({
                     ...blankForm,
                     name: lead.name || '',
@@ -714,6 +723,9 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
     const buildReviewRows = () => {
         const out = [];
         const stagesData = stages.data || [];
+        // Saved attempts are read-only, so only newly logged ones need a
+        // sub-stage review.
+        const saved = hydrateFollowupsByStage(freshLead?.followups_by_stage || {});
         for (const [stageId, slots] of Object.entries(formData.followups_by_stage || {})) {
             if (!stageId) continue;
             const stage = stagesData.find((s) => s.id === stageId);
@@ -723,6 +735,7 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
                 // Only date-bearing slots are reviewable/savable. Comment-
                 // without-date is rejected earlier in handleSubmit.
                 if (!slot?.next_action_datetime) continue;
+                if (saved?.[stageId]?.[i]?.next_action_datetime) continue;
                 out.push({
                     stage_id: stageId,
                     stage_name: stage.name,
@@ -834,7 +847,7 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
             if (!formData.name?.trim()) missing.push('Name');
             if (!formData.whatsapp_number?.trim()) missing.push('WhatsApp number');
             if (!formData.program_id) missing.push('Program');
-            if (!formData.remarks?.trim()) missing.push('Remarks');
+            if (!formData.remarks?.trim()) missing.push('Lead notes');
             if (missing.length) {
                 setSubmitError(`Required: ${missing.join(', ')}`);
                 return;
@@ -873,7 +886,7 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
                 });
             }
             if (bad.length) {
-                setSubmitError(`Attempt history is for past attempts. Use "Next follow-up" to schedule a future one (${bad.join(', ')}).`);
+                setSubmitError(`A logged attempt must be in the past. To plan a future call, use "Next follow-up" (${bad.join(', ')}).`);
                 return;
             }
         }
@@ -1537,24 +1550,31 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
                                                         : 'Optional. The lead shows up in the Follow-up Manager at this time.'}
                                                 </span>
                                             </div>
-                                            <TextField
-                                                label="What to do next"
-                                                size="small"
-                                                value={formData.next_action_comment || ''}
-                                                onChange={setField('next_action_comment')}
-                                                fullWidth
-                                                placeholder="e.g. Call about fee payment"
-                                                helperText="Shown with the follow-up in the Follow-up Manager."
-                                            />
+                                            {/* Label above the box (not floating) so this input
+                                                lines up with the native date input beside it. */}
+                                            <div className="ale-field">
+                                                <label className="ale-field__label" htmlFor="ale-next-what">What to do next</label>
+                                                <TextField
+                                                    id="ale-next-what"
+                                                    size="small"
+                                                    value={formData.next_action_comment || ''}
+                                                    onChange={setField('next_action_comment')}
+                                                    fullWidth
+                                                    placeholder="e.g. Call about fee payment"
+                                                />
+                                                <span className="ale-field__hint">Shown with the follow-up in the Follow-up Manager.</span>
+                                            </div>
                                         </div>
                                     );
                                 })()}
 
                                 {isEditMode && (
-                                    <div className="ale-full">
+                                    <div className="ale-full ale-field">
+                                        <label className="ale-field__label" htmlFor="ale-update-note">
+                                            Update note{stageIsChanging && <span className="ale-req"> *</span>}
+                                        </label>
                                         <TextField
-                                            label="Update note"
-                                            required={stageIsChanging}
+                                            id="ale-update-note"
                                             size="small"
                                             multiline
                                             minRows={2}
@@ -1572,184 +1592,121 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
                                 )}
                                 </LeadFormSection>
 
-                                {/* Per-stage 5-slot follow-up history. Shown for every stage
-                                    EXCEPT the success ("Converted") stage. Works in both Add
-                                    and Edit modes.
-
-                                    We render a section for EVERY stage that already has
-                                    follow-ups (so a lead's existing history stays visible no
-                                    matter which stage is currently selected) PLUS the
-                                    currently-selected stage (so the user can add new slots to
-                                    it). Previously the grid only showed the selected stage's
-                                    slots, so switching stages made the original stage's
-                                    follow-ups + comments vanish from view — they were still in
-                                    state, but looked deleted. */}
+                                {/* Follow-up history — ONE read-only timeline.
+                                    Scheduling lives only in "Next follow-up" above. Saved
+                                    attempts are history and can't be edited (the server
+                                    enforces this too). The only input here is "Log a past
+                                    attempt", which writes into the next free slot of the
+                                    lead's stage. */}
                                 {(() => {
                                     const stageList = stages.data || [];
-                                    const byStage = formData.followups_by_stage || {};
-                                    // Stages that already carry follow-ups, plus the selected
-                                    // stage. Dedupe, drop success stages (Converted owns none).
-                                    // `byStage` only contains stages that have slot rows
-                                    // (slot_index 1..5). A stage whose entire history is
-                                    // slotless/ad-hoc would produce no section at all and its
-                                    // attempts would be invisible, so fold in every stage that
-                                    // owns a past follow-up of any kind.
-                                    const pastStageIds = (freshLead?.past_followups || [])
-                                        .map((f) => f?.stage_id)
-                                        .filter(Boolean);
-                                    const stageIds = Array.from(new Set([
-                                        ...Object.keys(byStage).filter((sid) => sid && (byStage[sid] || []).some((s) => s?.next_action_datetime || s?.comment)),
-                                        ...pastStageIds,
-                                        ...(formData.stage_id ? [formData.stage_id] : []),
-                                    ]));
-                                    const sections = stageIds
-                                        .map((sid) => stageList.find((s) => s.id === sid))
-                                        .filter((s) => s && !s.is_success);
-                                    if (!sections.length) return null;
-                                    return sections.map((picked) => {
-                                        const stageId = picked.id;
-                                        const slots = byStage[stageId] || emptySlots();
-                                        return (
+                                    const stageName = (sid) => stageList.find((s) => s.id === sid)?.name || '';
+                                    const subStageName = (ssid) => (subStages.data || []).find((s) => s.id === ssid)?.name;
+                                    // Attempts belong to the stage the lead was IN when
+                                    // they happened, not the one it's being moved to.
+                                    const logStageId = (isEditMode ? leadData?.stage_id : null) || formData.stage_id;
+                                    const logStage = stageList.find((s) => s.id === logStageId);
+                                    const canLog = Boolean(logStage && !logStage.is_success);
+                                    const saved = hydrateFollowupsByStage(freshLead?.followups_by_stage || {})[logStageId] || emptySlots();
+                                    const freeIdx = saved.findIndex((s) => !s?.next_action_datetime && !s?.comment);
+                                    const draft = freeIdx >= 0 ? (formData.followups_by_stage?.[logStageId]?.[freeIdx] || {}) : {};
+                                    const draftOpen = logOpen || Boolean(draft.next_action_datetime || draft.comment);
+                                    const nowLocal = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+                                    const nextId = nextFollowupIdRef.current;
+                                    const items = [
+                                        ...(freshLead?.past_followups || []),
+                                        ...(freshLead?.upcoming_followups || []),
+                                    ]
+                                        .filter((f) => f && f.id !== nextId && (f.next_action_datetime || f.comment))
+                                        .sort((a, b) => new Date(b.next_action_datetime || 0) - new Date(a.next_action_datetime || 0));
+                                    if (!items.length && !canLog) return null;
+                                    const clearDraft = () => {
+                                        setSlotField(logStageId, freeIdx, 'next_action_datetime')({ target: { value: '' } });
+                                        setSlotField(logStageId, freeIdx, 'comment')({ target: { value: '' } });
+                                        setLogOpen(false);
+                                    };
+                                    return (
                                         <LeadFormSection
-                                            key={`fu-${stageId}`}
-                                            title={`Attempt history · ${picked.name}`}
-                                            subtitle="Log calls or meetings that already happened (up to 5). To schedule one, use Next follow-up."
+                                            title="Follow-up history"
+                                            subtitle="What already happened with this lead. Saved entries can't be edited."
                                             icon={<EventNoteOutlinedIcon fontSize="small" />}
+                                            action={canLog && !draftOpen && freeIdx >= 0 ? (
+                                                <Button size="small" variant="outlined" onClick={() => setLogOpen(true)} sx={{ textTransform: 'none' }}>
+                                                    + Log a past attempt
+                                                </Button>
+                                            ) : null}
                                         >
-                                            <div className="ale-slots">
-                                                <div className="ale-slots__head">
-                                                    <span>#</span><span>When</span><span>What happened</span>
-                                                </div>
-                                            {slots.map((slot, idx) => {
-                                                const isDone = slot.status === 'done';
-                                                return (
-                                                <div key={`${stageId}-${idx}`} className={`ale-slot${isDone ? ' ale-slot--done' : ''}`}>
-                                                    <div className="ale-slot__row">
-                                                        <span className="ale-slot__num">{idx + 1}</span>
-                                                        <div className="ale-slot__date">
+                                            {canLog && draftOpen && freeIdx >= 0 && (
+                                                <div className="ale-log">
+                                                    <div className="ale-log__title">New attempt · {logStage.name}</div>
+                                                    <div className="ale-log__row">
+                                                        <div className="ale-field">
+                                                            <label className="ale-field__label">When did it happen?</label>
                                                             <input
                                                                 type="datetime-local"
-                                                                aria-label={`Attempt ${idx + 1} date`}
-                                                                value={slot.next_action_datetime || ''}
-                                                                onChange={setSlotField(stageId, idx, 'next_action_datetime')}
-                                                                disabled={isDone}
                                                                 className="ale-dt"
+                                                                max={nowLocal}
+                                                                value={draft.next_action_datetime || ''}
+                                                                onChange={setSlotField(logStageId, freeIdx, 'next_action_datetime')}
                                                             />
-                                                            {isDone && <span className="ale-badge ale-badge--done">Done</span>}
-                                                            {!isDone && slot.next_action_datetime && new Date(slot.next_action_datetime).getTime() > Date.now() && (
-                                                                <span className="ale-badge ale-badge--planned">Planned</span>
-                                                            )}
                                                         </div>
-                                                        <TextField
-                                                            placeholder="What happened?"
-                                                            slotProps={{ htmlInput: { 'aria-label': `Attempt ${idx + 1} notes` } }}
-                                                            size="small"
-                                                            value={slot.comment || ''}
-                                                            onChange={setSlotField(stageId, idx, 'comment')}
-                                                            fullWidth
-                                                            multiline
-                                                            maxRows={3}
-                                                            disabled={isDone}
-                                                        />
+                                                        <div className="ale-field">
+                                                            <label className="ale-field__label" htmlFor="ale-log-note">What happened?</label>
+                                                            <TextField
+                                                                id="ale-log-note"
+                                                                size="small"
+                                                                fullWidth
+                                                                placeholder="e.g. Called, asked to call back after exams"
+                                                                value={draft.comment || ''}
+                                                                onChange={setSlotField(logStageId, freeIdx, 'comment')}
+                                                            />
+                                                        </div>
+                                                        <Button size="small" onClick={clearDraft} sx={{ textTransform: 'none', mt: '22px' }}>
+                                                            Remove
+                                                        </Button>
                                                     </div>
-                                                    {isDone && slot.completion_reason && (
-                                                        <div className="ale-slot__remark">
-                                                            <strong>Closure remark:</strong> {slot.completion_reason}
-                                                        </div>
-                                                    )}
+                                                    <span className="ale-field__hint">Saved when you click Update. To plan a future call, use Next follow-up.</span>
                                                 </div>
-                                                );
-                                            })}
-                                            </div>
-                                            {/* Earlier follow-up attempts for THIS stage — read-only.
-                                                The 5-slot grid above can only ever show 5 rows, and only
-                                                ones carrying slot_index 1..5. Every other completed
-                                                attempt on this stage (slot_index = null — created via
-                                                the "Followup Scheduled On" field, the Follow-up Manager,
-                                                or bulk import without slot columns) has no slot to live
-                                                in. Those used to be dumped in a single flat list at the
-                                                very bottom of the form, far below the grid and not keyed
-                                                to any stage, so on a lead with a long history the older
-                                                attempts (e.g. Aug) read as "missing" — they were present
-                                                but visually detached from the stage they belong to.
-                                                Render them here, directly under their own stage's grid,
-                                                newest first, so the full history for a stage is one
-                                                continuous block. */}
-                                            {(() => {
-                                                const all = freshLead?.past_followups || [];
-                                                // Rows for THIS stage that the grid above can't show:
-                                                // no slot_index, or a slot_index outside 1..5.
-                                                const extra = all.filter((f) => {
-                                                    if (!f || f.stage_id !== stageId) return false;
-                                                    const si = f.slot_index;
-                                                    return !Number.isInteger(si) || si < 1 || si > 5;
-                                                });
-                                                if (!extra.length) return null;
-                                                // Newest first — mirrors the grid's "most recent first".
-                                                const sorted = [...extra].sort((a, b) => {
-                                                    const ta = new Date(a.next_action_datetime || 0).getTime();
-                                                    const tb = new Date(b.next_action_datetime || 0).getTime();
-                                                    return tb - ta;
-                                                });
-                                                const subStageName = (ssid) => (subStages.data || []).find((s) => s.id === ssid)?.name;
-                                                return (
-                                                    <>
-                                                        <div style={{
-                                                            fontSize: 13, fontWeight: 600, color: '#555',
-                                                            margin: '4px 0 8px',
-                                                        }}>
-                                                            Earlier attempts for {picked.name} ({sorted.length})
-                                                        </div>
-                                                        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
-                                                            {sorted.map((f) => {
-                                                                const meta = ATTEMPT_STATUS[f.status] || { color: '#9E9E9E', label: f.status || '—' };
-                                                                return (
-                                                                    <div
-                                                                        key={f.id}
-                                                                        style={{
-                                                                            display: 'flex', alignItems: 'flex-start', gap: 10,
-                                                                            padding: '8px 12px', borderRadius: 6,
-                                                                            background: '#fafafa', border: '1px solid #eee',
-                                                                        }}
-                                                                    >
-                                                                        <span style={{
-                                                                            flexShrink: 0, marginTop: 2,
-                                                                            padding: '2px 8px', borderRadius: 999,
-                                                                            background: `${meta.color}1A`, color: meta.color,
-                                                                            fontSize: 11, fontWeight: 700,
-                                                                        }}>
-                                                                            {meta.label}
+                                            )}
+                                            {canLog && freeIdx < 0 && (
+                                                <div className="ale-field__hint" style={{ marginBottom: 12 }}>
+                                                    5 attempts already logged for {logStage.name}.
+                                                </div>
+                                            )}
+                                            {items.length ? (
+                                                <ul className="ale-tl">
+                                                    {items.map((f) => {
+                                                        const due = f.next_action_datetime && new Date(f.next_action_datetime).getTime() < Date.now();
+                                                        const meta = f.status === 'planned'
+                                                            ? (due ? { cls: 'missed', label: 'Overdue' } : { cls: 'planned', label: 'Scheduled' })
+                                                            : { cls: f.status, label: ATTEMPT_STATUS[f.status]?.label || f.status };
+                                                        return (
+                                                            <li key={f.id} className={`ale-tl__item ale-tl__item--${meta.cls}`}>
+                                                                <div className="ale-tl__top">
+                                                                    <span className="ale-tl__when">{fmtAttemptDate(f.next_action_datetime)}</span>
+                                                                    <span className={`ale-badge ale-badge--${meta.cls}`}>{meta.label}</span>
+                                                                    {f.stage_id && (
+                                                                        <span className="ale-tl__stage">
+                                                                            {stageName(f.stage_id)}{subStageName(f.sub_stage_id) ? ` · ${subStageName(f.sub_stage_id)}` : ''}
                                                                         </span>
-                                                                        <div style={{ minWidth: 0 }}>
-                                                                            <div style={{ fontSize: 13, fontWeight: 600, color: '#333' }}>
-                                                                                {fmtAttemptDate(f.next_action_datetime)}
-                                                                            </div>
-                                                                            {subStageName(f.sub_stage_id) && (
-                                                                                <div style={{ fontSize: 12, color: '#555', marginTop: 2 }}>
-                                                                                    <span style={{ fontWeight: 600 }}>Sub-stage:</span> {subStageName(f.sub_stage_id)}
-                                                                                </div>
-                                                                            )}
-                                                                            {f.comment && (
-                                                                                <div style={{ fontSize: 12, color: '#555', fontStyle: 'italic', marginTop: 2 }}>
-                                                                                    &quot;{f.comment}&quot;
-                                                                                </div>
-                                                                            )}
-                                                                            {f.completion_reason && (
-                                                                                <div style={{ fontSize: 12, color: '#1b5e20', marginTop: 2 }}>
-                                                                                    <strong>Closure remark:</strong> {f.completion_reason}
-                                                                                </div>
-                                                                            )}
-                                                                        </div>
-                                                                    </div>
-                                                                );
-                                                            })}
-                                                        </div>
-                                                    </>
-                                                );
-                                            })()}
+                                                                    )}
+                                                                </div>
+                                                                {f.comment && <div className="ale-tl__note">{f.comment}</div>}
+                                                                {f.completion_reason && f.completion_reason !== 'stage_moved' && (
+                                                                    <div className="ale-tl__reason">Closed: {f.completion_reason}</div>
+                                                                )}
+                                                                {f.completion_reason === 'stage_moved' && (
+                                                                    <div className="ale-tl__reason">Closed when the stage changed</div>
+                                                                )}
+                                                            </li>
+                                                        );
+                                                    })}
+                                                </ul>
+                                            ) : (
+                                                !draftOpen && <div className="ale-field__hint">No attempts logged yet.</div>
+                                            )}
                                         </LeadFormSection>
-                                        );
-                                    });
+                                    );
                                 })()}
                                 {/* Audit timestamps — rendered once, outside the per-stage
                                     follow-up loop. Hidden on the success (Converted) stage. */}
