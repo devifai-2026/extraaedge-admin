@@ -44,15 +44,22 @@ const blankEducation = () => ({
 //   Full        — whole course fee now, OR registration now + the rest in
 //                 one payment by a date (full_timing 'now' | 'later')
 //   Lumpsum     — registration now, the rest split into 2–4 dated parts
-function resolveMode(offer, requested) {
-  if (requested === 'Full' || requested === 'Lumpsum') return requested;
-  if (requested === 'Installment' && offer?.payment_mode === 'installment') return 'Installment';
-  return offer?.payment_mode === 'installment' ? 'Installment' : 'Lumpsum';
+// The student no longer picks the mode — it's pinned to the offer. We ignore
+// `requested` and return the offer's lowercase mode (full | part_payment |
+// installment), defaulting to part_payment.
+function resolveMode(offer /* , requested */) {
+  const m = offer?.payment_mode;
+  if (m === 'full' || m === 'installment' || m === 'part_payment') return m;
+  return 'part_payment';
 }
-// What the student pays right now for the chosen plan.
-function payNowAmount(offer, modeOfPayment, fullTiming) {
+// What the student pays right now. The plan is entirely set by the
+// counsellor/accounts on the offer — the student only pays:
+//   • Pay in full  → the whole (discounted) course fee, in one payment.
+//   • Part / EMI    → the registration amount up front; the rest follows the
+//                     offer's dated schedule (shown read-only below).
+function payNowAmount(offer) {
   if (!offer) return null;
-  if (resolveMode(offer, modeOfPayment) === 'Full' && fullTiming === 'now') return Number(offer.course_fees || 0);
+  if (resolveMode(offer) === 'full') return Number(offer.course_fees || 0);
   return offer.pay_now_amount ?? offer.registration_amount;
 }
 
@@ -72,37 +79,11 @@ function balanceWindow(offer) {
   const future = planned.filter((d) => d >= today);
   return { balance, min: today, max, planned: future };
 }
-// Split the balance into n equal parts (the last part absorbs rounding),
-// reusing any dates already picked.
-function splitEven(balance, n, prev = []) {
-  const each = Math.floor((balance / n) * 100) / 100;
-  return Array.from({ length: n }, (_, k) => ({
-    amount: String(k === n - 1 ? round2(balance - each * (n - 1)) : each),
-    due_date: prev[k]?.due_date || '',
-  }));
-}
-// Problems with the chosen plan, as short messages for the submit check.
-function planProblems(offer, form) {
-  const mode = resolveMode(offer, form.mode_of_payment);
-  const win = balanceWindow(offer);
-  if (!win || mode === 'Installment') return [];
-  const inRange = (d) => d >= win.min && d <= win.max;
-  if (mode === 'Full') {
-    if (form.full_timing === 'now') return [];
-    if (!form.balance_due_date) return ['Remaining fees due date'];
-    return inRange(form.balance_due_date) ? [] : [`Remaining fees due date (between ${win.min} and ${win.max})`];
-  }
-  const parts = form.lumpsum_parts || [];
-  const out = [];
-  if (parts.length < 2) out.push('Lump sum: at least 2 parts');
-  parts.forEach((p, k) => {
-    if (!(Number(p.amount) > 0)) out.push(`Lump sum part ${k + 1} amount`);
-    if (!p.due_date) out.push(`Lump sum part ${k + 1} due date`);
-    else if (!inRange(p.due_date)) out.push(`Lump sum part ${k + 1} date (between ${win.min} and ${win.max})`);
-  });
-  const sum = round2(parts.reduce((a, p) => a + (Number(p.amount) || 0), 0));
-  if (Math.abs(sum - win.balance) > 0.01) out.push(`Lump sum parts must add up to ${win.balance} (now ${sum})`);
-  return out;
+// The payment plan is set entirely by the counsellor/accounts on the offer and
+// is read-only for the student, so there is nothing on the student's side left
+// to validate. Kept as a stub so callers don't change.
+function planProblems() {
+  return [];
 }
 
 const STAGES = {
@@ -117,7 +98,8 @@ const STAGES = {
 
 const FALLBACK_PRIMARY = '#0F172A';
 const TRAINING_MODES = ['Online', 'Offline', 'Hybrid'];
-const PAYMENT_MODES = ['Installment', 'Full', 'Lumpsum'];
+const PAYMENT_MODES = ['installment', 'full', 'part_payment'];
+const MODE_LABELS = { full: 'Pay in full', part_payment: 'Part payment', installment: 'EMI' };
 
 export default function PublicAdmission() {
   const { token } = useParams();
@@ -164,20 +146,9 @@ export default function PublicAdmission() {
           center_id: '',
           // Total fees mirror the offer (read-only).
           total_fees: offer?.course_fees != null ? String(offer.course_fees) : '',
-          // Mode of payment seeds from the offer but the student CAN
-          // change it on the form. Stored values are 'Full' (one-time)
-          // or 'Installment'. UI labels say "Pay in Full" / "Pay in
-          // Installments" for clarity.
-          mode_of_payment: resolveMode(offer, null),
-          // Due date for the remaining fees when paying in full; seeded
-          // with the offer's first upcoming installment date.
-          full_timing: 'later',
-          balance_due_date: balanceWindow(offer)?.planned[0] || '',
-          lumpsum_parts: (() => {
-            const w = balanceWindow(offer);
-            if (!w) return [];
-            return splitEven(w.balance, 2, [{ due_date: w.planned[0] || '' }, { due_date: w.planned[w.planned.length - 1] || '' }]);
-          })(),
+          // Mode of payment is pinned to the offer (counsellor-set) and shown
+          // read-only. The student cannot change it or the plan.
+          mode_of_payment: resolveMode(offer),
           photo_r2_key: null,
           // Registration-amount payment proof. The student pays into the
           // account the accounts team bound to this link and proves it
@@ -354,12 +325,9 @@ export default function PublicAdmission() {
         center_id: form.center_id || undefined,
         total_fees: Number(form.total_fees),
         mode_of_payment: form.mode_of_payment || null,
-        ...(() => {
-          const m = resolveMode(prefill?.offer, form.mode_of_payment);
-          if (m === 'Full') return { full_timing: form.full_timing, balance_due_date: form.full_timing === 'later' ? (form.balance_due_date || null) : null };
-          if (m === 'Lumpsum') return { lumpsum_parts: (form.lumpsum_parts || []).map((p) => ({ amount: Number(p.amount), due_date: p.due_date })) };
-          return {};
-        })(),
+        // The plan (mode, splits, due dates) is set on the offer and is
+        // read-only for the student, so we send no plan overrides — the server
+        // builds the schedule from the offer.
         photo_r2_key: form.photo_r2_key || null,
         // Registration-amount payment proof + the account the link was
         // bound to (chosen by the accounts team at link-generation time).
@@ -724,10 +692,6 @@ export default function PublicAdmission() {
             offer={prefill?.offer}
             accent={accent}
             isNarrow={isNarrow}
-            modeOfPayment={form.mode_of_payment}
-            onChangeModeOfPayment={(v) => setForm((p) => ({ ...p, mode_of_payment: v }))}
-            plan={form}
-            onPlanChange={(patch) => setForm((p) => ({ ...p, ...patch }))}
           />
 
           <Divider />
@@ -743,8 +707,8 @@ export default function PublicAdmission() {
           >
             <PaymentSection
               account={prefill?.payment_account}
-              registrationAmount={payNowAmount(prefill?.offer, form.mode_of_payment, form.full_timing)}
-              payingInFull={resolveMode(prefill?.offer, form.mode_of_payment) === 'Full' && form.full_timing === 'now'}
+              registrationAmount={payNowAmount(prefill?.offer)}
+              payingInFull={resolveMode(prefill?.offer) === 'full'}
               accent={accent}
               token={token}
               isNarrow={isNarrow}
@@ -1027,11 +991,10 @@ function PhotoSlot({ accent, token, r2_key, onPick, onClear, upload }) {
 
 /* ---------- Shell + helpers ---------- */
 
-// Fees offer block — student-facing, read-only. Mirrors the layout from
-// the product spec screenshot: course fees + mode on top, then a
-// registration row, then a 4-column installments table when applicable.
-// All values come from the BE-resolved `offer` payload; no inputs.
-function FeesOfferSection({ offer, accent, isNarrow, modeOfPayment, onChangeModeOfPayment, plan = {}, onPlanChange }) {
+// Fees offer block — student-facing and fully READ-ONLY. The payment plan
+// (mode, registration, splits and due dates) is set by the counsellor /
+// accounts on the offer; the student only sees it and pays. No inputs here.
+function FeesOfferSection({ offer, accent, isNarrow }) {
   if (!offer) {
     // Defensive: BE refuses to mint a link without an offer, so this
     // branch shouldn't happen — but render a graceful note rather than
@@ -1042,49 +1005,34 @@ function FeesOfferSection({ offer, accent, isNarrow, modeOfPayment, onChangeMode
       </SectionCard>
     );
   }
-  // The OFFER's installment plan is what accounts configured. The
-  // STUDENT chooses whether to actually go installment or pay in full
-  // — `modeOfPayment` is the live form value, defaulted to the offer's
-  // mode but flippable.
-  const offerHasInstallments = offer.payment_mode === 'installment';
-  const studentInstallment = modeOfPayment === 'Installment';
-  // Show the installment table only when both: the offer carries a
-  // plan AND the student opted into it. Picking "Pay in Full" hides
-  // the schedule (mirrors the BE drop on submit).
-  const showInstallments = offerHasInstallments && studentInstallment;
-  const mode = resolveMode(offer, modeOfPayment);
+  const mode = resolveMode(offer);
   const win = balanceWindow(offer);
-  const parts = plan.lumpsum_parts || [];
-  const partsSum = round2(parts.reduce((a, p) => a + (Number(p.amount) || 0), 0));
-  const setPart = (k, key, v) => onPlanChange?.({ lumpsum_parts: parts.map((p, j) => (j === k ? { ...p, [key]: v } : p)) });
   const fmtMoney = (n) => (n != null ? Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 }) : '—');
   const fmtDate = (v) => {
     if (!v) return '—';
     try { return new Date(v).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }); }
     catch { return '—'; }
   };
-  // Pad installments to a fixed visual width of 4 columns so the layout
-  // stays consistent with the screenshot regardless of count.
+  const ordinal = (n) => (['1st', '2nd', '3rd', '4th'][n - 1] || `${n}th`);
+  // The counsellor's schedule, in order. Rendered as-is (no fixed padding) so
+  // part-payment (up to 3) doesn't show a dangling empty installment column.
   const installments = Array.isArray(offer.fee_installments) ? offer.fee_installments : [];
-  const padded = [1, 2, 3, 4].map((n) => installments.find((r) => Number(r.installment_no) === n) || null);
+  const scheduleRows = installments
+    .filter((r) => r && r.amount != null)
+    .slice()
+    .sort((a, b) => Number(a.installment_no) - Number(b.installment_no));
 
   return (
-    <SectionCard title="Fees" subtitle="Approved by your counsellor. Choose how you'd like to pay.">
-      {/* Top row: course fees (read-only) + mode of payment (student-editable
-          when the offer has an installment plan to opt out of). */}
+    <SectionCard title="Fees" subtitle="Set by your counsellor. Pay the amount shown below.">
+      {/* Top row: course fees + the payment mode, both read-only. The mode is
+          set by the counsellor/accounts on the offer; the student can't change
+          it here. */}
       <GridRow cols={isNarrow ? 1 : 2}>
         <ReadOnlyField label="Total Fee" value={fmtMoney(offer.course_fees)} accent={accent} />
-        <FieldSelect
+        <ReadOnlyField
           label="Mode of Payment"
-          required
-          value={resolveMode(offer, modeOfPayment)}
-          onChange={(e) => onChangeModeOfPayment?.(e.target.value)}
+          value={MODE_LABELS[resolveMode(offer)] || '—'}
           accent={accent}
-          options={[
-            ...(offerHasInstallments ? [{ value: 'Installment', label: 'Pay in Installments' }] : []),
-            { value: 'Full', label: 'Pay in Full' },
-            { value: 'Lumpsum', label: 'Lump sum (pay the rest in parts)' },
-          ]}
         />
       </GridRow>
 
@@ -1103,79 +1051,31 @@ function FeesOfferSection({ offer, accent, isNarrow, modeOfPayment, onChangeMode
         </Box>
       )}
 
-      {/* Pay in Full: whole fee now, or registration now + the rest in one
-          payment by a date. */}
-      {mode === 'Full' && win && (
+      {/* Pay in Full — read-only. The student pays the whole (discounted)
+          course fee in a single payment; there is no registration-vs-remaining
+          split and no date to choose. */}
+      {mode === 'full' && (
         <Box sx={{ mt: 1.5, p: 2, borderRadius: 1.5, border: `1px solid ${withAlpha(accent, 0.35)}`, background: withAlpha(accent, 0.04) }}>
-          <FieldSelect
-            label="When will you pay?"
-            required
-            value={plan.full_timing || 'later'}
-            onChange={(e) => onPlanChange?.({ full_timing: e.target.value })}
-            accent={accent}
-            options={[
-              { value: 'later', label: `Registration now, remaining ${fmtMoney(win.balance)} in one payment later` },
-              { value: 'now', label: `Whole course fee ${fmtMoney(offer.course_fees)} now` },
-            ]}
-          />
-          {plan.full_timing !== 'now' && (
-            <Box sx={{ mt: 2 }}>
-              <GridRow cols={isNarrow ? 1 : 2}>
-                <ReadOnlyField label="Remaining Amount (after registration)" value={fmtMoney(win.balance)} accent={accent} />
-                <FieldDate
-                  label="Remaining Fees Due Date"
-                  required
-                  value={plan.balance_due_date}
-                  onChange={(e) => onPlanChange?.({ balance_due_date: e.target.value })}
-                  accent={accent}
-                  min={win.min}
-                  max={win.max}
-                />
-              </GridRow>
-              <Box sx={{ mt: 1, fontSize: 12, color: '#64748b' }}>Latest allowed date: {fmtDate(win.max)}.</Box>
-            </Box>
-          )}
-        </Box>
-      )}
-
-      {/* Lump sum: the remaining fees split into 2–4 dated parts. Saved as
-          the admission's schedule, so receipts, the pay schedule and the
-          student portal all show each part. */}
-      {mode === 'Lumpsum' && win && (
-        <Box sx={{ mt: 1.5, p: 2, borderRadius: 1.5, border: `1px solid ${withAlpha(accent, 0.35)}`, background: withAlpha(accent, 0.04) }}>
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1, mb: 1.5 }}>
-            <Box sx={{ fontSize: 13, fontWeight: 600, color: '#374151' }}>
-              Remaining after registration: {fmtMoney(win.balance)}
-            </Box>
-            <Box sx={{ display: 'flex', gap: 1 }}>
-              {[2, 3, 4].map((n) => (
-                <Button key={n} size="small" variant={parts.length === n ? 'contained' : 'outlined'} disableElevation
-                  onClick={() => onPlanChange?.({ lumpsum_parts: splitEven(win.balance, n, parts) })}
-                  sx={{ textTransform: 'none', minWidth: 0, px: 1.25, ...(parts.length === n ? { bgcolor: accent } : { color: accent, borderColor: accent }) }}>
-                  {n === 2 ? '50% / 50%' : `${n} equal parts`}
-                </Button>
-              ))}
-            </Box>
-          </Box>
-          {parts.map((p, k) => (
-            <Box key={k} sx={{ display: 'grid', gridTemplateColumns: isNarrow ? '1fr 1fr' : '90px 1fr 1fr', gap: 1.5, alignItems: 'center', mb: 1.5 }}>
-              {!isNarrow && <Box sx={{ fontSize: 13, fontWeight: 600, color: '#374151' }}>Part {k + 1}</Box>}
-              <FieldInput label={`Amount${isNarrow ? ` (part ${k + 1})` : ''}`} type="number" value={p.amount} onChange={(e) => setPart(k, 'amount', e.target.value)} accent={accent} required />
-              <FieldDate label="Due date" value={p.due_date} onChange={(e) => setPart(k, 'due_date', e.target.value)} accent={accent} min={win.min} max={win.max} required />
-            </Box>
-          ))}
-          <Box sx={{ fontSize: 12, color: Math.abs(partsSum - win.balance) > 0.01 ? '#b91c1c' : '#64748b' }}>
-            {Math.abs(partsSum - win.balance) > 0.01
-              ? `Parts add up to ${fmtMoney(partsSum)} — they must add up to ${fmtMoney(win.balance)}.`
-              : `Parts add up to ${fmtMoney(win.balance)}. Latest allowed date: ${fmtDate(win.max)}.`}
+          <Box sx={{ fontSize: 13, color: '#374151' }}>
+            Pay the full course fee of <b>{fmtMoney(offer.course_fees)}</b> in one payment.
           </Box>
         </Box>
       )}
 
-      {/* Installment table — matches the screenshot 1st/2nd/3rd/4th
-          headers. Hidden when the student picks "Pay in Full" (the
-          offer's plan no longer applies in that case). */}
-      {showInstallments && (
+      {/* Part payment — read-only schedule set by the counsellor: registration
+          up front, then the remaining balance in the dated parts below. */}
+      {mode === 'part_payment' && win && (
+        <Box sx={{ mt: 1.5, p: 2, borderRadius: 1.5, border: `1px solid ${withAlpha(accent, 0.35)}`, background: withAlpha(accent, 0.04) }}>
+          <Box sx={{ fontSize: 13, color: '#374151' }}>
+            Pay <b>{fmtMoney(offer.registration_amount)}</b> now (registration). The remaining{' '}
+            <b>{fmtMoney(win.balance)}</b> is split into the parts shown below, on the dates set by your counsellor.
+          </Box>
+        </Box>
+      )}
+
+      {/* Payment schedule table — the counsellor's plan, read-only. Shown for
+          both Part payment and EMI (same dated breakup). */}
+      {(mode === 'part_payment' || mode === 'installment') && installments.length > 0 && (
         <Box sx={{ mt: 1.5, border: '1px solid #e5e7eb', borderRadius: 1.5, overflow: 'hidden' }}>
           <Box sx={{ overflowX: 'auto' }}>
             <Box component="table" sx={{
@@ -1187,23 +1087,22 @@ function FeesOfferSection({ offer, accent, isNarrow, modeOfPayment, onChangeMode
               <thead>
                 <tr>
                   <th style={{ width: 160 }} />
-                  <th>1st Installment</th>
-                  <th>2nd Installment</th>
-                  <th>3rd Installment</th>
-                  <th>4th Installment</th>
+                  {scheduleRows.map((_, idx) => (
+                    <th key={`h-${idx}`}>{mode === 'part_payment' ? `Part ${idx + 1}` : `${ordinal(idx + 1)} Installment`}</th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
                 <tr>
                   <td style={{ fontWeight: 600, color: '#374151' }}>Fees Payment Breakup</td>
-                  {padded.map((r, idx) => (
-                    <td key={`amt-${idx}`} style={{ color: '#0f172a' }}>{r ? fmtMoney(r.amount) : '—'}</td>
+                  {scheduleRows.map((r, idx) => (
+                    <td key={`amt-${idx}`} style={{ color: '#0f172a' }}>{fmtMoney(r.amount)}</td>
                   ))}
                 </tr>
                 <tr>
-                  <td style={{ fontWeight: 600, color: '#374151' }}>Date of Installments</td>
-                  {padded.map((r, idx) => (
-                    <td key={`date-${idx}`} style={{ color: '#475569' }}>{r ? fmtDate(r.due_date) : '—'}</td>
+                  <td style={{ fontWeight: 600, color: '#374151' }}>{mode === 'part_payment' ? 'Date of Parts' : 'Date of Installments'}</td>
+                  {scheduleRows.map((r, idx) => (
+                    <td key={`date-${idx}`} style={{ color: '#475569' }}>{fmtDate(r.due_date)}</td>
                   ))}
                 </tr>
               </tbody>

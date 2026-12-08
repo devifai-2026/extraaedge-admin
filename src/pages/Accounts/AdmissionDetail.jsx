@@ -40,6 +40,11 @@ import './Accounts.css';
 
 // Assemble a copy-paste-friendly login message from the credentials the
 // confirm-course response returns (for Accounts to WhatsApp/share).
+// Block the keystrokes a type=number input would otherwise accept to make a
+// money/amount value negative. Pair with a clamp-on-change in the handler.
+const noNeg = (e) => { if (e.key === '-' || e.key === 'e' || e.key === '+') e.preventDefault(); };
+const clampNonNeg = (v) => (v !== '' && Number(v) < 0 ? '0' : v);
+
 const credentialMessage = (c) => [
   'Your student portal login:',
   `Portal: ${window.location.origin}/student/login`,
@@ -62,6 +67,7 @@ const AdmissionDetail = () => {
   const [receiptOpen, setReceiptOpen] = useState(null); // null | {kind, installment_no?, suggestedAmount?}
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [planOpen, setPlanOpen] = useState(false);
+  const [reduceOpen, setReduceOpen] = useState(false);
   const [verifyOpen, setVerifyOpen] = useState(false);
   const [toast, setToast] = useState(null);
   const [photoUrl, setPhotoUrl] = useState(null);
@@ -125,7 +131,7 @@ const AdmissionDetail = () => {
   // the per-slot rows already cover the course amount end-to-end.
   const fullModeCourseBalance = useMemo(() => {
     // Full and Lumpsum both have no installment plan.
-    if (!data?.mode_of_payment || data.mode_of_payment === 'Installment') return null;
+    if (!data?.mode_of_payment || data.mode_of_payment === 'installment') return null;
     const total = Number(data?.total_fees || 0);
     if (!Number.isFinite(total) || total <= 0) return null;
     const reg = offerRegistration || 0;
@@ -222,7 +228,7 @@ const AdmissionDetail = () => {
   if (loading) return <div className="accounts-page"><div className="accounts-empty"><CircularProgress size={20} /></div></div>;
   if (!data) return <div className="accounts-page"><Alert severity="error">{error || 'Not found'}</Alert></div>;
 
-  const isInstallmentMode = data.mode_of_payment === 'Installment' && installments.length > 0;
+  const isInstallmentMode = data.mode_of_payment === 'installment' && installments.length > 0;
   // Show the Fee Schedule section whenever there is *something* to
   // track money against — installment slots, a registration line, or
   // the Full-mode course balance. Without this, Full-mode admissions
@@ -355,6 +361,18 @@ const AdmissionDetail = () => {
       </div>
       )}
 
+      {/* Pending fee-reduction banner — a reduction request is awaiting a
+          manager's decision; no money has moved yet. */}
+      {canSeeMoney && data.pending_fee_reduction && (
+        <Alert severity="warning" sx={{ mb: 2 }}>
+          Fee reduction of <b>₹ {fmtMoney(data.pending_fee_reduction.reduction_amount)}</b>
+          {' '}requested{data.pending_fee_reduction.requested_by_name ? ` by ${data.pending_fee_reduction.requested_by_name}` : ''}
+          {' '}— new total would be <b>₹ {fmtMoney(data.pending_fee_reduction.new_total_fees)}</b>.
+          {' '}<b>Awaiting manager approval.</b>
+          {data.pending_fee_reduction.reason ? ` Reason: ${data.pending_fee_reduction.reason}` : ''}
+        </Alert>
+      )}
+
       {/* Identity card — photo on the left, KV grid on the right. */}
       <div className="accounts-table-card" style={{ marginBottom: 16, padding: 16 }}>
         <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start', flexWrap: 'wrap' }}>
@@ -378,7 +396,7 @@ const AdmissionDetail = () => {
             <KV label="WhatsApp" value={data.whatsapp_number} />
             <KV label="Alt Contact" value={data.alternate_contact} />
             <KV label="Mode of Training" value={data.mode_of_training} />
-            <KV label="Mode of Payment" value={data.mode_of_payment} />
+            <KV label="Mode of Payment" value={PLAN_LABELS[data.mode_of_payment] || data.mode_of_payment} />
             <KV label="Center" value={data.center_name} />
             <KV label="Counsellor" value={data.guided_by_counsellor_name} />
             <KV label="Manager" value={data.guided_by_manager_name} />
@@ -451,6 +469,11 @@ const AdmissionDetail = () => {
               {canSeeMoney && (
                 <Button onClick={() => setPlanOpen(true)} variant="outlined" sx={{ textTransform: 'none' }}>
                   Change payment plan
+                </Button>
+              )}
+              {canSeeMoney && !data.pending_fee_reduction && (
+                <Button onClick={() => setReduceOpen(true)} variant="outlined" color="warning" sx={{ textTransform: 'none' }}>
+                  Reduce fees
                 </Button>
               )}
               {canSeeMoney && (
@@ -554,7 +577,7 @@ const AdmissionDetail = () => {
                 const paid = paidIndex.installments[s.installment_no];
                 return (
                   <tr key={s.id || s.installment_no}>
-                    <td>{data.mode_of_payment && data.mode_of_payment !== 'Installment'
+                    <td>{data.mode_of_payment && data.mode_of_payment !== 'installment'
                       ? (installments.length === 1 ? 'Balance (lump sum)' : `Balance part ${installments.indexOf(s) + 1}`)
                       : `Installment ${s.installment_no}`}</td>
                     <td>{fmtDate(s.due_date)}</td>
@@ -695,7 +718,7 @@ const AdmissionDetail = () => {
         installments={installments}
         offerRegistration={offerRegistration}
         paidIndex={paidIndex}
-        lumpSum={Boolean(data.mode_of_payment) && data.mode_of_payment !== 'Installment'}
+        lumpSum={Boolean(data.mode_of_payment) && data.mode_of_payment !== 'installment'}
         onClose={() => setReceiptOpen(null)}
         admissionId={id}
         onSaved={() => { setReceiptOpen(null); reload(); }}
@@ -709,6 +732,16 @@ const AdmissionDetail = () => {
         registration={offerRegistration || 0}
         onClose={() => setPlanOpen(false)}
         onSaved={() => { setPlanOpen(false); setToast({ severity: 'success', text: 'Payment plan changed.' }); reload(); }}
+      />
+
+      <ReduceFeesDialog
+        open={reduceOpen}
+        admission={data}
+        installments={installments}
+        paidIndex={paidIndex}
+        registration={offerRegistration || 0}
+        onClose={() => setReduceOpen(false)}
+        onSaved={() => { setReduceOpen(false); setToast({ severity: 'success', text: 'Fee reduction sent for manager approval.' }); reload(); }}
       />
 
       <EditScheduleDialog
@@ -769,8 +802,11 @@ const MODES = ['cash', 'online', 'cheque', 'upi', 'card'];
 // the rest in full, or in 2–4 lump-sum parts (50% / 50%). Paid installments
 // are kept; the unpaid ones are replaced by the new parts, which must add up
 // to what's still owed on the schedule. Mirrors changePaymentPlan on the BE.
+// Human labels for the stored lowercase payment modes.
+const PLAN_LABELS = { full: 'Pay in full', part_payment: 'Part payment', installment: 'EMI' };
+
 const ChangePlanDialog = ({ open, onClose, onSaved, admission, installments, paidIndex, registration }) => {
-  const [mode, setMode] = useState('Full');
+  const [mode, setMode] = useState('full');
   const [parts, setParts] = useState([]);
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState('');
@@ -778,6 +814,7 @@ const ChangePlanDialog = ({ open, onClose, onSaved, admission, installments, pai
   const misc = (admission?.receipts || []).filter((r) => r.receipt_kind === 'misc').reduce((a, r) => a + Number(r.amount || 0), 0);
   const target = Math.round((Number(admission?.total_fees || 0) - Number(registration || 0)
     - keptPaid.reduce((a, s) => a + Number(s.amount || 0), 0) - misc) * 100) / 100;
+  const isSplit = mode === 'part_payment' || mode === 'installment';
   const even = (n, prev = []) => {
     const each = Math.floor((target / n) * 100) / 100;
     return Array.from({ length: n }, (_, k) => ({
@@ -787,15 +824,20 @@ const ChangePlanDialog = ({ open, onClose, onSaved, admission, installments, pai
   };
   useEffect(() => {
     if (!open) return;
-    setErr(''); setMode('Full');
+    setErr(''); setMode('full');
     setParts(target > 0 ? [{ amount: String(target), due_date: '' }] : []);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
-  const pickMode = (m) => { setMode(m); setParts(m === 'Full' ? [{ amount: String(target), due_date: parts[0]?.due_date || '' }] : even(2, parts)); };
+  const pickMode = (m) => { setMode(m); setParts(m === 'full' ? [{ amount: String(target), due_date: parts[0]?.due_date || '' }] : even(2, parts)); };
   const sum = Math.round(parts.reduce((a, p) => a + (Number(p.amount) || 0), 0) * 100) / 100;
-  const setPart = (k, key) => (e) => setParts((ps) => ps.map((p, j) => (j === k ? { ...p, [key]: e.target.value } : p)));
+  const setPart = (k, key) => (e) => {
+    const v = key === 'amount' ? clampNonNeg(e.target.value) : e.target.value;
+    setParts((ps) => ps.map((p, j) => (j === k ? { ...p, [key]: v } : p)));
+  };
   const save = async () => {
     setErr('');
+    if (mode === 'part_payment' && (parts.length < 2 || parts.length > 3)) { setErr('Part payment needs 2 to 3 parts.'); return; }
+    if (mode === 'installment' && parts.length > 4) { setErr('EMI allows at most 4 installments.'); return; }
     if (parts.some((p) => !p.due_date || !(Number(p.amount) > 0))) { setErr('Every part needs an amount and a due date.'); return; }
     if (Math.abs(sum - target) > 0.01) { setErr(`Parts must add up to ₹ ${fmtMoney(target)}.`); return; }
     setSaving(true);
@@ -814,17 +856,18 @@ const ChangePlanDialog = ({ open, onClose, onSaved, admission, installments, pai
         ) : (
           <>
             <div style={{ fontSize: 12.5, color: '#475569', marginBottom: 12 }}>
-              Current plan: <b>{admission?.mode_of_payment === 'Lumpsum' ? 'Lump sum' : admission?.mode_of_payment || '—'}</b>
+              Current plan: <b>{PLAN_LABELS[admission?.mode_of_payment] || admission?.mode_of_payment || '—'}</b>
               {keptPaid.length ? ` · ${keptPaid.length} paid installment${keptPaid.length > 1 ? 's' : ''} kept` : ''}
               {' '}· Remaining to schedule <b>₹ {fmtMoney(target)}</b>
             </div>
             <RadioGroup row value={mode} onChange={(e) => pickMode(e.target.value)} sx={{ mb: 1 }}>
-              <FormControlLabel value="Full" control={<Radio size="small" />} label="Pay in Full (one payment)" />
-              <FormControlLabel value="Lumpsum" control={<Radio size="small" />} label="Lump sum (2–4 parts)" />
+              <FormControlLabel value="full" control={<Radio size="small" />} label="Pay in full" />
+              <FormControlLabel value="part_payment" control={<Radio size="small" />} label="Part payment (2–3 parts)" />
+              <FormControlLabel value="installment" control={<Radio size="small" />} label="EMI (up to 4)" />
             </RadioGroup>
-            {mode === 'Lumpsum' && (
+            {isSplit && (
               <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
-                {[2, 3, 4].map((n) => (
+                {(mode === 'part_payment' ? [2, 3] : [2, 3, 4]).map((n) => (
                   <Button key={n} size="small" variant={parts.length === n ? 'contained' : 'outlined'} disableElevation onClick={() => setParts(even(n, parts))} sx={{ textTransform: 'none' }}>
                     {n === 2 ? '50% / 50%' : `${n} equal parts`}
                   </Button>
@@ -833,12 +876,12 @@ const ChangePlanDialog = ({ open, onClose, onSaved, admission, installments, pai
             )}
             {parts.map((p, k) => (
               <div key={k} style={{ display: 'grid', gridTemplateColumns: '70px 1fr 1fr', gap: 8, alignItems: 'center', marginBottom: 10 }}>
-                <div style={{ fontSize: 13, fontWeight: 600 }}>{mode === 'Full' ? 'Balance' : `Part ${k + 1}`}</div>
-                <TextField size="small" type="number" label="Amount (₹)" value={p.amount} onChange={setPart(k, 'amount')} disabled={mode === 'Full'} />
+                <div style={{ fontSize: 13, fontWeight: 600 }}>{mode === 'full' ? 'Balance' : `Part ${k + 1}`}</div>
+                <TextField size="small" type="number" label="Amount (₹)" value={p.amount} onChange={setPart(k, 'amount')} onKeyDown={noNeg} inputProps={{ min: 0, step: 'any' }} disabled={mode === 'full'} />
                 <TextField size="small" type="date" label="Due date" InputLabelProps={{ shrink: true }} inputProps={{ min: today }} value={p.due_date} onChange={setPart(k, 'due_date')} />
               </div>
             ))}
-            {mode === 'Lumpsum' && Math.abs(sum - target) > 0.01 && (
+            {isSplit && Math.abs(sum - target) > 0.01 && (
               <Alert severity="warning" sx={{ mt: 1 }}>Parts add up to ₹ {fmtMoney(sum)} — they must add up to ₹ {fmtMoney(target)}.</Alert>
             )}
           </>
@@ -849,6 +892,117 @@ const ChangePlanDialog = ({ open, onClose, onSaved, admission, installments, pai
         <Button onClick={onClose} disabled={saving} sx={{ textTransform: 'none' }}>Cancel</Button>
         <Button variant="contained" onClick={save} disabled={saving || target <= 0} sx={{ textTransform: 'none' }}>
           {saving ? <CircularProgress size={18} /> : 'Save plan'}
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
+};
+
+// Reduce the REMAINING balance of an active admission (student renegotiated
+// their fee). Accounts enters an amount OR a percent of the remaining balance;
+// the request ALWAYS goes to a manager for approval. On approval the server
+// lowers total_fees and re-splits the remaining schedule evenly (same dates) —
+// money already paid is never touched. This dialog only shows a live preview
+// and submits the request; it does not change anything itself.
+const ReduceFeesDialog = ({ open, onClose, onSaved, admission, installments, paidIndex, registration }) => {
+  const [kind, setKind] = useState('amount');
+  const [value, setValue] = useState('');
+  const [reason, setReason] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState('');
+
+  // Remaining balance = total − registration − paid installments − misc
+  // (mirrors the server `remainingToSchedule`).
+  const keptPaid = installments.filter((s) => paidIndex?.installments?.[s.installment_no]);
+  const misc = (admission?.receipts || []).filter((r) => r.receipt_kind === 'misc').reduce((a, r) => a + Number(r.amount || 0), 0);
+  const remaining = Math.round((Number(admission?.total_fees || 0) - Number(registration || 0)
+    - keptPaid.reduce((a, s) => a + Number(s.amount || 0), 0) - misc) * 100) / 100;
+  // Unpaid schedule slots keep their count & dates; the new remaining re-splits
+  // evenly across them (same convention as the server).
+  const unpaidCount = Math.max(1, installments.filter((s) => !paidIndex?.installments?.[s.installment_no]).length);
+
+  useEffect(() => {
+    if (!open) return;
+    setErr(''); setKind('amount'); setValue(''); setReason('');
+  }, [open]);
+
+  const v = Number(value);
+  const reduction = value === '' || Number.isNaN(v) ? 0
+    : (kind === 'percent' ? Math.round(remaining * (v / 100) * 100) / 100 : Math.round(v * 100) / 100);
+  const newRemaining = Math.round((remaining - reduction) * 100) / 100;
+  const newTotal = Math.round((Number(admission?.total_fees || 0) - reduction) * 100) / 100;
+  const perSlot = newRemaining > 0 ? Math.round((newRemaining / unpaidCount) * 100) / 100 : 0;
+  const valid = reduction > 0 && reduction <= remaining;
+
+  const save = async () => {
+    setErr('');
+    if (!(reduction > 0)) { setErr('Enter a reduction greater than zero.'); return; }
+    if (reduction > remaining) { setErr(`Reduction cannot exceed the remaining balance (₹ ${fmtMoney(remaining)}).`); return; }
+    setSaving(true);
+    try {
+      await admissionsApi.requestFeeReduction(admission.id, {
+        kind, value: v, reason: reason.trim() || undefined,
+      });
+      onSaved?.();
+    } catch (e) { setErr(e?.message || 'Could not request the reduction.'); } finally { setSaving(false); }
+  };
+
+  return (
+    <Dialog open={open} onClose={saving ? undefined : onClose} maxWidth="sm" fullWidth>
+      <DialogTitle>Reduce remaining fees</DialogTitle>
+      <DialogContent dividers>
+        {remaining <= 0 ? (
+          <Alert severity="info">Nothing is left to reduce — the fees are already covered.</Alert>
+        ) : (
+          <>
+            <div style={{ fontSize: 12.5, color: '#475569', marginBottom: 12 }}>
+              Registration and any paid installments are kept. Current remaining balance:{' '}
+              <b>₹ {fmtMoney(remaining)}</b>{' '}across <b>{unpaidCount}</b> unpaid slot{unpaidCount > 1 ? 's' : ''}.
+            </div>
+            <RadioGroup row value={kind} onChange={(e) => setKind(e.target.value)} sx={{ mb: 1 }}>
+              <FormControlLabel value="amount" control={<Radio size="small" />} label="Amount off (₹)" />
+              <FormControlLabel value="percent" control={<Radio size="small" />} label="Percent off (%)" />
+            </RadioGroup>
+            <TextField
+              size="small" fullWidth type="number" sx={{ mb: 1.5 }}
+              label={kind === 'percent' ? 'Percent off remaining' : 'Amount off (₹)'}
+              value={value}
+              onChange={(e) => setValue(clampNonNeg(e.target.value))}
+              onKeyDown={noNeg}
+              inputProps={{ min: 0, step: 'any', max: kind === 'percent' ? 100 : remaining }}
+            />
+            <TextField
+              size="small" fullWidth multiline minRows={2} sx={{ mb: 1.5 }}
+              label="Reason (optional)"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
+            <div style={{ background: '#f8fafc', border: '1px solid #e5e7eb', borderRadius: 8, padding: 12, fontSize: 13 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                <span>Reduction</span><b>− ₹ {fmtMoney(reduction)}</b>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                <span>New remaining balance</span><b>₹ {fmtMoney(newRemaining)}</b>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                <span>New total fee</span><b>₹ {fmtMoney(newTotal)}</b>
+              </div>
+              {newRemaining > 0 && (
+                <div style={{ color: '#64748b', marginTop: 6 }}>
+                  On approval, the {unpaidCount} unpaid slot{unpaidCount > 1 ? 's' : ''} re-split evenly to
+                  {' '}≈ ₹ {fmtMoney(perSlot)} each (same due dates).
+                </div>
+              )}
+            </div>
+            <Alert severity="info" sx={{ mt: 1.5 }}>This is sent to a manager for approval — no fees change until it&apos;s approved.</Alert>
+          </>
+        )}
+        {err && <Alert severity="error" sx={{ mt: 1.5 }}>{err}</Alert>}
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose} disabled={saving} sx={{ textTransform: 'none' }}>Cancel</Button>
+        <Button variant="contained" color="warning" onClick={save} disabled={saving || remaining <= 0 || !valid} sx={{ textTransform: 'none' }}>
+          {saving ? <CircularProgress size={18} /> : 'Send for approval'}
         </Button>
       </DialogActions>
     </Dialog>
@@ -874,7 +1028,10 @@ const EditScheduleDialog = ({ open, onClose, onSaved, admissionId, installments,
   const sum = rows.reduce((a, r) => a + (Number(r.amount) || 0), 0);
   const expected = Math.max(0, totalFees - registration);
   const diff = Math.round((expected - sum) * 100) / 100;
-  const setRow = (i, k) => (e) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, [k]: e.target.value } : r)));
+  const setRow = (i, k) => (e) => {
+    const v = k === 'amount' ? clampNonNeg(e.target.value) : e.target.value;
+    setRows((rs) => rs.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
+  };
   const addRow = () => setRows((rs) => [...rs, {
     installment_no: Math.max(0, ...rs.map((r) => Number(r.installment_no))) + 1,
     due_date: '', amount: diff > 0 ? String(diff) : '',
@@ -910,7 +1067,7 @@ const EditScheduleDialog = ({ open, onClose, onSaved, admissionId, installments,
             <div key={r.installment_no} style={{ display: 'grid', gridTemplateColumns: '90px 1fr 1fr 40px', gap: 8, alignItems: 'center', marginBottom: 10 }}>
               <div style={{ fontSize: 13, fontWeight: 600 }}>#{r.installment_no}{paid ? <div style={{ fontSize: 11, color: '#166534' }}>Paid</div> : null}</div>
               <TextField size="small" type="date" label="Due date" InputLabelProps={{ shrink: true }} value={r.due_date} onChange={setRow(i, 'due_date')} />
-              <TextField size="small" type="number" label="Amount (₹)" value={r.amount} onChange={setRow(i, 'amount')} inputProps={{ min: 0 }} />
+              <TextField size="small" type="number" label="Amount (₹)" value={r.amount} onChange={setRow(i, 'amount')} onKeyDown={noNeg} inputProps={{ min: 0, step: 'any' }} />
               <Tooltip title={paid ? 'Has a receipt — cannot remove' : 'Remove'}>
                 <span>
                   <IconButton size="small" disabled={paid || rows.length === 1} onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))} sx={{ color: '#dc2626' }}>
@@ -1158,7 +1315,7 @@ const AddReceiptDialog = ({ open, onClose, admissionId, onSaved, prefill, instal
           )}
 
           <TextField label="Date" type="date" size="small" value={form.receipt_date} onChange={(e) => setForm({ ...form, receipt_date: e.target.value })} InputLabelProps={{ shrink: true }} />
-          <TextField label="Amount (₹)" type="number" size="small" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} />
+          <TextField label="Amount (₹)" type="number" size="small" value={form.amount} onChange={(e) => setForm({ ...form, amount: clampNonNeg(e.target.value) })} onKeyDown={noNeg} inputProps={{ min: 0, step: 'any' }} />
           {(() => {
             // Lump-sum balance paid in parts: say what happens to the rest.
             if (!lumpSum || form.receipt_kind !== 'installment' || !form.installment_no) return null;

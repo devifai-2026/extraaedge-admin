@@ -1496,7 +1496,18 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
                                                 required
                                                 error={formData.discount_percent === ''}
                                                 value={formData.discount_percent}
-                                                onChange={(e) => setField('discount_percent')({ target: { value: e.target.value } })}
+                                                onChange={(e) => {
+                                                    let v = e.target.value;
+                                                    if (v !== '') {
+                                                        let n = Number(v);
+                                                        if (Number.isNaN(n)) return;
+                                                        if (n < 0) n = 0;
+                                                        if (n > 100) n = 100;
+                                                        v = String(n);
+                                                    }
+                                                    setField('discount_percent')({ target: { value: v } });
+                                                }}
+                                                onKeyDown={(e) => { if (e.key === '-' || e.key === 'e' || e.key === '+') e.preventDefault(); }}
                                                 inputProps={{ min: 0, max: 100, step: 1 }}
                                                 sx={{ width: 120 }}
                                             />
@@ -2856,7 +2867,7 @@ function AdmissionTimelineTab({ leadId }) {
     const ownSchedule = Array.isArray(a.fee_schedule) ? a.fee_schedule : [];
     const feeSchedule = ownSchedule.length
         ? ownSchedule
-        : (a.mode_of_payment !== 'Full' && a.mode_of_payment !== 'Lumpsum' && cascadeInstallments && cascadeInstallments.length ? cascadeInstallments : []);
+        : (a.mode_of_payment !== 'full' && a.mode_of_payment !== 'part_payment' && cascadeInstallments && cascadeInstallments.length ? cascadeInstallments : []);
 
     // Bundle every piece of data the printable view needs so View and
     // Download stay in sync — no chance one drifts from the other.

@@ -15,8 +15,10 @@ import HighlightOffIcon from '@mui/icons-material/HighlightOff';
 import LocalOfferOutlinedIcon from '@mui/icons-material/LocalOfferOutlined';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import { useNavigate } from 'react-router-dom';
-import { leadDiscountsApi } from '../../lib/endpoints';
+import { leadDiscountsApi, admissionsApi } from '../../lib/endpoints';
 import { onNotification } from '../../lib/socket';
+
+const fmtINR = (n) => (n != null ? Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 }) : '—');
 
 const initialsColor = (s = '') => {
   const colors = ['#E53935', '#8e24aa', '#1976d2', '#2e7d32', '#f9a825', '#00838f'];
@@ -209,6 +211,10 @@ export default function DiscountApprovals() {
       <ApproveDialog open={!!approving} row={approving} onClose={() => setApproving(null)} onSubmit={submitApprove} />
       <RejectDialog open={!!rejecting} lead={rejecting?.lead_name} onClose={() => setRejecting(null)} onSubmit={submitReject} />
 
+      {/* Mid-admission fee reductions awaiting approval (separate flow, same
+          manager audience). */}
+      <FeeReductionApprovals />
+
       <Snackbar
         open={!!toast}
         autoHideDuration={3000}
@@ -276,5 +282,132 @@ function RejectDialog({ open, lead, onClose, onSubmit }) {
         <Button color="error" variant="contained" disableElevation onClick={() => onSubmit(reason)}>Reject discount</Button>
       </DialogActions>
     </Dialog>
+  );
+}
+
+// Pending mid-admission fee reductions. Same manager audience as discounts, but
+// a distinct flow (reduces an admission's remaining balance; needs approval
+// before any money changes). Team-scoped server-side.
+function FeeReductionApprovals() {
+  const navigate = useNavigate();
+  const [rows, setRows] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState(null);
+  const [rejecting, setRejecting] = useState(null);
+  const [toast, setToast] = useState(null);
+
+  const load = useCallback(async () => {
+    try {
+      const res = await admissionsApi.pendingFeeReductions();
+      setRows(res?.data || []);
+    } catch { /* keep the discounts section usable even if this fails */ }
+    finally { setLoading(false); }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    const off = onNotification((evt) => {
+      if (['fee_reduction_requested', 'fee_reduction_approved', 'fee_reduction_rejected'].includes(evt?.type)) load();
+    });
+    return () => off();
+  }, [load]);
+
+  const name = (r) => [r.first_name, r.middle_name, r.last_name].filter(Boolean).join(' ') || 'Student';
+
+  const approve = async (r) => {
+    setBusyId(r.id);
+    try {
+      await admissionsApi.decideFeeReduction(r.admission_id, { decision: 'approved' });
+      setToast({ severity: 'success', text: `Reduction approved for ${name(r)} — new total ₹ ${fmtINR(r.new_total_fees)}` });
+      load();
+    } catch (e) { setToast({ severity: 'error', text: e?.message || 'Could not approve.' }); }
+    finally { setBusyId(null); }
+  };
+  const reject = async (reason) => {
+    const r = rejecting; setRejecting(null);
+    if (!r) return;
+    setBusyId(r.id);
+    try {
+      await admissionsApi.decideFeeReduction(r.admission_id, { decision: 'rejected', reject_reason: reason || undefined });
+      setToast({ severity: 'info', text: `Reduction rejected for ${name(r)}` });
+      load();
+    } catch (e) { setToast({ severity: 'error', text: e?.message || 'Could not reject.' }); }
+    finally { setBusyId(null); }
+  };
+
+  const count = rows.length;
+  if (loading && count === 0) return null;
+
+  return (
+    <Box sx={{ mt: 4 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 0.5 }}>
+        <LocalOfferOutlinedIcon sx={{ color: '#f59e0b' }} />
+        <Typography variant="h6" sx={{ flex: 1 }}>Fee Reduction Approvals</Typography>
+        <Tooltip title="Refresh">
+          <IconButton size="small" onClick={() => { setLoading(true); load(); }}><RefreshIcon /></IconButton>
+        </Tooltip>
+      </Box>
+      <Typography variant="body2" sx={{ color: '#64748b', mb: 2 }}>
+        Requests to lower a student&apos;s remaining fees after admission. Approving reduces the total
+        and re-splits the remaining schedule; money already paid is kept. You only see requests inside
+        your branch / team.
+      </Typography>
+
+      {count === 0 ? (
+        <Paper variant="outlined" sx={{ p: 2, borderRadius: 2, color: '#94a3b8' }}>No pending fee reductions.</Paper>
+      ) : (
+        <Paper variant="outlined" sx={{ borderRadius: 2, overflow: 'hidden' }}>
+          <Table size="small">
+            <TableHead>
+              <TableRow sx={{ background: '#fafafa' }}>
+                <TableCell>Student</TableCell>
+                <TableCell align="right">Reduction</TableCell>
+                <TableCell align="right">New total</TableCell>
+                <TableCell>Requested by</TableCell>
+                <TableCell>Reason</TableCell>
+                <TableCell align="right">Decision</TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {rows.map((r) => (
+                <TableRow key={r.id} hover>
+                  <TableCell>
+                    <Button size="small" endIcon={<OpenInNewIcon sx={{ fontSize: 14 }} />} sx={{ textTransform: 'none', p: 0, minWidth: 0 }}
+                      onClick={() => navigate(`/accounts/admission/${r.admission_id}`)}>
+                      {name(r)}
+                    </Button>
+                  </TableCell>
+                  <TableCell align="right">
+                    − ₹ {fmtINR(r.reduction_amount)}
+                    <div style={{ fontSize: 11, color: '#94a3b8' }}>
+                      {r.kind === 'percent' ? `${Number(r.value)}% of remaining` : 'flat'}
+                    </div>
+                  </TableCell>
+                  <TableCell align="right">₹ {fmtINR(r.new_total_fees)}</TableCell>
+                  <TableCell>{r.requested_by_name || '—'}</TableCell>
+                  <TableCell sx={{ maxWidth: 220, whiteSpace: 'normal', color: '#64748b' }}>{r.reason || '—'}</TableCell>
+                  <TableCell align="right">
+                    <Button size="small" variant="contained" color="success" disableElevation
+                      startIcon={<CheckCircleOutlineIcon />} disabled={busyId === r.id}
+                      onClick={() => approve(r)} sx={{ mr: 1, textTransform: 'none' }}>
+                      Approve
+                    </Button>
+                    <Button size="small" variant="outlined" color="error"
+                      startIcon={<HighlightOffIcon />} disabled={busyId === r.id}
+                      onClick={() => setRejecting(r)} sx={{ textTransform: 'none' }}>
+                      Reject
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </Paper>
+      )}
+
+      <RejectDialog open={!!rejecting} lead={rejecting ? name(rejecting) : ''} onClose={() => setRejecting(null)} onSubmit={reject} />
+      <Snackbar open={!!toast} autoHideDuration={3000} onClose={() => setToast(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}>
+        {toast ? <Alert severity={toast.severity} onClose={() => setToast(null)}>{toast.text}</Alert> : undefined}
+      </Snackbar>
+    </Box>
   );
 }

@@ -193,7 +193,25 @@ export default function ConfigureFeeOffer({ open, leadId, onClose, onSaved }) {
               (data.offer.payment_account_id && orderedAccts.some((a) => a.id === data.offer.payment_account_id))
                 ? data.offer.payment_account_id
                 : defaultAcctId,
-            pay_now_amount: data.offer.pay_now_amount != null ? String(data.offer.pay_now_amount) : '',
+            // In Pay-in-full the student clears the whole fee at once, so a
+            // stored registration-sized "pay now" (a stale default from when
+            // the offer was in another mode) is misleading. Blank it so the
+            // field falls back to the full-total placeholder; any other
+            // stored amount is shown as-is.
+            pay_now_amount: (() => {
+              const pn = data.offer.pay_now_amount;
+              const isFull = String(data.offer.payment_mode || '').toLowerCase() === 'full';
+              if (isFull) {
+                // Pay-in-full always pays the whole total. course_fees is
+                // stored already-discounted, so it IS the amount to pay. Show
+                // it outright unless a deliberate smaller amount was set.
+                const reg = Number(data.offer.registration_amount || 0);
+                const fullTotal = Number(data.offer.course_fees || 0);
+                if (pn == null || Number(pn) === reg || Number(pn) === fullTotal) return String(fullTotal);
+                return String(pn);
+              }
+              return pn != null ? String(pn) : '';
+            })(),
             fee_installments: [1, 2, 3, 4].map((n) => {
               const r2 = installments.find((x) => Number(x.installment_no) === n);
               return {
@@ -266,31 +284,53 @@ export default function ConfigureFeeOffer({ open, leadId, onClose, onSaved }) {
   };
 
   // Live tally for the math indicator at the bottom.
-  const cf = Number(form?.course_fees || 0);
+  // `cfGross` is the course_fees field: the TOTAL the student pays (registration
+  // included). The discount applies ONLY to the course-fee portion
+  // (total − registration); registration is never discounted.
+  const discountPct = discount ? Number(discount.discount_percent || 0) : 0;
+  const cfGross = Number(form?.course_fees || 0);
   const reg = Number(form?.registration_amount || 0);
+  const tuitionGross = Math.max(0, cfGross - reg);
+  const tuitionNet = Math.round(tuitionGross * (1 - discountPct / 100) * 100) / 100;
+  // `cf` = the new discounted TOTAL (discounted tuition + full registration).
+  const cf = Math.round((tuitionNet + reg) * 100) / 100;
+  // Both EMI and part payment carry a dated split grid.
+  const isSplit = form?.payment_mode === 'installment' || form?.payment_mode === 'part_payment';
+  const isPart = form?.payment_mode === 'part_payment';
+  const maxParts = isPart ? 3 : 4;
   const installSum = useMemo(() => (
-    (form?.fee_installments || []).reduce((a, r) => a + Number(r.amount || 0), 0)
-  ), [form?.fee_installments]);
+    (form?.fee_installments || []).slice(0, maxParts).reduce((a, r) => a + Number(r.amount || 0), 0)
+  ), [form?.fee_installments, maxParts]);
   const total = reg + installSum;
   const delta = cf - total;
   const sumOk = Math.abs(delta) < 0.01;
-  const isInstallment = form?.payment_mode === 'installment';
 
   const distributeEvenly = () => {
     if (!cf) return;
+    const n = maxParts;
     const remaining = Math.max(0, cf - reg);
-    const per = Math.round((remaining / 4) * 100) / 100;
-    const residual = Math.round((remaining - per * 4) * 100) / 100;
+    const per = Math.round((remaining / n) * 100) / 100;
+    const residual = Math.round((remaining - per * n) * 100) / 100;
     setForm((f) => ({
       ...f,
+      // Spread across the first `n` rows; clear any beyond (part_payment=3).
       fee_installments: f.fee_installments.map((r, i) => ({
         ...r,
-        amount: String(i === 0 ? (per + residual).toFixed(2) : per.toFixed(2)),
+        amount: i >= n ? '' : String(i === 0 ? (per + residual).toFixed(2) : per.toFixed(2)),
+        due_date: i >= n ? '' : r.due_date,
       })),
     }));
   };
 
   const setKey = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  // Money fields: never allow a negative value. Clamp on change and block the
+  // keystrokes a `type=number` input would otherwise accept (-, e, +).
+  const setNum = (k) => (e) => {
+    let v = e.target.value;
+    if (v !== '' && Number(v) < 0) v = '0';
+    setForm((f) => ({ ...f, [k]: v }));
+  };
+  const noNeg = (e) => { if (e.key === '-' || e.key === 'e' || e.key === '+') e.preventDefault(); };
   const setMode = (e) => {
     const next = e.target.value;
     // Don't wipe the installments grid when flipping to Full — the user
@@ -298,10 +338,25 @@ export default function ConfigureFeeOffer({ open, leadId, onClose, onSaved }) {
     // make them retype everything. The save handler already drops them
     // server-side when payment_mode='full', so keeping them in local
     // state is purely an undo-friendly UX choice.
-    setForm((f) => ({ ...f, payment_mode: next }));
+    setForm((f) => {
+      const patch = { ...f, payment_mode: next };
+      // In Pay-in-full the student clears the whole fee at once, so the
+      // "pay now" is the WHOLE discounted total (`cf`). Populate it outright
+      // unless the user had already set a deliberate different amount.
+      if (next === 'full') {
+        const reg = Number(f.registration_amount || 0);
+        const fullTotal = cf; // discounted total computed in the render body
+        const pn = f.pay_now_amount;
+        const deliberate = pn !== '' && pn != null && Number(pn) !== reg && Number(pn) !== fullTotal;
+        if (!deliberate) patch.pay_now_amount = String(fullTotal);
+      }
+      return patch;
+    });
   };
   const setInst = (idx, key) => (e) => {
-    const v = e.target.value;
+    let v = e.target.value;
+    // No negative installment amounts.
+    if (key === 'amount' && v !== '' && Number(v) < 0) v = '0';
     setForm((f) => ({
       ...f,
       fee_installments: f.fee_installments.map((r, i) => {
@@ -322,16 +377,19 @@ export default function ConfigureFeeOffer({ open, leadId, onClose, onSaved }) {
     if (!form.program_id) { setError('Pick a course first.'); return; }
     if (!form.course_fees) { setError('Total fee is required.'); return; }
     if (reg > cf) { setError('Registration cannot be more than the total fee.'); return; }
-    if (isInstallment) {
+    if (isSplit) {
       const slots = form.fee_installments
         .filter((r) => Number(r.amount || 0) > 0);
-      if (!slots.length) { setError('Add at least one installment.'); return; }
+      const word = isPart ? 'part' : 'installment';
+      if (!slots.length) { setError(`Add at least one ${word}.`); return; }
+      if (isPart && slots.length < 2) { setError('Part payment needs at least 2 parts (use Pay in full for one).'); return; }
+      if (slots.length > maxParts) { setError(`${isPart ? 'Part payment' : 'EMI'} allows at most ${maxParts} ${word}s.`); return; }
       if (slots.some((r) => !r.due_date)) {
-        setError('Set a due date for every installment with an amount.');
+        setError(`Set a due date for every ${word} with an amount.`);
         return;
       }
       if (!sumOk) {
-        setError(`Registration + installments (${total.toFixed(2)}) must equal the total fee (${cf.toFixed(2)}).`);
+        setError(`Registration + ${word}s (${total.toFixed(2)}) must equal the total fee (${cf.toFixed(2)}).`);
         return;
       }
     }
@@ -340,15 +398,25 @@ export default function ConfigureFeeOffer({ open, leadId, onClose, onSaved }) {
     try {
       const payload = {
         program_id: form.program_id,
-        course_fees: Number(form.course_fees),
+        // Save the DISCOUNTED total (course_fees is "what the student pays").
+        // cf already has the approved discount applied.
+        course_fees: cf,
         registration_amount: Number(form.registration_amount || 0),
         registration_date: form.registration_date || null,
         mode_of_training: form.mode_of_training || null,
         payment_mode: form.payment_mode,
         payment_account_id: form.payment_account_id || null,
-        pay_now_amount: form.pay_now_amount !== '' && form.pay_now_amount != null ? Number(form.pay_now_amount) : null,
-        fee_installments: isInstallment
+        // Up-front amount:
+        //  • full        → the whole discounted total (one payment).
+        //  • part / EMI  → the registration amount (the splits below cover the
+        //                  rest). There is no separate "pay now" field in these
+        //                  modes, so registration IS the up-front figure.
+        pay_now_amount: form.payment_mode === 'full'
+          ? cf
+          : Number(form.registration_amount || 0),
+        fee_installments: isSplit
           ? form.fee_installments
+              .slice(0, maxParts)
               .filter((r) => Number(r.amount || 0) > 0)
               .map((r) => ({
                 installment_no: Number(r.installment_no),
@@ -423,15 +491,22 @@ export default function ConfigureFeeOffer({ open, leadId, onClose, onSaved }) {
                 ))}
               </TextField>
               <TextField
-                size="small" label="Total fee (incl. registration) *" type="number"
-                value={form.course_fees} onChange={setKey('course_fees')}
-                inputProps={{ min: 0, step: 'any' }}
-                // course_fees is the TOTAL the student pays, registration
-                // included (admission total / balance are derived from it).
-                // Spell out the split so nobody enters the course fee alone.
+                size="small" label="Total fee (incl. registration)" type="number"
+                // Read-only: the total fee comes from the course catalogue, not
+                // hand-entry. Letting counsellors/accounts type it here would
+                // bypass discount governance (they could just lower the number).
+                // To change the base fee, edit the course; to lower it for a
+                // lead, use an approved discount (or a mid-admission reduction).
+                value={form.course_fees}
+                slotProps={{ input: { readOnly: true }, htmlInput: { min: 0, step: 'any' } }}
+                // The field holds the TOTAL (course fee + registration) before
+                // discount. The helper spells out the split and, when a
+                // discount is approved, the discounted total that gets saved.
                 helperText={
-                  cf > 0
-                    ? `Course fee ₹${Math.max(0, cf - reg).toLocaleString('en-IN')} + registration ₹${reg.toLocaleString('en-IN')}`
+                  cfGross > 0
+                    ? (discountPct > 0
+                        ? `Course fee ₹${Math.max(0, cfGross - reg).toLocaleString('en-IN')} + reg ₹${reg.toLocaleString('en-IN')} · −${discountPct}% → pays ₹${cf.toLocaleString('en-IN')}`
+                        : `Course fee ₹${Math.max(0, cfGross - reg).toLocaleString('en-IN')} + registration ₹${reg.toLocaleString('en-IN')}`)
                     : 'Course fee + registration'
                 }
               />
@@ -453,25 +528,39 @@ export default function ConfigureFeeOffer({ open, leadId, onClose, onSaved }) {
                 size="small" select label="Mode of Payment *"
                 value={form.payment_mode} onChange={setMode}
               >
-                <MenuItem value="full">Full</MenuItem>
-                <MenuItem value="installment">Installment</MenuItem>
+                <MenuItem value="full">Pay in full</MenuItem>
+                <MenuItem value="part_payment">Part payment</MenuItem>
+                <MenuItem value="installment">EMI</MenuItem>
               </TextField>
             </Box>
 
-            {/* Registration row */}
+            {/* Registration row.
+                In Pay-in-full the student settles the whole fee in one payment,
+                so a separate "Registration Amount" field is misleading (it looks
+                like an extra charge on top of the total). Hide the amount field
+                in full mode and keep only the registration date; show both for
+                part-payment / EMI, where the registration genuinely is the
+                separate first instalment. */}
             <Box sx={{
               border: '1px solid #e5e7eb', borderRadius: 1, p: 2,
               background: '#fafafa',
-              display: 'grid', gridTemplateColumns: '160px 1fr 200px 1fr', gap: 2, alignItems: 'center',
+              display: 'grid',
+              gridTemplateColumns: form.payment_mode === 'full' ? '160px 1fr' : '160px 1fr 200px 1fr',
+              gap: 2, alignItems: 'center',
             }}>
-              <Typography sx={{ fontSize: 13, fontWeight: 600, color: '#374151' }}>
-                Registration Amount
-              </Typography>
-              <TextField
-                size="small" type="number" fullWidth
-                value={form.registration_amount} onChange={setKey('registration_amount')}
-                inputProps={{ min: 0, step: 'any' }}
-              />
+              {form.payment_mode !== 'full' && (
+                <>
+                  <Typography sx={{ fontSize: 13, fontWeight: 600, color: '#374151' }}>
+                    Registration Amount
+                  </Typography>
+                  <TextField
+                    size="small" type="number" fullWidth
+                    value={form.registration_amount} onChange={setNum('registration_amount')} onKeyDown={noNeg}
+                    inputProps={{ min: 0, step: 'any' }}
+                    helperText="Paid upfront; the rest is split into the parts/EMIs below."
+                  />
+                </>
+              )}
               <Typography sx={{ fontSize: 13, fontWeight: 600, color: '#374151' }}>
                 Date of Registration
               </Typography>
@@ -489,16 +578,27 @@ export default function ConfigureFeeOffer({ open, leadId, onClose, onSaved }) {
               border: '1px solid #e5e7eb', borderRadius: 1, p: 2, background: '#fafafa',
               display: 'grid', gridTemplateColumns: '160px 1fr', gap: 2, alignItems: 'start',
             }}>
-              <Typography sx={{ fontSize: 13, fontWeight: 600, color: '#374151', pt: 1 }}>
-                Amount to Pay Now
-              </Typography>
-              <TextField
-                size="small" type="number" fullWidth
-                value={form.pay_now_amount} onChange={setKey('pay_now_amount')}
-                inputProps={{ min: 0, step: 'any' }}
-                placeholder="e.g. 5000"
-                helperText="The amount the student must pay upfront into the account below. Leave blank to use the registration amount."
-              />
+              {/* "Amount to Pay" only makes sense in Pay-in-full, where it's the
+                  whole fee (locked). In Part-payment / EMI the up-front money IS
+                  the registration amount above, and the rest is the splits grid
+                  below — a separate "Amount to Pay Now" here just duplicates /
+                  contradicts those, so it's hidden. */}
+              {form.payment_mode === 'full' && (
+                <>
+                  <Typography sx={{ fontSize: 13, fontWeight: 600, color: '#374151', pt: 1 }}>
+                    Amount to Pay (full)
+                  </Typography>
+                  <TextField
+                    size="small" type="number" fullWidth
+                    // Pay-in-full: fixed to the whole discounted total.
+                    value={cf || ''}
+                    disabled
+                    inputProps={{ min: 0, max: cf || undefined, step: 'any' }}
+                    placeholder={String(cf || '')}
+                    helperText={`Pay-in-full means the student clears the whole fee at once — fixed at ₹${(cf || 0).toLocaleString('en-IN')} (incl. registration).`}
+                  />
+                </>
+              )}
 
               <Typography sx={{ fontSize: 13, fontWeight: 600, color: '#374151', pt: 1 }}>
                 Pay into Account
@@ -532,16 +632,16 @@ export default function ConfigureFeeOffer({ open, leadId, onClose, onSaved }) {
             </Box>
 
             {/* Installments — only when payment_mode='installment' */}
-            {isInstallment && (
+            {isSplit && (
               <Box sx={{ border: '1px solid #e5e7eb', borderRadius: 1, overflow: 'hidden' }}>
                 <Box sx={{
                   display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                   px: 2, py: 1, background: '#f8fafc', borderBottom: '1px solid #e5e7eb',
                 }}>
                   <Typography sx={{ fontSize: 12, fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: 0.4 }}>
-                    Fees Payment Breakup
+                    {isPart ? 'Payment parts' : 'Fees Payment Breakup'}
                   </Typography>
-                  <Tooltip title="Split the course fee (total − registration) evenly across 4 installments">
+                  <Tooltip title={`Split the balance (total − registration) evenly across ${maxParts} ${isPart ? 'parts' : 'installments'}`}>
                     <span>
                       <Button
                         size="small"
@@ -566,7 +666,10 @@ export default function ConfigureFeeOffer({ open, leadId, onClose, onSaved }) {
                     <thead>
                       <tr>
                         <th style={{ width: 130 }} />
-                        {['1st Installment', '2nd Installment', '3rd Installment', '4th Installment'].map((h) => (
+                        {(isPart
+                          ? ['Part 1', 'Part 2', 'Part 3']
+                          : ['1st Installment', '2nd Installment', '3rd Installment', '4th Installment']
+                        ).map((h) => (
                           <th key={h}>{h}</th>
                         ))}
                       </tr>
@@ -574,11 +677,11 @@ export default function ConfigureFeeOffer({ open, leadId, onClose, onSaved }) {
                     <tbody>
                       <tr>
                         <td style={{ fontWeight: 600, color: '#374151' }}>Fees Payment Breakup</td>
-                        {form.fee_installments.map((r, idx) => (
+                        {form.fee_installments.slice(0, maxParts).map((r, idx) => (
                           <td key={`amt-${r.installment_no}`}>
                             <TextField
                               size="small" type="number" fullWidth placeholder="Amount"
-                              value={r.amount} onChange={setInst(idx, 'amount')}
+                              value={r.amount} onChange={setInst(idx, 'amount')} onKeyDown={noNeg}
                               inputProps={{ min: 0, step: 'any' }}
                             />
                           </td>
@@ -586,7 +689,7 @@ export default function ConfigureFeeOffer({ open, leadId, onClose, onSaved }) {
                       </tr>
                       <tr>
                         <td style={{ fontWeight: 600, color: '#374151' }}>Date of Installments</td>
-                        {form.fee_installments.map((r, idx) => {
+                        {form.fee_installments.slice(0, maxParts).map((r, idx) => {
                           // Date is gated on amount: no amount = no due
                           // date. Mirrors the validation in save() which
                           // only requires due_date when amount > 0.
@@ -614,13 +717,13 @@ export default function ConfigureFeeOffer({ open, leadId, onClose, onSaved }) {
             )}
 
             {/* Live math tally */}
-            {isInstallment && (
+            {isSplit && (
               <Box sx={{
                 display: 'flex', justifyContent: 'space-between', alignItems: 'center',
                 fontSize: 12, color: '#475569',
               }}>
                 <span>
-                  Registration + Installments = <strong>{total.toFixed(2)}</strong>
+                  Registration + {isPart ? 'Parts' : 'Installments'} = <strong>{total.toFixed(2)}</strong>
                   {cf > 0 && <> / Total fee <strong>{cf.toFixed(2)}</strong></>}
                 </span>
                 {cf > 0 && (

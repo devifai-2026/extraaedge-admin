@@ -51,7 +51,7 @@ const NewAdmission = () => {
     first_name: '', middle_name: '', last_name: '',
     email: '', whatsapp_number: '', alternate_contact: '', address: '',
     program_id: '', mode_of_training: '', center_id: '',
-    total_fees: '', mode_of_payment: 'Installment',
+    total_fees: '', mode_of_payment: 'installment',
     selfie_r2_key: null, photo_r2_key: null,
     education: [blankEducation()],
   });
@@ -108,7 +108,7 @@ const NewAdmission = () => {
           mode_of_training: a.mode_of_training || '',
           center_id: a.center_id || '',
           total_fees: a.total_fees || '',
-          mode_of_payment: a.mode_of_payment || 'Installment',
+          mode_of_payment: a.mode_of_payment || 'installment',
           selfie_r2_key: a.selfie_r2_key || null,
           photo_r2_key: a.photo_r2_key || null,
           education: (a.education || []).length ? a.education.map((e) => ({
@@ -127,9 +127,19 @@ const NewAdmission = () => {
   }, [editId]);
 
   const set = (k) => (e) => setForm((p) => ({ ...p, [k]: e.target.value }));
+  // Non-negative money/number fields: clamp on change and block the keys a
+  // type=number input would otherwise accept.
+  const setNum = (k) => (e) => {
+    let v = e.target.value;
+    if (v !== '' && Number(v) < 0) v = '0';
+    setForm((p) => ({ ...p, [k]: v }));
+  };
+  const noNeg = (e) => { if (e.key === '-' || e.key === 'e' || e.key === '+') e.preventDefault(); };
 
   const setEdu = (idx, k) => (e) => {
-    const v = e.target.value;
+    let v = e.target.value;
+    // No negative percentages / years.
+    if ((k === 'percentage' || k === 'year_of_passing') && v !== '' && Number(v) < 0) v = '0';
     setForm((p) => ({
       ...p,
       education: p.education.map((row, i) => {
@@ -340,7 +350,7 @@ const NewAdmission = () => {
                   <td><TextField size="small" placeholder="IT / E&TC" value={row.stream} onChange={setEdu(idx, 'stream')} fullWidth /></td>
                   <td><TextField size="small" value={row.college_name} onChange={setEdu(idx, 'college_name')} fullWidth /></td>
                   <td><TextField size="small" value={row.board_university} onChange={setEdu(idx, 'board_university')} fullWidth /></td>
-                  <td><TextField size="small" type="number" value={row.year_of_passing} onChange={setEdu(idx, 'year_of_passing')} fullWidth /></td>
+                  <td><TextField size="small" type="number" value={row.year_of_passing} onChange={setEdu(idx, 'year_of_passing')} onKeyDown={noNeg} fullWidth /></td>
                   <td>
                     <div style={{ display: 'flex', gap: 6, alignItems: 'stretch' }}>
                       <TextField
@@ -348,6 +358,7 @@ const NewAdmission = () => {
                         type="number"
                         value={row.percentage}
                         onChange={setEdu(idx, 'percentage')}
+                        onKeyDown={noNeg}
                         placeholder={row.grade_unit === 'cgpa' ? '0–10' : '0–100'}
                         fullWidth
                         inputProps={{
@@ -405,11 +416,13 @@ const NewAdmission = () => {
               <TextField
                 type="number"
                 value={form.total_fees}
-                onChange={set('total_fees')}
+                onChange={setNum('total_fees')}
+                onKeyDown={noNeg}
                 size="small"
                 fullWidth
                 disabled={feesReadOnly}
                 InputProps={{ readOnly: feesReadOnly }}
+                inputProps={{ min: 0, step: 'any' }}
               />
             </Field>
             <Field label={`Mode Of Payment${feesReadOnly ? '' : ' *'}`}>
@@ -419,9 +432,9 @@ const NewAdmission = () => {
                   onChange={set('mode_of_payment')}
                   readOnly={feesReadOnly}
                 >
-                  <MenuItem value="Installment">Installment</MenuItem>
-                  <MenuItem value="Full">Full</MenuItem>
-                  <MenuItem value="Lumpsum">Lump sum</MenuItem>
+                  <MenuItem value="full">Pay in full</MenuItem>
+                  <MenuItem value="part_payment">Part payment</MenuItem>
+                  <MenuItem value="installment">EMI</MenuItem>
                 </Select>
               </FormControl>
             </Field>

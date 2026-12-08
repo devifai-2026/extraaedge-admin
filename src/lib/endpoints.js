@@ -731,6 +731,11 @@ export const admissionsApi = {
   update: (id, body) => api.put(`/admissions/${id}`, body),
   // Switch to Pay in Full / Lump sum; unpaid installments are replaced.
   changePaymentPlan: (id, body) => api.post(`/admissions/${id}/payment-plan`, body),
+  // Mid-admission fee reduction (reduces the remaining balance; needs manager
+  // approval). request: accounts; decide: manager; pending: approvals queue.
+  requestFeeReduction: (id, body) => api.post(`/admissions/${id}/fee-reduction`, body),
+  decideFeeReduction: (id, body) => api.post(`/admissions/${id}/fee-reduction/decide`, body),
+  pendingFeeReductions: () => api.get('/admissions/fee-reductions/pending'),
   delete: (id) => api.delete(`/admissions/${id}`),
 
   // Status transitions
