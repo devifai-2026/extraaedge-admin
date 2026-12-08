@@ -37,7 +37,7 @@ import AddNoteDrawer from "../AddNoteDrawer/AddNoteDrawer";
 import { followUpsApi, leadsApi } from "../../lib/endpoints";
 import MaskedPhone from "../DataProtection/MaskedPhone";
 import { useDropdown } from "../../lib/useDropdowns";
-import { flagForLead, TONE_BG, formatLeadAge, formatTimestamp } from "../../lib/leadFlags";
+import { TONE_BG, formatLeadAge, formatTimestamp } from "../../lib/leadFlags";
 import { originBadge } from "../../lib/leadOrigin";
 import { isLeadOwnerRole, isRole, ROLES } from "../../lib/rbac";
 
@@ -170,7 +170,23 @@ const LeadCard = ({ lead, selected, onToggleSelect, onReassign, onChanged }) => 
 
     if (!lead) return null;
 
-    const flag = flagForLead(lead);
+    // The coloured pill used to repeat the stage name (flagForLead maps
+    // stage → text), so cards showed "Visited · Visited". It now shows the
+    // next step instead: the next open follow-up's date, else Fresh /
+    // Untouched.
+    const nextFu = lead.next_followup?.at ? new Date(lead.next_followup.at) : null;
+    const flag = (() => {
+        if (nextFu && !isNaN(nextFu.getTime())) {
+            const now = new Date();
+            const time = nextFu.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+            if (nextFu < now) return { text: `Overdue · ${fmtFuDate(nextFu)}`, tone: 'danger', tip: lead.next_followup.comment };
+            if (nextFu.toDateString() === now.toDateString()) return { text: `Today · ${time}`, tone: 'warn', tip: lead.next_followup.comment };
+            return { text: `Next · ${fmtFuDate(nextFu)}`, tone: 'success', tip: lead.next_followup.comment };
+        }
+        if (lead.is_fresh) return { text: 'Fresh', tone: 'fresh' };
+        if (lead.is_untouched) return { text: 'Untouched', tone: 'untouched' };
+        return null;
+    })();
     const origin = originBadge(lead);
     const stageLabel = lead.stage_name ? `${lead.stage_name}` : 'Unassigned stage';
     const subStageLabel = lead.sub_stage_name || (flag ? '' : '—');
@@ -271,13 +287,15 @@ const LeadCard = ({ lead, selected, onToggleSelect, onReassign, onChanged }) => 
                             </Tooltip>
                         )}
                         {flag && (
-                            <span
-                                className="flag-pill"
-                                style={{ background: TONE_BG[flag.tone] || TONE_BG.neutral }}
-                            >
-                                {flag.text}
-                                <span className="untouched-dot" />
-                            </span>
+                            <Tooltip title={flag.tip || (nextFu ? 'Next follow-up' : '')} disableHoverListener={!nextFu}>
+                                <span
+                                    className="flag-pill"
+                                    style={{ background: TONE_BG[flag.tone] || TONE_BG.neutral }}
+                                >
+                                    {flag.text}
+                                    <span className="untouched-dot" />
+                                </span>
+                            </Tooltip>
                         )}
                         {/* Matched follow-up(s) — only present when the LeadList
                             is filtered by a follow-up date window. Surfaces WHY

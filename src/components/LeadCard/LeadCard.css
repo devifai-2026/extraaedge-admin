@@ -586,3 +586,20 @@
 .lead-owner strong { font-weight: 600; color: #111827; }
 .lead-owner.is-unassigned { color: #b45309; font-weight: 600; }
 .lead-owner.is-unassigned svg { color: #d97706; }
+
+/* Two-column card grid on wide screens — one full-width card per row looked
+   stretched. Falls back to one column below 1200px. */
+@media (min-width: 1200px) {
+  .lead-cards-container {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+  }
+  .lead-cards-container .card {
+    width: 100%;
+    margin-bottom: 0;
+    height: 100%;
+  }
+  .lead-cards-container > div { min-width: 0; }
+  .lead-cards-container .card-header-toolbar { flex-wrap: wrap; row-gap: 8px; }
+}

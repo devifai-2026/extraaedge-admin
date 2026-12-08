@@ -869,30 +869,6 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
             setSubmitError('Add an update note explaining the stage change.');
             return;
         }
-        // Attempt history is for attempts that already happened. A NEW or
-        // CHANGED slot date in the future is a scheduling mistake: it belongs
-        // in "Next follow-up" (two places to schedule caused duplicate rows).
-        // Slots loaded from the server unchanged are left alone.
-        {
-            const orig = hydrateFollowupsByStage(freshLead?.followups_by_stage || {});
-            const nowMs = Date.now();
-            const bad = [];
-            const stageNames = stages.data || [];
-            for (const [sid, slots] of Object.entries(formData.followups_by_stage || {})) {
-                (slots || []).forEach((slot, i) => {
-                    const v = slot?.next_action_datetime;
-                    if (!v || slot.status === 'done') return;
-                    if (orig?.[sid]?.[i]?.next_action_datetime === v) return;
-                    if (new Date(v).getTime() > nowMs) {
-                        bad.push(`${stageNames.find((x) => x.id === sid)?.name || 'Stage'} #${i + 1}`);
-                    }
-                });
-            }
-            if (bad.length) {
-                setSubmitError(`A logged attempt must be in the past. To plan a future call, use "Next follow-up" (${bad.join(', ')}).`);
-                return;
-            }
-        }
         // Reject past-dated planned follow-ups before any network call.
         if (
             formData.next_action_datetime &&
@@ -916,7 +892,7 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
             (slots || []).forEach((slot, idx) => {
                 const hasComment = typeof slot?.comment === 'string' && slot.comment.trim();
                 if (hasComment && !slot?.next_action_datetime) {
-                    commentNoDate.push(`${stageName} — attempt ${idx + 1}`);
+                    commentNoDate.push(`${stageName} — follow-up note`);
                 }
             });
         }
@@ -1620,7 +1596,6 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
                                     const freeIdx = saved.findIndex((s) => !s?.next_action_datetime && !s?.comment);
                                     const draft = freeIdx >= 0 ? (formData.followups_by_stage?.[logStageId]?.[freeIdx] || {}) : {};
                                     const draftOpen = logOpen || Boolean(draft.next_action_datetime || draft.comment);
-                                    const nowLocal = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
                                     const nextId = nextFollowupIdRef.current;
                                     const items = [
                                         ...(freshLead?.past_followups || []),
@@ -1637,35 +1612,34 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
                                     return (
                                         <LeadFormSection
                                             title="Follow-up history"
-                                            subtitle="Past follow-ups close here automatically when you set the next one. Saved entries can't be edited."
+                                            subtitle="All follow-ups on this lead, past and upcoming. Saved entries can't be edited."
                                             icon={<EventNoteOutlinedIcon fontSize="small" />}
                                             action={canLog && !draftOpen && freeIdx >= 0 ? (
                                                 <Button size="small" variant="outlined" onClick={() => setLogOpen(true)} sx={{ textTransform: 'none' }}>
-                                                    + Log an unplanned call
+                                                    + Add follow-up
                                                 </Button>
                                             ) : null}
                                         >
                                             {canLog && draftOpen && freeIdx >= 0 && (
                                                 <div className="ale-log">
-                                                    <div className="ale-log__title">Unplanned call · {logStage.name}</div>
+                                                    <div className="ale-log__title">New follow-up · {logStage.name}</div>
                                                     <div className="ale-log__row">
                                                         <div className="ale-field">
-                                                            <label className="ale-field__label">When did it happen?</label>
+                                                            <label className="ale-field__label">When</label>
                                                             <input
                                                                 type="datetime-local"
                                                                 className="ale-dt"
-                                                                max={nowLocal}
                                                                 value={draft.next_action_datetime || ''}
                                                                 onChange={setSlotField(logStageId, freeIdx, 'next_action_datetime')}
                                                             />
                                                         </div>
                                                         <div className="ale-field">
-                                                            <label className="ale-field__label" htmlFor="ale-log-note">What happened?</label>
+                                                            <label className="ale-field__label" htmlFor="ale-log-note">Note</label>
                                                             <TextField
                                                                 id="ale-log-note"
                                                                 size="small"
                                                                 fullWidth
-                                                                placeholder="e.g. Called, asked to call back after exams"
+                                                                placeholder="e.g. Called, asked to call back after exams / Demo at 4 PM"
                                                                 value={draft.comment || ''}
                                                                 onChange={setSlotField(logStageId, freeIdx, 'comment')}
                                                             />
@@ -1674,12 +1648,12 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
                                                             Remove
                                                         </Button>
                                                     </div>
-                                                    <span className="ale-field__hint">Only for calls that weren't scheduled (e.g. the student called you). Scheduled follow-ups move here automatically.</span>
+                                                    <span className="ale-field__hint">Past date: saved as done. Future date: scheduled and shown in the Follow-up Manager.</span>
                                                 </div>
                                             )}
                                             {canLog && freeIdx < 0 && (
                                                 <div className="ale-field__hint" style={{ marginBottom: 12 }}>
-                                                    5 attempts already logged for {logStage.name}.
+                                                    5 follow-ups already added for {logStage.name}.
                                                 </div>
                                             )}
                                             {items.length ? (
@@ -1712,7 +1686,7 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
                                                     })}
                                                 </ul>
                                             ) : (
-                                                !draftOpen && <div className="ale-field__hint">No attempts logged yet.</div>
+                                                !draftOpen && <div className="ale-field__hint">No follow-ups yet.</div>
                                             )}
                                         </LeadFormSection>
                                     );
