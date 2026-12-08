@@ -131,6 +131,14 @@
   letter-spacing: -1px;
 }
 
+/* CloseFlow brand mark on the login card. */
+.brand-logo-img {
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+  display: inline-block;
+}
+
 .login-title {
   text-align: center;
   font-size: 28px;

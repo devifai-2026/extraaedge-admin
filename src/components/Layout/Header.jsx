@@ -5,6 +5,7 @@ import { auth, authApi, notificationsApi, followUpsApi, leadsApi } from '../../l
 import { connectSocket, onNotification, isSocketConnected, onSocketEvent } from '../../lib/socket'
 import { hasTab, firstAllowedRoute, isRole } from '../../lib/rbac'
 import { resolveAssetUrl } from '../../lib/config'
+import cfLogo from '../../assets/brand/cf_logo.png'
 import WorkTimer from './WorkTimer'
 import BranchSwitcher from './BranchSwitcher'
 import SearchIcon from '@mui/icons-material/Search';
@@ -356,7 +357,14 @@ function Header() {
                         style={{ height: 'auto', width: 'auto', maxHeight: 50, maxWidth: 320, objectFit: 'contain', display: 'block' }}
                     />
                 ) : (
-                    <span className="brand-text">{sessionTenant?.brand_name || sessionTenant?.name || 'EXTRAEDGE'}</span>
+                    /* No tenant-uploaded logo → show OUR CloseFlow brand mark
+                       (never a product name in text). A tenant that uploads its
+                       own logo above still white-labels as before. */
+                    <img
+                        src={cfLogo}
+                        alt="CloseFlow"
+                        style={{ height: 'auto', width: 'auto', maxHeight: 40, maxWidth: 160, objectFit: 'contain', display: 'block' }}
+                    />
                 )}
                 {/* Current user's branch. "N/A" when unbranched (e.g. super_admin
                     spans all branches, or before branch assignment). Shown for

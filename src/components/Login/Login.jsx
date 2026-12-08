@@ -5,6 +5,7 @@ import { colors } from '../../theme/colors'
 import { api, auth } from '../../lib/api'
 import { applyThemeFromUser } from '../../theme/applyTheme'
 import { firstAllowedRoute } from '../../lib/rbac'
+import cfLogo from '../../assets/brand/cf_logo.png'
 
 function Login() {
   const [currentSlide, setCurrentSlide] = useState(0)
@@ -198,11 +199,7 @@ function Login() {
       <div className="login-right">
         <div className="login-card">
           <div className="logo-container">
-            <div className="logo">
-              <span style={{ color: colors.black }}>CLOSE</span>
-              <span style={{ color: colors.primary }}>FLOW</span>
-              <div style={{ color: colors.black, fontSize: '10px', letterSpacing: '2px' }}>ADMIN</div>
-            </div>
+            <img src={cfLogo} alt="CloseFlow" className="brand-logo-img" />
           </div>
 
           <h1 className="login-title" style={{ color: colors.textDark }}>LOG IN</h1>

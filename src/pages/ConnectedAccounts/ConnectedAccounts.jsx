@@ -15,11 +15,11 @@ import { colors } from "../../theme/colors";
 const integrations = [
   {
     id: 1,
-    title: "ExtraaEdge",
+    title: "CloseFlow",
     description:
-      "Click here to view ExtraaEdge API documentation please contact support@theextraaedge.com",
+      "Click here to view CloseFlow API documentation please contact support@theextraaedge.com",
     logo:
-      "https://via.placeholder.com/150x60?text=extraaedge",
+      "https://via.placeholder.com/150x60?text=closeflow",
     showButton: false
   },
   {
@@ -32,10 +32,10 @@ const integrations = [
   },
   {
     id: 3,
-    title: "ExtraaEdge",
+    title: "CloseFlow",
     description: "",
     logo:
-      "https://via.placeholder.com/120x50?text=extraaedge",
+      "https://via.placeholder.com/120x50?text=closeflow",
     showButton: true
   }
 ];
@@ -54,7 +54,7 @@ const IntegrationPartners = () => {
         </Typography>
 
         <Typography variant="body2" sx={{ color: "#555", mt: 1 }}>
-          ExtraaEdge integrates seamlessly with these third-party apps,
+          CloseFlow integrates seamlessly with these third-party apps,
           enhancing your admission & marketing experience. If your software
           or tool is not on this list, no worries, just send us an email at
           support@theextraaedge.com

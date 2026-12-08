@@ -2342,7 +2342,7 @@ const buildAdmissionFormHtml = ({
     // the tenant didn't configure one.
     const brand = tenant?.brand_primary_color || '#E87B2F';
     const brandDark = darken(brand, 18);
-    const brandName = tenant?.brand_name || tenant?.company_name || tenant?.name || 'ExtraaEdge';
+    const brandName = tenant?.brand_name || tenant?.company_name || tenant?.name || 'CloseFlow';
     const logoUrl = tenant?.logo_url || null;
 
     // Render helpers used only inside this builder

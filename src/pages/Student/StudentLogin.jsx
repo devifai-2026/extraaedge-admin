@@ -96,7 +96,7 @@ export default function StudentLogin() {
             <li>Fees, receipts &amp; certificate</li>
           </ul>
         </div>
-        <div className="stu-brand-foot">Powered by ExtraaEdge</div>
+        <div className="stu-brand-foot">Powered by CloseFlow</div>
       </div>
 
       {/* Form panel */}
