@@ -1,9 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { chatApi } from '../../lib/endpoints';
 import { uploadChatFile } from './upload';
 import Avatar from './Avatar';
 import ShareLeadDialog from './ShareLeadDialog';
-import { IconSend, IconPaperclip, IconMic, IconLead, IconClose, IconEdit } from './icons';
+import { IconSend, IconPaperclip, IconMic, IconLead, IconClose, IconEdit, IconSmile } from './icons';
+
+// Lazy so the (sizeable) emoji dataset is only fetched when the picker opens.
+const EmojiPicker = lazy(() => import('emoji-picker-react'));
 
 // Text + @mention autocomplete + photo attach + voice record + share-lead.
 // Edit mode reuses the same box (the parent passes `editing`). Enter sends;
@@ -14,6 +17,7 @@ export default function Composer({ conversation, editing, onCancelEdit, onSent, 
   const [mention, setMention] = useState(null); // { query, options, index, start }
   const [recording, setRecording] = useState(false);
   const [showShare, setShowShare] = useState(false);
+  const [showEmoji, setShowEmoji] = useState(false);
   const taRef = useRef(null);
   const fileRef = useRef(null);
   const recRef = useRef(null);
@@ -45,6 +49,27 @@ export default function Composer({ conversation, editing, onCancelEdit, onSent, 
       setMention(null);
     }
   };
+
+  const insertEmoji = (emoji) => {
+    const el = taRef.current;
+    const caret = el ? el.selectionStart : text.length;
+    const next = text.slice(0, caret) + emoji + text.slice(caret);
+    setText(next);
+    requestAnimationFrame(() => {
+      if (el) { el.focus(); const pos = caret + emoji.length; el.setSelectionRange(pos, pos); }
+      resize();
+    });
+  };
+
+  // Close the emoji popover on outside click / Escape.
+  useEffect(() => {
+    if (!showEmoji) return undefined;
+    const onDoc = (e) => { if (!e.target.closest?.('.chat-emoji-pop') && !e.target.closest?.('.chat-emoji-btn')) setShowEmoji(false); };
+    const onEsc = (e) => { if (e.key === 'Escape') setShowEmoji(false); };
+    document.addEventListener('mousedown', onDoc);
+    document.addEventListener('keydown', onEsc);
+    return () => { document.removeEventListener('mousedown', onDoc); document.removeEventListener('keydown', onEsc); };
+  }, [showEmoji]);
 
   const pickMention = (u) => {
     const before = text.slice(0, mention.start);
@@ -157,6 +182,7 @@ export default function Composer({ conversation, editing, onCancelEdit, onSent, 
           <button type="button" className="chat-icon-btn chat-attach" title="Photo" disabled={busy} onClick={() => fileRef.current?.click()}><IconPaperclip /></button>
           <button type="button" className="chat-icon-btn chat-attach" title="Share a lead" disabled={busy} onClick={() => setShowShare(true)}><IconLead /></button>
           <button type="button" className="chat-icon-btn chat-attach" title="Voice message" disabled={busy} onClick={startRec}><IconMic /></button>
+          <button type="button" className={`chat-icon-btn chat-attach chat-emoji-btn ${showEmoji ? 'active' : ''}`} title="Emoji" disabled={busy} onClick={() => setShowEmoji((v) => !v)}><IconSmile /></button>
           <textarea
             ref={taRef}
             rows={1}
@@ -166,6 +192,22 @@ export default function Composer({ conversation, editing, onCancelEdit, onSent, 
             onKeyDown={onKeyDown}
           />
           <button type="button" className="chat-send" disabled={busy || !text.trim()} onClick={send} title="Send"><IconSend /></button>
+        </div>
+      )}
+
+      {showEmoji && (
+        <div className="chat-emoji-pop">
+          <Suspense fallback={<div className="chat-emoji-loading">Loading…</div>}>
+            <EmojiPicker
+              onEmojiClick={(ev) => insertEmoji(ev.emoji)}
+              lazyLoadEmojis
+              searchDisabled={false}
+              skinTonesDisabled
+              previewConfig={{ showPreview: false }}
+              width={320}
+              height={380}
+            />
+          </Suspense>
         </div>
       )}
 

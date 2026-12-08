@@ -23,7 +23,7 @@ export default function ChatPeek() {
 
   const open = (id) => {
     setActive(id); setDetail(null);
-    chatApi.peekOpen(id, { limit: 120 }).then((res) => setDetail(res?.data ?? res)).catch(() => setDetail({ messages: [] }));
+    chatApi.peekOpen(id, { limit: 100 }).then((res) => setDetail(res?.data ?? res)).catch(() => setDetail({ messages: [] }));
   };
 
   const rows = [];

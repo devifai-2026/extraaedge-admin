@@ -16,6 +16,7 @@
     "@mui/material": "^9.0.0",
     "@xyflow/react": "^12.10.2",
     "date-fns": "^4.1.0",
+    "emoji-picker-react": "^5.1.4",
     "html2canvas": "^1.4.1",
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.8",

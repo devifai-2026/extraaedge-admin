@@ -6,6 +6,19 @@ import { IconEdit, IconTrash } from './icons';
 
 const WINDOW_MS = 60 * 60 * 1000;
 
+// Render @mentions (e.g. "@Abhijeet Salgar") bold. Names may contain spaces, so
+// we match "@" + 1–3 capitalised words. Everything else is plain text.
+const MENTION_RE = /(@[A-Za-z][\w.'-]*(?:\s[A-Z][\w.'-]*){0,2})/g;
+const IS_MENTION = /^@[A-Za-z]/;
+function renderBody(body) {
+  if (!body) return null;
+  return body.split(MENTION_RE).map((part, i) =>
+    IS_MENTION.test(part)
+      ? <strong key={i} className="chat-mention-ref">{part}</strong>
+      : <span key={i}>{part}</span>,
+  );
+}
+
 // One message. `mine` toggles side + color. Shows sender name/avatar only when
 // not grouped with the previous message. Edit/delete actions appear on hover,
 // and ONLY while within the 1-hour window and for my own messages — the same
@@ -46,8 +59,8 @@ export default function MessageBubble({ msg, mine, grouped, showSender, onEdit, 
         {deleted ? (
           <div className="chat-bubble is-deleted">This message was deleted</div>
         ) : (
-          <div className="chat-bubble">
-            {msg.kind === 'text' && <span>{msg.body}</span>}
+          <div className={`chat-bubble ${msg.kind === 'text' ? '' : 'has-block'}`}>
+            {msg.kind === 'text' && <span className="chat-text">{renderBody(msg.body)}</span>}
             {msg.kind === 'image' && (mediaUrl
               ? <img className="chat-img" src={mediaUrl} alt="shared" onClick={() => setLightbox(true)} />
               : <span style={{ opacity: .6 }}>{readOnly ? '📷 Photo' : 'Loading image…'}</span>)}
@@ -57,10 +70,10 @@ export default function MessageBubble({ msg, mine, grouped, showSender, onEdit, 
               </div>
             )}
             {msg.kind === 'lead' && <LeadChip leadId={msg.shared_lead_id} onNavigate={onLeadNavigate} />}
-            <div className="chat-bubble-meta">
+            <span className="chat-bubble-meta">
               {msg.edited_at && <span className="chat-edited">edited</span>}
               <span>{fmtTime(msg.created_at)}</span>
-            </div>
+            </span>
           </div>
         )}
 

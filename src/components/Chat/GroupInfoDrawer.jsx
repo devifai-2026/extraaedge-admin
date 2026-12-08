@@ -66,14 +66,14 @@ export default function GroupInfoDrawer({ conversation, onClose, onChanged, onGo
         {conversation.members.map((m) => (
           <div key={m.user_id} className="chat-gi-member">
             <Avatar name={m.name} r2Key={m.avatar_r2_key} size="md" />
-            <div style={{ minWidth: 0 }}>
+            <div className="chat-gi-id">
               <div className="chat-li-name">{m.name}{m.user_id === me?.id ? ' (you)' : ''}</div>
               <div className="chat-li-preview">{m.email}</div>
             </div>
             <div className="chat-gi-actions">
               {m.role === 'admin' && <span className="chat-pill-admin">Admin</span>}
-              {iAmAdmin && m.user_id !== me?.id && m.role !== 'admin' && <button type="button" className="chat-text-btn" onClick={() => promote(m.user_id)}>Make admin</button>}
-              {iAmAdmin && m.user_id !== me?.id && <button type="button" className="chat-text-btn chat-danger-btn" onClick={() => remove(m.user_id)}>Remove</button>}
+              {iAmAdmin && m.user_id !== me?.id && m.role !== 'admin' && <button type="button" className="chat-chip-btn" onClick={() => promote(m.user_id)}>Make admin</button>}
+              {iAmAdmin && m.user_id !== me?.id && <button type="button" className="chat-chip-btn is-danger" onClick={() => remove(m.user_id)}>Remove</button>}
             </div>
           </div>
         ))}
