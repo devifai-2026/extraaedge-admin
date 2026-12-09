@@ -212,6 +212,7 @@ export default function ConfigureFeeOffer({ open, leadId, onClose, onSaved }) {
               }
               return pn != null ? String(pn) : '';
             })(),
+            full_waiver_applied: !!data.offer.full_waiver_applied,
             fee_installments: [1, 2, 3, 4].map((n) => {
               const r2 = installments.find((x) => Number(x.installment_no) === n);
               return {
@@ -240,6 +241,7 @@ export default function ConfigureFeeOffer({ open, leadId, onClose, onSaved }) {
             // Default the "pay now" amount to the registration amount; the
             // accounts user can override it.
             pay_now_amount: fromProgram?.registration_amount || '',
+            full_waiver_applied: false,
             fee_installments: fromProgram?.fee_installments || blankInstallments(),
           });
         }
@@ -294,13 +296,20 @@ export default function ConfigureFeeOffer({ open, leadId, onClose, onSaved }) {
   const cfGross = Number(form?.course_fees || 0);
   const reg = Number(form?.registration_amount || 0);
   const isFull = form?.payment_mode === 'full';
-  // Base the discount is applied to: full fee for splits, fee − 5,000 for full.
-  const discountBase = isFull ? Math.max(0, cfGross - FULL_PAYMENT_WAIVER) : cfGross;
-  // `cf` = what the student pays after the discount, for the current mode.
-  const cf = Math.round(discountBase * (1 - discountPct / 100) * 100) / 100;
   // Both EMI and part payment carry a dated split grid.
   const isSplit = form?.payment_mode === 'installment' || form?.payment_mode === 'part_payment';
   const isPart = form?.payment_mode === 'part_payment';
+  // "Part payment on full": a split offer that keeps the full-payment price.
+  // Only meaningful in a split mode; the checkbox is ignored in full mode.
+  const fullWaiverOnSplit = isSplit && !!form?.full_waiver_applied;
+  // The ₹5,000 full-payment waiver applies in Pay-in-full, OR in a split mode
+  // when the "part payment on full" option is on.
+  const waiverApplies = isFull || fullWaiverOnSplit;
+  // Base the discount is applied to: fee − 5,000 when the waiver applies, else
+  // the full course fee.
+  const discountBase = waiverApplies ? Math.max(0, cfGross - FULL_PAYMENT_WAIVER) : cfGross;
+  // `cf` = what the student pays after the discount, for the current mode.
+  const cf = Math.round(discountBase * (1 - discountPct / 100) * 100) / 100;
   const maxParts = isPart ? 3 : 4;
   const installSum = useMemo(() => (
     (form?.fee_installments || []).slice(0, maxParts).reduce((a, r) => a + Number(r.amount || 0), 0)
@@ -421,6 +430,9 @@ export default function ConfigureFeeOffer({ open, leadId, onClose, onSaved }) {
         pay_now_amount: form.payment_mode === 'full'
           ? cf
           : Number(form.registration_amount || 0),
+        // Record the "part payment on full" intent (only ever true in a split
+        // mode where the waiver was toggled on).
+        full_waiver_applied: fullWaiverOnSplit,
         fee_installments: isSplit
           ? form.fee_installments
               .slice(0, maxParts)
@@ -581,6 +593,34 @@ export default function ConfigureFeeOffer({ open, leadId, onClose, onSaved }) {
                 InputLabelProps={{ shrink: true }}
               />
             </Box>
+
+            {/* Part payment on full: let the student split the fee but still get
+                the full-payment price (course fee − ₹5,000 waiver). Only in a
+                split mode (part/EMI); ignored in Pay-in-full. */}
+            {isSplit && (
+              <Box sx={{
+                display: 'flex', alignItems: 'flex-start', gap: 1,
+                border: '1px solid #e5e7eb', borderRadius: 1, p: 1.5,
+                background: fullWaiverOnSplit ? '#ecfdf5' : '#fafafa',
+              }}>
+                <input
+                  type="checkbox"
+                  id="full-waiver-on-split"
+                  checked={fullWaiverOnSplit}
+                  onChange={(e) => setForm((f) => ({ ...f, full_waiver_applied: e.target.checked }))}
+                  style={{ marginTop: 3, cursor: 'pointer' }}
+                />
+                <Box component="label" htmlFor="full-waiver-on-split" sx={{ cursor: 'pointer' }}>
+                  <Typography sx={{ fontSize: 13, fontWeight: 600, color: '#374151' }}>
+                    Part payment on full price (apply ₹{FULL_PAYMENT_WAIVER.toLocaleString('en-IN')} full-payment waiver)
+                  </Typography>
+                  <Typography sx={{ fontSize: 11.5, color: '#64748b' }}>
+                    The student splits the fee into parts/EMIs but still gets the pay-in-full price
+                    (course fee − ₹{FULL_PAYMENT_WAIVER.toLocaleString('en-IN')}). Turn off to charge the full course fee across the parts.
+                  </Typography>
+                </Box>
+              </Box>
+            )}
 
             {/* Payment instructions — how much the student must pay now and
                 which bank/UPI to pay into. Saved with the offer and shown on

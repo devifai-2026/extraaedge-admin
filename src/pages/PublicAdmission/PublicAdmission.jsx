@@ -155,6 +155,9 @@ export default function PublicAdmission() {
           // here. Both are required to submit (backend enforces too).
           payment_proof_r2_key: null,
           payment_utr: '',
+          // How the student paid: online transfer (UPI/bank, needs a UTR) or a
+          // cash deposit at the bank (needs the deposit-slip photo, no UTR).
+          payment_method: 'online',
           education: [blankEducation()],
         });
         setStage(STAGES.ready);
@@ -292,10 +295,12 @@ export default function PublicAdmission() {
     // missing either. No client-side validation needed for either.
     if (!form.photo_r2_key) missing.push('Photo');
     missing.push(...planProblems(prefill?.offer, form));
-    // Registration payment proof — both the screenshot and the UTR /
-    // reference number are mandatory (backend enforces the same).
-    if (!form.payment_proof_r2_key) missing.push('Payment screenshot');
-    if (!form.payment_utr?.trim() || form.payment_utr.trim().length < 6) {
+    // Registration payment proof. The proof image is always required (an
+    // online screenshot, or the bank cash-deposit slip). The UTR / reference
+    // number is required only for online payments — a cash deposit has none.
+    const isCash = form.payment_method === 'cash_deposit';
+    if (!form.payment_proof_r2_key) missing.push(isCash ? 'Cash-deposit slip photo' : 'Payment screenshot');
+    if (!isCash && (!form.payment_utr?.trim() || form.payment_utr.trim().length < 6)) {
       missing.push('UTR / payment reference (min 6 chars)');
     }
     // At least one qualification with an examination filled is required.
@@ -332,7 +337,9 @@ export default function PublicAdmission() {
         // Registration-amount payment proof + the account the link was
         // bound to (chosen by the accounts team at link-generation time).
         payment_proof_r2_key: form.payment_proof_r2_key || null,
-        payment_utr: form.payment_utr?.trim() || null,
+        // Cash deposits carry no UTR; send null so the server doesn't require it.
+        payment_utr: form.payment_method === 'cash_deposit' ? null : (form.payment_utr?.trim() || null),
+        payment_method: form.payment_method || 'online',
         payment_account_id: prefill?.payment_account?.id || undefined,
         education: (form.education || [])
           .filter((e) => e.examination?.trim())
@@ -715,6 +722,8 @@ export default function PublicAdmission() {
               proofKey={form.payment_proof_r2_key}
               utr={form.payment_utr}
               onUtrChange={set('payment_utr')}
+              method={form.payment_method}
+              onMethodChange={(m) => setForm((f) => ({ ...f, payment_method: m }))}
               onPick={uploadPhoto('payment_proof_r2_key')}
               onClear={clearPhoto('payment_proof_r2_key')}
               upload={uploadProgress.payment_proof_r2_key}
@@ -1135,8 +1144,9 @@ function PayCopyRow({ label, value, accent, onCopy }) {
 // display-only; the student pays into them off-platform and proves it.
 function PaymentSection({
   account, registrationAmount, payingInFull, accent, token, isNarrow,
-  proofKey, utr, onUtrChange, onPick, onClear, upload, onCopyToast,
+  proofKey, utr, onUtrChange, method, onMethodChange, onPick, onClear, upload, onCopyToast,
 }) {
+  const isCash = method === 'cash_deposit';
   const uploading = Boolean(upload?.active);
   const percent = upload?.percent ?? 0;
   const fmtMoney = (n) => (n != null ? `₹${Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 })}` : null);
@@ -1228,11 +1238,45 @@ function PaymentSection({
         )}
       </Box>
 
-      {/* RIGHT: the student's proof — screenshot + UTR */}
+      {/* RIGHT: how the student paid + their proof */}
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+        {/* Payment method: online transfer (needs a UTR) vs cash deposit at the
+            bank (needs the deposit slip, no UTR). */}
         <Box>
           <Typography variant="caption" sx={{ color: '#475569', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.6, fontSize: 10.5 }}>
-            Payment screenshot<RequiredMark />
+            How did you pay?<RequiredMark />
+          </Typography>
+          <Box sx={{ mt: 1, display: 'flex', gap: 1 }}>
+            {[
+              { v: 'online', label: 'Online transfer', sub: 'UPI / bank / card' },
+              { v: 'cash_deposit', label: 'Cash deposit', sub: 'Deposited at the bank' },
+            ].map((o) => {
+              const on = method === o.v;
+              return (
+                <Box
+                  key={o.v}
+                  role="radio"
+                  aria-checked={on}
+                  tabIndex={0}
+                  onClick={() => onMethodChange?.(o.v)}
+                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onMethodChange?.(o.v); } }}
+                  sx={{
+                    flex: 1, p: 1.25, borderRadius: 1.5, cursor: 'pointer', userSelect: 'none',
+                    border: `1.5px solid ${on ? accent : '#e2e8f0'}`,
+                    background: on ? withAlpha(accent, 0.06) : '#fff',
+                  }}
+                >
+                  <Typography sx={{ fontSize: 13, fontWeight: 700, color: on ? accent : '#334155' }}>{o.label}</Typography>
+                  <Typography sx={{ fontSize: 11, color: '#94a3b8' }}>{o.sub}</Typography>
+                </Box>
+              );
+            })}
+          </Box>
+        </Box>
+
+        <Box>
+          <Typography variant="caption" sx={{ color: '#475569', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.6, fontSize: 10.5 }}>
+            {isCash ? 'Cash-deposit slip' : 'Payment screenshot'}<RequiredMark />
           </Typography>
           <Box sx={{
             mt: 1, border: `1.5px dashed ${proofKey ? withAlpha(accent, 0.4) : '#cbd5e1'}`,
@@ -1267,7 +1311,7 @@ function PaymentSection({
                 sx={{ textTransform: 'none', fontWeight: 600, background: accent, boxShadow: 'none',
                   '&:hover': { background: shade(accent, -10), boxShadow: 'none' } }}
               >
-                {uploading ? 'Uploading…' : proofKey ? 'Replace screenshot' : 'Upload screenshot'}
+                {uploading ? 'Uploading…' : proofKey ? (isCash ? 'Replace slip' : 'Replace screenshot') : (isCash ? 'Upload deposit slip' : 'Upload screenshot')}
                 <input type="file" accept="image/*" onChange={onPick} disabled={uploading} style={{ display: 'none' }} />
               </Button>
               {proofKey && !uploading && (
@@ -1281,17 +1325,31 @@ function PaymentSection({
           </Box>
         </Box>
 
-        <TextField
-          label={<>UTR / Payment Reference No.<RequiredMark /></>}
-          value={utr || ''}
-          onChange={onUtrChange}
-          size="small"
-          fullWidth
-          placeholder="e.g. 4012 3456 7890 or UPI ref"
-          InputLabelProps={{ shrink: true }}
-          helperText="The reference number from your bank / UPI app (min 6 characters)."
-          sx={fieldSx(accent)}
-        />
+        {isCash ? (
+          <TextField
+            label="Deposit slip / reference no. (optional)"
+            value={utr || ''}
+            onChange={onUtrChange}
+            size="small"
+            fullWidth
+            placeholder="Journal / challan no. if printed on the slip"
+            InputLabelProps={{ shrink: true }}
+            helperText="Cash deposits have no UTR. Add the slip number only if your deposit slip shows one."
+            sx={fieldSx(accent)}
+          />
+        ) : (
+          <TextField
+            label={<>UTR / Payment Reference No.<RequiredMark /></>}
+            value={utr || ''}
+            onChange={onUtrChange}
+            size="small"
+            fullWidth
+            placeholder="e.g. 4012 3456 7890 or UPI ref"
+            InputLabelProps={{ shrink: true }}
+            helperText="The reference number from your bank / UPI app (min 6 characters)."
+            sx={fieldSx(accent)}
+          />
+        )}
       </Box>
     </Box>
   );

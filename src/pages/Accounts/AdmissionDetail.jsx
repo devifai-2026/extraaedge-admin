@@ -413,13 +413,14 @@ const AdmissionDetail = () => {
           <div className="accounts-table-card" style={{ padding: 16 }}>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12, alignItems: 'start' }}>
               <KV label="Amount paid" value={data.payment_amount != null ? `₹ ${fmtMoney(data.payment_amount)}` : '—'} />
-              <KV label="UTR / Reference" value={data.payment_utr || '—'} />
+              <KV label="Method" value={data.payment_method === 'cash_deposit' ? 'Cash deposit' : 'Online transfer'} />
+              <KV label="UTR / Reference" value={data.payment_utr || (data.payment_method === 'cash_deposit' ? '— (cash)' : '—')} />
               <KV label="Status" value={data.payment_verified_at ? 'Verified' : 'Awaiting verification'} />
               <div>
                 <div style={{ fontSize: 11, fontWeight: 600, color: '#6b7280', textTransform: 'uppercase', letterSpacing: 0.04 }}>Payment proof</div>
                 {data.payment_proof_r2_key ? (
                   <Button size="small" startIcon={<AttachFileIcon />} onClick={viewPaymentProof} sx={{ textTransform: 'none', mt: 0.25, ml: -0.5 }}>
-                    View screenshot
+                    {data.payment_method === 'cash_deposit' ? 'View deposit slip' : 'View screenshot'}
                   </Button>
                 ) : <div style={{ fontSize: 13, color: '#111827', marginTop: 2 }}>—</div>}
               </div>
