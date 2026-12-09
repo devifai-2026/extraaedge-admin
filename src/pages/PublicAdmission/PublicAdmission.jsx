@@ -299,7 +299,9 @@ export default function PublicAdmission() {
     // online screenshot, or the bank cash-deposit slip). The UTR / reference
     // number is required only for online payments — a cash deposit has none.
     const isCash = form.payment_method === 'cash_deposit';
-    if (!form.payment_proof_r2_key) missing.push(isCash ? 'Cash-deposit slip photo' : 'Payment screenshot');
+    // Online: screenshot + UTR both required. Cash deposit: slip + UTR are
+    // both optional (accounts verifies the cash collection offline).
+    if (!isCash && !form.payment_proof_r2_key) missing.push('Payment screenshot');
     if (!isCash && (!form.payment_utr?.trim() || form.payment_utr.trim().length < 6)) {
       missing.push('UTR / payment reference (min 6 chars)');
     }
@@ -1276,7 +1278,7 @@ function PaymentSection({
 
         <Box>
           <Typography variant="caption" sx={{ color: '#475569', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.6, fontSize: 10.5 }}>
-            {isCash ? 'Cash-deposit slip' : 'Payment screenshot'}<RequiredMark />
+            {isCash ? 'Cash-deposit slip (optional)' : <>Payment screenshot<RequiredMark /></>}
           </Typography>
           <Box sx={{
             mt: 1, border: `1.5px dashed ${proofKey ? withAlpha(accent, 0.4) : '#cbd5e1'}`,
