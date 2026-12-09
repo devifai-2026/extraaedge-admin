@@ -1,18 +1,21 @@
 // Add / Edit Program dialog.
 //
 // Fee model (unchanged in the DB, clearer in the UI):
-//   programs.course_fees          = TOTAL the student pays (tuition + registration).
+//   programs.course_fees          = TOTAL the student pays. Registration is a
+//                                   SLICE of this, not an extra charge on top.
 //                                   Admissions, fee offers and receipts all read
 //                                   it this way.
-//   programs.registration_amount  = the part paid at registration.
+//   programs.registration_amount  = the part of the course fee paid upfront at
+//                                   registration (<= course_fees).
 //   programs.fee_installments     = optional installment plan for the rest
-//                                   (must add up to total − registration).
+//                                   (must add up to course_fees − registration).
 //   programs.payment_mode         = the DEFAULT plan for new fee offers.
 //
-// The form asks for "Course fee" (tuition, excl. registration) + "Registration
-// fee" and shows the Total, so admins type what they think in. Full payment is
-// always available; the installment plan is an extra option on the SAME
-// course, so a course no longer has to be created twice.
+// The form asks for the "Course fee" (the full total the student pays) and then
+// how much of it is the upfront "Registration" slice — registration is INSIDE
+// the course fee, never added on top. Full payment is always available; the
+// installment plan is an extra option on the SAME course, so a course no longer
+// has to be created twice.
 import { useMemo, useState } from 'react';
 import {
     Dialog, DialogTitle, DialogContent, DialogActions, TextField, Button,
@@ -52,8 +55,9 @@ const fromRow = (row) => {
         intake_month: str(row?.intake_month),
         country: str(row?.country),
         is_active: row ? row.is_active !== false : true,
-        // Tuition shown to the admin = stored total − registration.
-        tuition: total != null ? str(Math.max(0, total - (reg || 0))) : '',
+        // Course fee shown to the admin = the stored TOTAL (registration is a
+        // slice of it, not added on top).
+        courseFee: total != null ? str(total) : '',
         registration: reg != null ? str(reg) : '',
         offerInstallments: plan.length > 0,
         installments: plan.length ? plan : ['', ''],
@@ -75,12 +79,15 @@ function Inner({ row, onClose, onSubmit }) {
 
     const set = (k) => (e) => setF((p) => ({ ...p, [k]: e?.target ? e.target.value : e }));
 
-    const tuition = num(f.tuition);
+    // Course fee IS the total; registration is a slice paid upfront.
+    const total = num(f.courseFee);
     const registration = num(f.registration);
-    const total = tuition + registration;
-    const hasFees = f.tuition !== '' || f.registration !== '';
+    // What the installment plan must cover: the course fee minus the upfront slice.
+    const balance = Math.max(0, total - registration);
+    const regOverTotal = registration > total + 0.01;
+    const hasFees = f.courseFee !== '' || f.registration !== '';
     const planSum = f.installments.reduce((a, v) => a + num(v), 0);
-    const planDelta = tuition - planSum; // installments cover the tuition part
+    const planDelta = balance - planSum; // installments cover (course fee − registration)
     const planOk = Math.abs(planDelta) < 0.01;
 
     const nameError = touched && !f.name.trim();
@@ -88,14 +95,15 @@ function Inner({ row, onClose, onSubmit }) {
     const errors = useMemo(() => {
         const e = [];
         if (!f.name.trim()) e.push('Program name is required.');
+        if (regOverTotal) e.push('Registration cannot be more than the course fee.');
         if (f.offerInstallments) {
-            if (!tuition) e.push('Enter the course fee before adding an installment plan.');
+            if (!balance) e.push('Enter the course fee before adding an installment plan.');
             const filled = f.installments.filter((v) => num(v) > 0);
             if (!filled.length) e.push('Add at least one installment amount.');
-            else if (!planOk) e.push(`Installments must add up to the course fee (${money(tuition)}).`);
+            else if (!planOk) e.push(`Installments must add up to the course fee after registration (${money(balance)}).`);
         }
         return e;
-    }, [f, tuition, planOk]);
+    }, [f, balance, planOk, regOverTotal]);
 
     const setInstallment = (i) => (e) => {
         const v = e.target.value;
@@ -109,10 +117,10 @@ function Inner({ row, onClose, onSubmit }) {
         installments: p.installments.length <= 1 ? p.installments : p.installments.filter((_, j) => j !== i),
     }));
     const splitEvenly = () => {
-        if (!tuition) return;
+        if (!balance) return;
         const n = f.installments.length;
-        const per = Math.floor((tuition / n) * 100) / 100;
-        const first = Math.round((tuition - per * (n - 1)) * 100) / 100;
+        const per = Math.floor((balance / n) * 100) / 100;
+        const first = Math.round((balance - per * (n - 1)) * 100) / 100;
         setF((p) => ({ ...p, installments: p.installments.map((_, i) => String(i === 0 ? first : per)) }));
     };
 
@@ -129,6 +137,7 @@ function Inner({ row, onClose, onSubmit }) {
             if (f.duration_unit) payload.duration_unit = f.duration_unit;
         }
         if (hasFees) {
+            // Course fee IS the total; registration is a slice of it.
             payload.course_fees = total;
             payload.registration_amount = registration;
             const plan = f.offerInstallments
@@ -221,28 +230,29 @@ function Inner({ row, onClose, onSubmit }) {
 
                     <div className="pfd-fees">
                         <TextField
-                            size="small" type="number" label="Course fee"
-                            value={f.tuition} onChange={set('tuition')}
+                            size="small" type="number" label="Course fee (total)"
+                            value={f.courseFee} onChange={set('courseFee')}
                             slotProps={{
                                 input: { startAdornment: <InputAdornment position="start">₹</InputAdornment> },
                                 htmlInput: { min: 0, step: 'any' },
                             }}
-                            helperText="Excluding registration"
+                            helperText="The full fee the student pays"
                         />
-                        <span className="pfd-op">+</span>
+                        <span className="pfd-op">of which</span>
                         <TextField
-                            size="small" type="number" label="Registration fee"
+                            size="small" type="number" label="Registration (upfront)"
                             value={f.registration} onChange={set('registration')}
+                            error={regOverTotal}
                             slotProps={{
                                 input: { startAdornment: <InputAdornment position="start">₹</InputAdornment> },
                                 htmlInput: { min: 0, step: 'any' },
                             }}
-                            helperText="Paid when the student registers"
+                            helperText={regOverTotal ? 'More than the course fee' : 'Paid when the student registers'}
                         />
-                        <span className="pfd-op">=</span>
+                        <span className="pfd-op">→</span>
                         <div className="pfd-total">
-                            <div className="pfd-total__label">Total fee</div>
-                            <div className="pfd-total__value">{hasFees ? money(total) : '—'}</div>
+                            <div className="pfd-total__label">Balance to pay</div>
+                            <div className="pfd-total__value">{hasFees ? money(balance) : '—'}</div>
                         </div>
                     </div>
 
@@ -251,7 +261,7 @@ function Inner({ row, onClose, onSubmit }) {
                             <div className="pfd-plan__title">Full payment</div>
                             <div className="pfd-plan__desc">
                                 {hasFees
-                                    ? <>{money(registration)} at registration, then {money(tuition)} in one payment.</>
+                                    ? <>{money(registration)} at registration, then {money(balance)} in one payment.</>
                                     : 'Always available.'}
                             </div>
                         </div>
@@ -262,7 +272,7 @@ function Inner({ row, onClose, onSubmit }) {
                                     <div className="pfd-plan__title">Installments</div>
                                     <div className="pfd-plan__desc">
                                         {f.offerInstallments
-                                            ? <>{money(registration)} at registration, then the course fee in up to {MAX_INSTALLMENTS} parts.</>
+                                            ? <>{money(registration)} at registration, then {money(balance)} in up to {MAX_INSTALLMENTS} parts.</>
                                             : 'Let students pay the course fee in parts.'}
                                     </div>
                                 </div>
@@ -300,10 +310,10 @@ function Inner({ row, onClose, onSubmit }) {
                                         <Button size="small" startIcon={<AddIcon />} onClick={addInstallment} disabled={f.installments.length >= MAX_INSTALLMENTS}>
                                             Add installment
                                         </Button>
-                                        <Button size="small" onClick={splitEvenly} disabled={!tuition}>Split evenly</Button>
-                                        <span className={`pfd-inst__sum${tuition ? (planOk ? ' is-ok' : ' is-bad') : ''}`}>
-                                            {money(planSum)} of {money(tuition)}
-                                            {tuition > 0 && (planOk
+                                        <Button size="small" onClick={splitEvenly} disabled={!balance}>Split evenly</Button>
+                                        <span className={`pfd-inst__sum${balance ? (planOk ? ' is-ok' : ' is-bad') : ''}`}>
+                                            {money(planSum)} of {money(balance)}
+                                            {balance > 0 && (planOk
                                                 ? ' · adds up'
                                                 : planDelta > 0 ? ` · ${money(planDelta)} left` : ` · ${money(-planDelta)} over`)}
                                         </span>
@@ -322,7 +332,7 @@ function Inner({ row, onClose, onSubmit }) {
                             </div>
                             <div className="pfd-default__opts">
                                 {[
-                                    { v: 'full', label: 'Full payment', sub: hasFees ? `${money(registration)} + ${money(tuition)}` : 'One payment' },
+                                    { v: 'full', label: 'Full payment', sub: hasFees ? `${money(registration)} + ${money(balance)}` : 'One payment' },
                                     { v: 'installment', label: 'Installments', sub: `${money(registration)} + ${f.installments.filter((x) => num(x) > 0).length || f.installments.length} parts` },
                                 ].map((o) => {
                                     const on = f.defaultPlan === o.v;
