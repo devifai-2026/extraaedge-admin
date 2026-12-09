@@ -83,7 +83,7 @@
 /* Fee equation */
 .pfd-fees {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr) 20px minmax(150px, 0.9fr);
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(150px, 0.9fr);
     align-items: start;
     gap: 10px;
 }
@@ -91,9 +91,12 @@
     height: 40px;
     display: grid;
     place-items: center;
-    font-size: 18px;
+    font-size: 13px;
     font-weight: 600;
     color: var(--pfd-muted);
+    white-space: nowrap;
+    text-align: center;
+    line-height: 1.15;
 }
 .pfd-total {
     height: 40px;
