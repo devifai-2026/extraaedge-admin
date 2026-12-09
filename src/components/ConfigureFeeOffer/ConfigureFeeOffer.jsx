@@ -284,16 +284,15 @@ export default function ConfigureFeeOffer({ open, leadId, onClose, onSaved }) {
   };
 
   // Live tally for the math indicator at the bottom.
-  // `cfGross` is the course_fees field: the TOTAL the student pays (registration
-  // included). The discount applies ONLY to the course-fee portion
-  // (total − registration); registration is never discounted.
+  // `cfGross` is the course_fees field: the TOTAL the student pays, and the
+  // registration amount is a SLICE OF IT (paid upfront), not an extra charge
+  // on top. The discount therefore applies to the WHOLE course fee — including
+  // the registration slice — because registration is part of the course fee.
   const discountPct = discount ? Number(discount.discount_percent || 0) : 0;
   const cfGross = Number(form?.course_fees || 0);
   const reg = Number(form?.registration_amount || 0);
-  const tuitionGross = Math.max(0, cfGross - reg);
-  const tuitionNet = Math.round(tuitionGross * (1 - discountPct / 100) * 100) / 100;
-  // `cf` = the new discounted TOTAL (discounted tuition + full registration).
-  const cf = Math.round((tuitionNet + reg) * 100) / 100;
+  // `cf` = the new discounted TOTAL. Discount is applied to the full course fee.
+  const cf = Math.round(cfGross * (1 - discountPct / 100) * 100) / 100;
   // Both EMI and part payment carry a dated split grid.
   const isSplit = form?.payment_mode === 'installment' || form?.payment_mode === 'part_payment';
   const isPart = form?.payment_mode === 'part_payment';
@@ -505,9 +504,9 @@ export default function ConfigureFeeOffer({ open, leadId, onClose, onSaved }) {
                 helperText={
                   cfGross > 0
                     ? (discountPct > 0
-                        ? `Course fee ₹${Math.max(0, cfGross - reg).toLocaleString('en-IN')} − ${discountPct}% = ₹${tuitionNet.toLocaleString('en-IN')} · + reg ₹${reg.toLocaleString('en-IN')} (not discounted) → pays ₹${cf.toLocaleString('en-IN')}`
-                        : `Course fee ₹${Math.max(0, cfGross - reg).toLocaleString('en-IN')} + registration ₹${reg.toLocaleString('en-IN')}`)
-                    : 'Course fee + registration'
+                        ? `Course fee ₹${cfGross.toLocaleString('en-IN')} − ${discountPct}% → pays ₹${cf.toLocaleString('en-IN')} (incl. ₹${reg.toLocaleString('en-IN')} registration upfront)`
+                        : `Course fee ₹${cfGross.toLocaleString('en-IN')} (incl. ₹${reg.toLocaleString('en-IN')} registration upfront)`)
+                    : 'Course fee (registration included)'
                 }
               />
               {/* Mode of Training: gets pre-filled and locked on the
