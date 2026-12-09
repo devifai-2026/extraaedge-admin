@@ -286,6 +286,9 @@ export default function ConfigureFeeOffer({ open, leadId, onClose, onSaved }) {
   // discount is then applied over that. This is a fixed amount, not the
   // program's registration (which can differ, e.g. 10,000).
   const FULL_PAYMENT_WAIVER = 5000;
+  // Online mode of training gets a flat ₹10,000 off the course fee, applied
+  // BEFORE the discount. Stacks with the full-payment waiver.
+  const ONLINE_DEDUCTION = 10000;
 
   // Live tally for the math indicator at the bottom.
   // `cfGross` is the course_fees field: the TOTAL the student pays, and the
@@ -305,9 +308,13 @@ export default function ConfigureFeeOffer({ open, leadId, onClose, onSaved }) {
   // The ₹5,000 full-payment waiver applies in Pay-in-full, OR in a split mode
   // when the "part payment on full" option is on.
   const waiverApplies = isFull || fullWaiverOnSplit;
-  // Base the discount is applied to: fee − 5,000 when the waiver applies, else
-  // the full course fee.
-  const discountBase = waiverApplies ? Math.max(0, cfGross - FULL_PAYMENT_WAIVER) : cfGross;
+  // Online mode of training: a flat ₹10,000 off the course fee, before discount.
+  const isOnline = String(form?.mode_of_training || '').toLowerCase() === 'online';
+  const onlineCut = isOnline ? ONLINE_DEDUCTION : 0;
+  const waiverCut = waiverApplies ? FULL_PAYMENT_WAIVER : 0;
+  // Base the discount is applied to: course fee minus the online deduction and
+  // the full-payment waiver (both stack), floored at 0.
+  const discountBase = Math.max(0, cfGross - onlineCut - waiverCut);
   // `cf` = what the student pays after the discount, for the current mode.
   const cf = Math.round(discountBase * (1 - discountPct / 100) * 100) / 100;
   const maxParts = isPart ? 3 : 4;
@@ -523,13 +530,16 @@ export default function ConfigureFeeOffer({ open, leadId, onClose, onSaved }) {
                 // discount is approved, the discounted total that gets saved.
                 helperText={
                   cfGross > 0
-                    ? (isFull
-                        ? (discountPct > 0
-                            ? `Pay in full: ₹${cfGross.toLocaleString('en-IN')} − ₹${FULL_PAYMENT_WAIVER.toLocaleString('en-IN')} = ₹${discountBase.toLocaleString('en-IN')} − ${discountPct}% → pays ₹${cf.toLocaleString('en-IN')}`
-                            : `Pay in full: ₹${cfGross.toLocaleString('en-IN')} − ₹${FULL_PAYMENT_WAIVER.toLocaleString('en-IN')} full-payment waiver → pays ₹${cf.toLocaleString('en-IN')}`)
-                        : (discountPct > 0
-                            ? `Course fee ₹${cfGross.toLocaleString('en-IN')} − ${discountPct}% → pays ₹${cf.toLocaleString('en-IN')} (incl. ₹${reg.toLocaleString('en-IN')} registration upfront)`
-                            : `Course fee ₹${cfGross.toLocaleString('en-IN')} (incl. ₹${reg.toLocaleString('en-IN')} registration upfront)`))
+                    ? (() => {
+                        const inr = (n) => `₹${Number(n).toLocaleString('en-IN')}`;
+                        const cuts = [];
+                        if (onlineCut) cuts.push(`${inr(onlineCut)} online`);
+                        if (waiverCut) cuts.push(`${inr(waiverCut)} full-payment`);
+                        const cutStr = cuts.length ? ` − ${cuts.join(' − ')}` : '';
+                        const discStr = discountPct > 0 ? ` − ${discountPct}%` : '';
+                        const tail = isFull ? '' : ` (incl. ${inr(reg)} registration upfront)`;
+                        return `Course fee ${inr(cfGross)}${cutStr}${discStr} → pays ${inr(cf)}${tail}`;
+                      })()
                     : 'Course fee (registration included)'
                 }
               />
