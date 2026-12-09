@@ -394,6 +394,8 @@ export const whatsappApi = {
     templates: () => api.get('/whatsapp/inbox/templates'),
     addTemplate: (body) => api.post('/whatsapp/inbox/templates', body), // { template_id, label, body, category? }
     deleteTemplate: (id) => api.delete(`/whatsapp/inbox/templates/${id}`),
+    // Pull approved templates from WABridge → upsert into wa_templates.
+    syncTemplates: () => api.post('/whatsapp/inbox/templates/sync'), // super_admin; returns { synced, skipped, total, templates }
     // Per-tenant WhatsApp config (super_admin) — WABridge keys + webhook URL.
     getSettings: () => api.get('/whatsapp/inbox/settings'),
     saveSettings: (body) => api.put('/whatsapp/inbox/settings', body),

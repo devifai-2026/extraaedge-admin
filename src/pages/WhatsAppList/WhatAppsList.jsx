@@ -114,14 +114,31 @@ function TemplateDialog({ open, onClose, onSend }) {
   const [selected, setSelected] = useState(null);
   const [vars, setVars] = useState([]);
   const [sending, setSending] = useState(false);
-  useEffect(() => {
-    if (!open) { setSelected(null); setVars([]); return; }
+  const [syncing, setSyncing] = useState(false);
+  const [syncMsg, setSyncMsg] = useState("");
+  const loadTemplates = useCallback(() => {
     setLoading(true);
-    whatsappApi.inbox.templates()
+    return whatsappApi.inbox.templates()
       .then((r) => setTemplates(r?.data || []))
       .catch(() => setTemplates([]))
       .finally(() => setLoading(false));
-  }, [open]);
+  }, []);
+  useEffect(() => {
+    if (!open) { setSelected(null); setVars([]); setSyncMsg(""); return; }
+    loadTemplates();
+  }, [open, loadTemplates]);
+  // Pull approved templates straight from the WABridge account (super_admin).
+  const sync = async () => {
+    setSyncing(true); setSyncMsg("");
+    try {
+      const r = await whatsappApi.inbox.syncTemplates();
+      const d = r?.data || {};
+      setTemplates(d.templates || []);
+      setSyncMsg(`Synced ${d.synced ?? 0} template${(d.synced ?? 0) === 1 ? "" : "s"}${d.skipped ? ` · ${d.skipped} skipped` : ""}.`);
+    } catch (e) {
+      setSyncMsg(e?.response?.data?.error?.message || e?.message || "Sync failed. Check WhatsApp settings.");
+    } finally { setSyncing(false); }
+  };
   // Local wa_templates rows: { id, template_id, label, body, variable_count }.
   const pick = (t) => { setSelected(t); setVars(Array.from({ length: t?.variable_count || 0 }, () => "")); };
   const preview = selected ? (selected.body || "").replace(/\{\{(\d+)\}\}/g, (_, n) => vars[Number(n) - 1] || `{{${n}}}`) : "";
@@ -134,13 +151,20 @@ function TemplateDialog({ open, onClose, onSend }) {
   };
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle>Send a template</DialogTitle>
+      <DialogTitle sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+        <span style={{ flex: 1 }}>Send a template</span>
+        <Button size="small" variant="outlined" onClick={sync} disabled={syncing}
+          startIcon={syncing ? <CircularProgress size={14} /> : null}>
+          {syncing ? "Syncing…" : "Sync from WABridge"}
+        </Button>
+      </DialogTitle>
       <DialogContent>
+        {syncMsg && <div className="wa-tmpl-syncmsg" style={{ fontSize: 12.5, color: "var(--text-muted, #777)", margin: "2px 0 8px" }}>{syncMsg}</div>}
         {loading ? <div style={{ textAlign: "center", padding: 24 }}><CircularProgress size={22} /></div> : (
           <>
             <TextField select fullWidth size="small" label="Template" value={selected?.id || ""}
               onChange={(e) => pick(templates.find((t) => t.id === e.target.value))} sx={{ mt: 1 }}>
-              {templates.length === 0 && <MenuItem value="" disabled>No templates. Add one in Settings → WhatsApp.</MenuItem>}
+              {templates.length === 0 && <MenuItem value="" disabled>No templates. Click “Sync from WABridge” above to import them.</MenuItem>}
               {templates.map((t) => <MenuItem key={t.id} value={t.id}>{t.label}</MenuItem>)}
             </TextField>
             {selected && (
