@@ -249,36 +249,32 @@ export default function ConfigureFeeOffer({ open, leadId, onClose, onSaved }) {
     return () => { alive = false; };
   }, [open, leadId]);
 
-  // Swapping the course pre-fills empty fields from the new course's
-  // defaults but never overwrites anything the admin has already typed.
-  // Reasoning: managers often pick the course after they've already
-  // entered the numbers they got from the student, and the old
-  // "reset-on-swap" behaviour was wiping that work.
+  // Swapping the course resets the fee plan to the NEW course's catalogue
+  // defaults. The Total-fee field is read-only (catalogue-driven), so the
+  // course's price, registration and installment amounts must all follow the
+  // selected course — otherwise the plan would still reflect the old course's
+  // fee and never add up. Dates the admin already set are kept per slot.
   const onChangeProgram = (newProgramId) => {
     const p = programs.find((x) => x.id === newProgramId);
     const d = defaultsFromProgram(p);
     setForm((f) => {
-      // An installment row counts as "touched" if either amount or
-      // due_date has a value. If none of the four rows are touched we
-      // fall back to the new course's defaults; otherwise we keep
-      // what's there.
-      const anyInstallmentTouched = (f.fee_installments || []).some(
-        (r) => (r.amount !== '' && r.amount != null) || (r.due_date !== '' && r.due_date != null),
-      );
+      const newInstallments = (d?.fee_installments || blankInstallments()).map((r, i) => ({
+        ...r,
+        // Preserve a due-date the admin already picked for this slot.
+        due_date: f.fee_installments?.[i]?.due_date || r.due_date,
+      }));
       return {
         ...f,
         program_id: newProgramId,
-        course_fees: f.course_fees !== '' && f.course_fees != null ? f.course_fees : (d?.course_fees || ''),
-        registration_amount: f.registration_amount !== '' && f.registration_amount != null ? f.registration_amount : (d?.registration_amount || ''),
+        course_fees: d?.course_fees || '',
+        registration_amount: d?.registration_amount || '',
         registration_date: f.registration_date || todayYmd(),
         mode_of_training: f.mode_of_training || '',
         // Payment mode is treated as "user has chosen" once they've
         // touched any value in the form — preserve it across swaps so
         // we don't bounce them between Full / Installment.
         payment_mode: f.payment_mode || d?.payment_mode || 'installment',
-        fee_installments: anyInstallmentTouched
-          ? f.fee_installments
-          : (d?.fee_installments || blankInstallments()),
+        fee_installments: newInstallments,
       };
     });
   };
