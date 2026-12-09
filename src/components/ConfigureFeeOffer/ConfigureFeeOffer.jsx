@@ -505,7 +505,7 @@ export default function ConfigureFeeOffer({ open, leadId, onClose, onSaved }) {
                 helperText={
                   cfGross > 0
                     ? (discountPct > 0
-                        ? `Course fee ₹${Math.max(0, cfGross - reg).toLocaleString('en-IN')} + reg ₹${reg.toLocaleString('en-IN')} · −${discountPct}% → pays ₹${cf.toLocaleString('en-IN')}`
+                        ? `Course fee ₹${Math.max(0, cfGross - reg).toLocaleString('en-IN')} − ${discountPct}% = ₹${tuitionNet.toLocaleString('en-IN')} · + reg ₹${reg.toLocaleString('en-IN')} (not discounted) → pays ₹${cf.toLocaleString('en-IN')}`
                         : `Course fee ₹${Math.max(0, cfGross - reg).toLocaleString('en-IN')} + registration ₹${reg.toLocaleString('en-IN')}`)
                     : 'Course fee + registration'
                 }
