@@ -249,10 +249,10 @@ function Inner({ row, onClose, onSubmit }) {
                             }}
                             helperText={regOverTotal ? 'More than the course fee' : 'Paid when the student registers'}
                         />
-                        <span className="pfd-op">→</span>
+                        <span className="pfd-op">=</span>
                         <div className="pfd-total">
-                            <div className="pfd-total__label">Balance to pay</div>
-                            <div className="pfd-total__value">{hasFees ? money(balance) : '—'}</div>
+                            <div className="pfd-total__label">Total fee</div>
+                            <div className="pfd-total__value">{hasFees ? money(total) : '—'}</div>
                         </div>
                     </div>
 
@@ -261,7 +261,7 @@ function Inner({ row, onClose, onSubmit }) {
                             <div className="pfd-plan__title">Full payment</div>
                             <div className="pfd-plan__desc">
                                 {hasFees
-                                    ? <>{money(registration)} at registration, then {money(balance)} in one payment.</>
+                                    ? <>{money(total)} in one payment (incl. {money(registration)} registration).</>
                                     : 'Always available.'}
                             </div>
                         </div>
@@ -332,7 +332,7 @@ function Inner({ row, onClose, onSubmit }) {
                             </div>
                             <div className="pfd-default__opts">
                                 {[
-                                    { v: 'full', label: 'Full payment', sub: hasFees ? `${money(registration)} + ${money(balance)}` : 'One payment' },
+                                    { v: 'full', label: 'Full payment', sub: hasFees ? `${money(total)} in one go` : 'One payment' },
                                     { v: 'installment', label: 'Installments', sub: `${money(registration)} + ${f.installments.filter((x) => num(x) > 0).length || f.installments.length} parts` },
                                 ].map((o) => {
                                     const on = f.defaultPlan === o.v;
