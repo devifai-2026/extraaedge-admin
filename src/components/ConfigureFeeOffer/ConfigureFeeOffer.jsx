@@ -283,16 +283,25 @@ export default function ConfigureFeeOffer({ open, leadId, onClose, onSaved }) {
     });
   };
 
+  // Flat waiver applied ONLY in Pay-in-full: a student paying the whole fee in
+  // one go gets ₹5,000 off, so full payment = (course fee − 5,000), and the
+  // discount is then applied over that. This is a fixed amount, not the
+  // program's registration (which can differ, e.g. 10,000).
+  const FULL_PAYMENT_WAIVER = 5000;
+
   // Live tally for the math indicator at the bottom.
   // `cfGross` is the course_fees field: the TOTAL the student pays, and the
   // registration amount is a SLICE OF IT (paid upfront), not an extra charge
-  // on top. The discount therefore applies to the WHOLE course fee — including
-  // the registration slice — because registration is part of the course fee.
+  // on top. For EMI/part the discount applies to the WHOLE course fee; for
+  // Pay-in-full it applies to (course fee − ₹5,000 full-payment waiver).
   const discountPct = discount ? Number(discount.discount_percent || 0) : 0;
   const cfGross = Number(form?.course_fees || 0);
   const reg = Number(form?.registration_amount || 0);
-  // `cf` = the new discounted TOTAL. Discount is applied to the full course fee.
-  const cf = Math.round(cfGross * (1 - discountPct / 100) * 100) / 100;
+  const isFull = form?.payment_mode === 'full';
+  // Base the discount is applied to: full fee for splits, fee − 5,000 for full.
+  const discountBase = isFull ? Math.max(0, cfGross - FULL_PAYMENT_WAIVER) : cfGross;
+  // `cf` = what the student pays after the discount, for the current mode.
+  const cf = Math.round(discountBase * (1 - discountPct / 100) * 100) / 100;
   // Both EMI and part payment carry a dated split grid.
   const isSplit = form?.payment_mode === 'installment' || form?.payment_mode === 'part_payment';
   const isPart = form?.payment_mode === 'part_payment';
@@ -375,7 +384,10 @@ export default function ConfigureFeeOffer({ open, leadId, onClose, onSaved }) {
     setError('');
     if (!form.program_id) { setError('Pick a course first.'); return; }
     if (!form.course_fees) { setError('Total fee is required.'); return; }
-    if (reg > cf) { setError('Registration cannot be more than the total fee.'); return; }
+    // Registration is only collected in split modes (it's the up-front slice);
+    // in Pay-in-full there is no separate registration, so this guard is
+    // split-only.
+    if (isSplit && reg > cf) { setError('Registration cannot be more than the total fee.'); return; }
     if (isSplit) {
       const slots = form.fee_installments
         .filter((r) => Number(r.amount || 0) > 0);
@@ -503,9 +515,13 @@ export default function ConfigureFeeOffer({ open, leadId, onClose, onSaved }) {
                 // discount is approved, the discounted total that gets saved.
                 helperText={
                   cfGross > 0
-                    ? (discountPct > 0
-                        ? `Course fee ₹${cfGross.toLocaleString('en-IN')} − ${discountPct}% → pays ₹${cf.toLocaleString('en-IN')} (incl. ₹${reg.toLocaleString('en-IN')} registration upfront)`
-                        : `Course fee ₹${cfGross.toLocaleString('en-IN')} (incl. ₹${reg.toLocaleString('en-IN')} registration upfront)`)
+                    ? (isFull
+                        ? (discountPct > 0
+                            ? `Pay in full: ₹${cfGross.toLocaleString('en-IN')} − ₹${FULL_PAYMENT_WAIVER.toLocaleString('en-IN')} = ₹${discountBase.toLocaleString('en-IN')} − ${discountPct}% → pays ₹${cf.toLocaleString('en-IN')}`
+                            : `Pay in full: ₹${cfGross.toLocaleString('en-IN')} − ₹${FULL_PAYMENT_WAIVER.toLocaleString('en-IN')} full-payment waiver → pays ₹${cf.toLocaleString('en-IN')}`)
+                        : (discountPct > 0
+                            ? `Course fee ₹${cfGross.toLocaleString('en-IN')} − ${discountPct}% → pays ₹${cf.toLocaleString('en-IN')} (incl. ₹${reg.toLocaleString('en-IN')} registration upfront)`
+                            : `Course fee ₹${cfGross.toLocaleString('en-IN')} (incl. ₹${reg.toLocaleString('en-IN')} registration upfront)`))
                     : 'Course fee (registration included)'
                 }
               />
@@ -594,7 +610,7 @@ export default function ConfigureFeeOffer({ open, leadId, onClose, onSaved }) {
                     disabled
                     inputProps={{ min: 0, max: cf || undefined, step: 'any' }}
                     placeholder={String(cf || '')}
-                    helperText={`Pay-in-full means the student clears the whole fee at once — fixed at ₹${(cf || 0).toLocaleString('en-IN')} (incl. registration).`}
+                    helperText={`Pay-in-full gets a ₹${FULL_PAYMENT_WAIVER.toLocaleString('en-IN')} waiver (course fee − ₹${FULL_PAYMENT_WAIVER.toLocaleString('en-IN')}${discountPct > 0 ? `, then −${discountPct}%` : ''}) — fixed at ₹${(cf || 0).toLocaleString('en-IN')}.`}
                   />
                 </>
               )}

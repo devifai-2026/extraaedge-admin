@@ -28,6 +28,9 @@ import './ProgramFormDialog.css';
 
 const MAX_INSTALLMENTS = 4;
 const ORDINAL = ['1st', '2nd', '3rd', '4th'];
+// Flat waiver a student gets for paying the whole fee in one go (Pay-in-full =
+// course fee − this). A fixed amount, not the program's registration.
+const FULL_PAYMENT_WAIVER = 5000;
 
 const num = (v) => {
     const n = Number(v);
@@ -261,7 +264,7 @@ function Inner({ row, onClose, onSubmit }) {
                             <div className="pfd-plan__title">Full payment</div>
                             <div className="pfd-plan__desc">
                                 {hasFees
-                                    ? <>{money(total)} in one payment (incl. {money(registration)} registration).</>
+                                    ? <>{money(Math.max(0, total - FULL_PAYMENT_WAIVER))} in one payment ({money(FULL_PAYMENT_WAIVER)} full-payment waiver off {money(total)}).</>
                                     : 'Always available.'}
                             </div>
                         </div>
@@ -332,7 +335,7 @@ function Inner({ row, onClose, onSubmit }) {
                             </div>
                             <div className="pfd-default__opts">
                                 {[
-                                    { v: 'full', label: 'Full payment', sub: hasFees ? `${money(total)} in one go` : 'One payment' },
+                                    { v: 'full', label: 'Full payment', sub: hasFees ? `${money(Math.max(0, total - FULL_PAYMENT_WAIVER))} in one go` : 'One payment' },
                                     { v: 'installment', label: 'Installments', sub: `${money(registration)} + ${f.installments.filter((x) => num(x) > 0).length || f.installments.length} parts` },
                                 ].map((o) => {
                                     const on = f.defaultPlan === o.v;
