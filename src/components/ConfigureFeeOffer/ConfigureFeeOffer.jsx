@@ -180,9 +180,19 @@ export default function ConfigureFeeOffer({ open, leadId, onClose, onSaved }) {
         if (data.offer) {
           setHadOffer(true);
           const installments = Array.isArray(data.offer.fee_installments) ? data.offer.fee_installments : [];
+          // The Total-fee field must hold the GROSS (pre-discount) catalogue
+          // price, because the discount is re-applied live in this modal. The
+          // offer stores the ALREADY-discounted total, so seeding the field from
+          // it would discount a second time on reopen. Seed from the program's
+          // catalogue price instead; fall back to the stored value only if the
+          // program is gone.
+          const offerProgram = progs.find((p) => p.id === (data.offer.program_id || data.lead?.program_id));
+          const grossFee = offerProgram?.course_fees != null
+            ? String(offerProgram.course_fees)
+            : (data.offer.course_fees != null ? String(data.offer.course_fees) : '');
           setForm({
             program_id: data.offer.program_id || data.lead?.program_id || '',
-            course_fees: data.offer.course_fees != null ? String(data.offer.course_fees) : '',
+            course_fees: grossFee,
             registration_amount: data.offer.registration_amount != null ? String(data.offer.registration_amount) : '',
             registration_date: toYmd(data.offer.registration_date),
             mode_of_training: data.offer.mode_of_training || '',
