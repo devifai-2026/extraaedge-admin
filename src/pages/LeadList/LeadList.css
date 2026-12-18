@@ -31,7 +31,9 @@
 
 .fab-container {
   position: fixed;
-  bottom: 24px;
+  /* Sits above the staff-chat launcher (fixed bottom:24px, ~56px tall, z-index
+     1200), which otherwise covers the upload button. */
+  bottom: 92px;
   right: 24px;
   display: flex;
   flex-direction: column;
