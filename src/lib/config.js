@@ -40,3 +40,12 @@ export const ANDROID_APP = {
   version: env.VITE_ANDROID_APP_VERSION || '1.0',
   sizeMb: 83,
 };
+
+// Call recorder app: a separate Android app that uploads call recordings. The
+// staff app above does not record calls. Served from public/downloads; keep the
+// version in the file name so phones never get a cached older build.
+const RECORDER_VERSION = '1.3';
+export const RECORDER_APP = {
+  url: env.VITE_RECORDER_APK_URL || `/downloads/call-recorder-${RECORDER_VERSION}.apk`,
+  version: RECORDER_VERSION,
+};

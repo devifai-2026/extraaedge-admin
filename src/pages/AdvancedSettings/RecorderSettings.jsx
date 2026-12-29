@@ -12,6 +12,7 @@ import {
 import { brandingApi } from '../../lib/endpoints';
 import { auth } from '../../lib/api';
 import { isRole, ROLES } from '../../lib/rbac';
+import RecorderAppDownload from '../../components/AppDownload/RecorderAppDownload';
 
 // "9:00 PM"-style label for an hour 0-23.
 const hourLabel = (h) => {
@@ -54,6 +55,8 @@ export default function RecorderSettings() {
         recording (.mp3 or .m4a) it finds. Recordings whose number matches a lead attach
         automatically; the rest appear under Call Recordings → Unmatched.
       </Typography>
+
+      <RecorderAppDownload />
 
       {!canManage && (
         <Alert severity="info">Only a super admin can change recorder settings.</Alert>
