@@ -46,9 +46,9 @@ import RateReviewIcon from '@mui/icons-material/RateReview';
 import FactCheckIcon from '@mui/icons-material/FactCheck';
 import CalendarMonthIcon from '@mui/icons-material/CalendarMonthOutlined';
 import TravelExploreIcon from '@mui/icons-material/TravelExplore';
-import { hasTab, currentRole, ROLES, LEAD_OWNER_ROLES } from '../../lib/rbac';
+import { hasTab, currentRole, ROLES, LEAD_OWNER_ROLES, canApproveDiscountChange } from '../../lib/rbac';
 import { admissionsApi, leadDiscountsApi, whatsappApi } from '../../lib/endpoints';
-import { onNotification } from '../../lib/socket';
+import { onNotification, onSocketEvent } from '../../lib/socket';
 
 // ---------------------------------------------------------------------------
 // Sidebar navigation model
@@ -313,6 +313,7 @@ const menuSections = [
     section: true,
     children: [
       { id: 230, label: 'Dashboard',    icon: AssessmentIcon,  path: '/placement/dashboard',    tab: 'placement.dashboard' },
+      { id: 236, label: 'Students',     icon: PeopleAltIcon,   path: '/placement/students',     tab: 'placement.students' },
       { id: 231, label: 'Companies',    icon: SchoolIcon,      path: '/placement/companies',    tab: 'placement.companies' },
       { id: 232, label: 'Job Openings', icon: ChecklistIcon,   path: '/placement/openings',     tab: 'placement.openings' },
       { id: 233, label: 'Applications', icon: PeopleAltIcon,   path: '/placement/applications', tab: 'placement.applications' },
@@ -385,16 +386,22 @@ function Sidebar({ collapsed = false, canToggle = true, onToggle }) {
     let alive = true;
     const refresh = async () => {
       try {
-        const r = await leadDiscountsApi.pending();
-        if (alive) setBadges((b) => ({ ...b, discount_approvals: (r?.data || []).length }));
+        const [first, changes] = await Promise.all([
+          leadDiscountsApi.pending(),
+          // Only count changes for people who can decide them.
+          canApproveDiscountChange() ? leadDiscountsApi.pendingChanges().catch(() => null) : null,
+        ]);
+        const total = (first?.data || []).length + (changes?.data || []).length;
+        if (alive) setBadges((b) => ({ ...b, discount_approvals: total }));
       } catch { /* ignore */ }
     };
     refresh();
     const off = onNotification((evt) => {
       if (evt?.type === 'discount.requested' || evt?.type === 'discount.decided') refresh();
     });
+    const offChanges = onSocketEvent('notification:new', (n) => { if (n?.type?.startsWith('discount_edit_')) refresh(); });
     const t = setInterval(refresh, 15_000);
-    return () => { alive = false; off(); clearInterval(t); };
+    return () => { alive = false; off(); offChanges(); clearInterval(t); };
   }, []);
 
   // WhatsApp unread badge. Gated on the 'whatsapp' tab. Live via the

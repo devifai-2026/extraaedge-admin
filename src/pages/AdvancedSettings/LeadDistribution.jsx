@@ -1,6 +1,7 @@
 // Lead Distribution — route incoming leads to a named person or a named group,
-// per acquisition channel.
+// per course and/or acquisition channel.
 //
+//   "Data Science                    -> Person A + Person B"
 //   "WhatsApp                        -> Person X"
 //   "WhatsApp + Facebook + Instagram -> Person Z + Person B"
 //
@@ -19,8 +20,9 @@ import AddIcon from '@mui/icons-material/Add';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
 import CallSplitIcon from '@mui/icons-material/CallSplit';
-import { leadRoutingApi, usersApi, dropdownsApi } from '../../lib/endpoints';
+import { leadRoutingApi, usersApi, dropdownsApi, programsApi } from '../../lib/endpoints';
 import { isRole, ROLES, LEAD_OWNER_ROLES_PARAM } from '../../lib/rbac';
+import AutoAssignSwitch from './AutoAssignSwitch';
 
 // Keep in sync with LEAD_ORIGINS in extraaedge-server/src/lib/leadOrigin.js.
 // The server also serves this list at GET /lead-routing-pools/origins; we
@@ -37,7 +39,7 @@ const originLabel = (o) => ORIGIN_META[o]?.label || o;
 const originColor = (o) => ORIGIN_META[o]?.color || '#64748b';
 
 const STRATEGY_LABEL = {
-  load_balanced: 'Load balanced (fewest leads from this channel wins)',
+  load_balanced: 'Load balanced (fewest leads of this kind wins)',
   round_robin: 'Round robin (strict rotation through the list)',
 };
 
@@ -45,6 +47,7 @@ const blankPool = () => ({
   name: '',
   origins: [],
   source_names: [],
+  program_ids: [],
   member_ids: [],
   strategy: 'load_balanced',
   priority: 100,
@@ -53,6 +56,7 @@ const blankPool = () => ({
 
 export default function LeadDistribution() {
   const canManage = isRole(ROLES.SUPER_ADMIN, ROLES.BRANCH_MANAGER);
+  const canDelete = isRole(ROLES.SUPER_ADMIN);
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState(null);
   const [pools, setPools] = useState([]);
@@ -61,6 +65,7 @@ export default function LeadDistribution() {
   // The tenant's own source + channel names, for pools that route by the
   // marketing vocabulary rather than a built-in channel (e.g. "Social Media").
   const [sourceNames, setSourceNames] = useState([]);
+  const [programs, setPrograms] = useState([]);
   const [editing, setEditing] = useState(null); // pool object or blankPool()
   const [deleting, setDeleting] = useState(null);
 
@@ -72,17 +77,19 @@ export default function LeadDistribution() {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const [p, u, o, src, ch] = await Promise.allSettled([
+      const [p, u, o, src, ch, pr] = await Promise.allSettled([
         leadRoutingApi.list(),
         usersApi.list({ role: LEAD_OWNER_ROLES_PARAM, limit: 200 }),
         leadRoutingApi.origins(),
         dropdownsApi.sources(),
         dropdownsApi.channels(),
+        programsApi.list(),
       ]);
       if (cancelled) return;
       setPools(p.value?.data || []);
       setOwners((u.value?.data || []).filter((x) => x.is_active !== false));
       if (Array.isArray(o.value?.data) && o.value.data.length) setOrigins(o.value.data);
+      setPrograms(pr.value?.data || []);
       // Sources and channels are matched the same way server-side, so offer
       // both in one list and de-duplicate.
       const names = [...(src.value?.data || []), ...(ch.value?.data || [])]
@@ -98,12 +105,18 @@ export default function LeadDistribution() {
     [owners],
   );
 
+  const programName = useMemo(() => {
+    const byId = new Map(programs.map((x) => [x.id, x.name]));
+    return (id) => byId.get(id) || 'Removed course';
+  }, [programs]);
+
   const save = async (form) => {
     setMsg(null);
     const body = {
       name: form.name.trim(),
       origins: form.origins,
       source_names: form.source_names,
+      program_ids: form.program_ids,
       member_ids: form.member_ids,
       strategy: form.strategy,
       priority: Number(form.priority) || 100,
@@ -152,13 +165,15 @@ export default function LeadDistribution() {
         <Typography variant="h5" sx={{ fontWeight: 700 }}>Lead Distribution</Typography>
       </Box>
       <Typography color="text.secondary" sx={{ mb: 2, fontSize: 14 }}>
-        Send leads from a channel to specific people. Pick one name or several —
-        with several, leads rotate among them. Pools are checked top to bottom by
-        priority; anything not claimed by a pool falls through to your
-        Assignment Rule.
+        Send leads for a course or channel to specific people. Course rules are
+        checked first, and those leads go only to the people listed. Leads no rule
+        claims use your Assignment Rule. A lead with no course set can&apos;t match a
+        course rule.
       </Typography>
 
       {msg && <Alert severity={msg.severity} sx={{ mb: 2 }} onClose={() => setMsg(null)}>{msg.text}</Alert>}
+
+      <AutoAssignSwitch />
 
       <Button
         variant="contained" startIcon={<AddIcon />} onClick={() => setEditing(blankPool())}
@@ -189,6 +204,9 @@ export default function LeadDistribution() {
                 </Box>
 
                 <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', mt: 1 }}>
+                  {(p.program_ids || []).map((id) => (
+                    <Chip key={`c-${id}`} size="small" label={programName(id)} sx={{ background: '#dbeafe', color: '#1d4ed8', fontWeight: 600 }} />
+                  ))}
                   {(p.origins || []).map((o) => (
                     <Chip
                       key={o} size="small" label={originLabel(o)}
@@ -202,15 +220,15 @@ export default function LeadDistribution() {
                   {members.map((m) => (
                     <Chip key={m.id} size="small" label={m.name || m.email} sx={{ background: '#ede9fe', color: '#5b21b6' }} />
                   ))}
-                  {members.length === 0 && (
-                    <Chip size="small" label="No eligible members — falls through" sx={{ background: '#fef3c7', color: '#92400e' }} />
+                  {members.length === 0 && missing === 0 && (
+                    <Chip size="small" label={p.program_ids?.length ? 'Nobody can receive these — leads stay unassigned' : 'No eligible members — falls through'} sx={{ background: '#fef3c7', color: '#92400e' }} />
                   )}
                 </Box>
 
                 {missing > 0 && (
                   <Typography sx={{ fontSize: 12, color: '#b45309', mt: 0.75 }}>
-                    {missing} listed member(s) can no longer receive leads (deactivated, or
-                    moved to a role that doesn&apos;t own leads). They&apos;re skipped, not removed.
+                    {missing} more on this rule not shown: in another branch, deactivated, or in a
+                    role that doesn&apos;t own leads. Editing the rule keeps them.
                   </Typography>
                 )}
                 <Typography sx={{ fontSize: 12, color: '#64748b', mt: 0.5 }}>
@@ -225,9 +243,11 @@ export default function LeadDistribution() {
                 <IconButton size="small" onClick={() => setEditing(p)} sx={{ color: '#1565C0' }}>
                   <EditIcon fontSize="small" />
                 </IconButton>
-                <IconButton size="small" onClick={() => setDeleting(p)} sx={{ color: '#dc2626' }}>
-                  <DeleteOutlineIcon fontSize="small" />
-                </IconButton>
+                {canDelete && (
+                  <IconButton size="small" onClick={() => setDeleting(p)} sx={{ color: '#dc2626' }}>
+                    <DeleteOutlineIcon fontSize="small" />
+                  </IconButton>
+                )}
               </Box>
             </Box>
           </Paper>
@@ -239,6 +259,8 @@ export default function LeadDistribution() {
         owners={owners}
         origins={origins}
         sourceNames={sourceNames}
+        programs={programs}
+        programName={programName}
         onClose={() => setEditing(null)}
         onSave={save}
       />
@@ -247,7 +269,7 @@ export default function LeadDistribution() {
         <DialogTitle sx={{ color: '#dc2626', fontWeight: 700 }}>Remove “{deleting?.name}”?</DialogTitle>
         <DialogContent>
           <Typography sx={{ fontSize: 13, color: '#555' }}>
-            New leads from {[...(deleting?.origins || []).map(originLabel), ...(deleting?.source_names || [])].join(', ') || 'these channels'} will
+            New leads from {[...(deleting?.program_ids || []).map(programName), ...(deleting?.origins || []).map(originLabel), ...(deleting?.source_names || [])].join(', ') || 'these channels'} will
             fall through to your Assignment Rule instead. Leads already assigned keep their owner.
           </Typography>
         </DialogContent>
@@ -260,7 +282,7 @@ export default function LeadDistribution() {
   );
 }
 
-function PoolEditor({ pool, owners, origins, sourceNames, onClose, onSave }) {
+function PoolEditor({ pool, owners, origins, sourceNames, programs, programName, onClose, onSave }) {
   const [form, setForm] = useState(blankPool());
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -277,8 +299,8 @@ function PoolEditor({ pool, owners, origins, sourceNames, onClose, onSave }) {
 
   const submit = async () => {
     if (!form.name.trim()) { setErr('Give the rule a name'); return; }
-    if (!form.origins.length && !form.source_names.length) {
-      setErr('Pick at least one channel or source — a rule with none can never match a lead');
+    if (!form.program_ids.length && !form.origins.length && !form.source_names.length) {
+      setErr('Pick at least one course, channel or source — a rule with none can never match a lead');
       return;
     }
     setBusy(true); setErr('');
@@ -299,9 +321,23 @@ function PoolEditor({ pool, owners, origins, sourceNames, onClose, onSave }) {
       <DialogContent>
         <TextField
           fullWidth size="small" margin="dense" label="Name *"
-          placeholder="e.g. Social leads"
+          placeholder="e.g. Data Science leads"
           value={form.name}
           onChange={(e) => setForm({ ...form, name: e.target.value })}
+        />
+
+        <Autocomplete
+          multiple size="small"
+          options={programs.map((x) => x.id)}
+          getOptionLabel={programName}
+          value={form.program_ids}
+          onChange={(_e, picked) => setForm({ ...form, program_ids: picked })}
+          renderInput={(params) => (
+            <TextField
+              {...params} margin="dense" label="Courses"
+              helperText="Leads for these courses go only to the people below. Leave empty for any course."
+            />
+          )}
         />
 
         <Autocomplete
@@ -313,7 +349,7 @@ function PoolEditor({ pool, owners, origins, sourceNames, onClose, onSave }) {
           renderInput={(params) => (
             <TextField
               {...params} margin="dense" label="Channels"
-              helperText="Leads arriving through any of these go to the people below."
+              helperText="Leads arriving through any of these. With a course picked too, both must match."
             />
           )}
         />
@@ -337,7 +373,13 @@ function PoolEditor({ pool, owners, origins, sourceNames, onClose, onSave }) {
           getOptionLabel={(o) => `${o.name || o.email}${o.role ? ` (${o.role})` : ''}`}
           isOptionEqualToValue={(o, v) => o.id === (v?.id ?? v)}
           value={selectedOwners}
-          onChange={(_e, picked) => setForm({ ...form, member_ids: picked.map((u) => u.id) })}
+          onChange={(_e, picked) => {
+            // Keep members this viewer can't see (another branch, deactivated):
+            // they aren't shown here, so they must not be dropped by an edit.
+            const visible = new Set(owners.map((u) => u.id));
+            const unseen = (form.member_ids || []).filter((id) => !visible.has(id));
+            setForm({ ...form, member_ids: [...unseen, ...picked.map((u) => u.id)] });
+          }}
           renderInput={(params) => (
             <TextField
               {...params} margin="dense" label="Assign to"
@@ -362,7 +404,7 @@ function PoolEditor({ pool, owners, origins, sourceNames, onClose, onSave }) {
           fullWidth size="small" margin="dense" type="number" label="Priority"
           value={form.priority}
           onChange={(e) => setForm({ ...form, priority: e.target.value })}
-          helperText="Lower wins. Put a narrow rule (one channel) above a broad one so it gets first claim."
+          helperText="Lower wins. Course rules always come before channel-only rules."
         />
 
         {err && <div style={{ color: '#dc2626', fontSize: 12, marginTop: 12 }}>{err}</div>}

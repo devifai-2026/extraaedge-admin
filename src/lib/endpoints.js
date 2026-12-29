@@ -281,6 +281,12 @@ export const leadDiscountsApi = {
   decide: (leadId, body) => api.post(`/lead-discounts/${leadId}/decide`, body),
   // Pending-approval queue for the acting manager (team/branch-scoped server-side).
   pending: () => api.get('/lead-discounts/pending'),
+  // Change an already-approved discount. The approved % stays active until a
+  // branch manager / super admin approves. Body: { discount_percent, reason }.
+  requestChange: (leadId, body) => api.post(`/lead-discounts/${leadId}/revisions`, body),
+  // Body: { decision, final_percent?, reject_reason? }.
+  decideChange: (leadId, body) => api.post(`/lead-discounts/${leadId}/revisions/decide`, body),
+  pendingChanges: () => api.get('/lead-discounts/revisions/pending'),
 };
 
 export const branchesApi = {
@@ -582,6 +588,8 @@ export const campaignsDripApi = {
 export const leadRoutingApi = {
   list: () => api.get('/lead-routing-pools'),
   origins: () => api.get('/lead-routing-pools/origins'),
+  autoAssignStatus: () => api.get('/lead-routing-pools/auto-assign'),
+  setAutoAssignPaused: (paused) => api.put('/lead-routing-pools/auto-assign', { paused }),
   get: (id) => api.get(`/lead-routing-pools/${id}`),
   create: (body) => api.post('/lead-routing-pools', body),
   update: (id, body) => api.put(`/lead-routing-pools/${id}`, body),
@@ -743,7 +751,9 @@ export const admissionsApi = {
   delete: (id) => api.delete(`/admissions/${id}`),
 
   // Status transitions
-  approve: (id) => api.post(`/admissions/${id}/approve`),
+  // body: { payment_amount? } — what was actually received, when it differs
+  // from the amount recorded on the student's form.
+  approve: (id, body) => api.post(`/admissions/${id}/approve`, body || {}),
   // Provision the student LMS portal after approval; returns { student,
   // set_password_url, emailed } so the UI can offer a copy-link fallback.
   confirmCourse: (id) => api.post(`/admissions/${id}/confirm-course`),
@@ -751,6 +761,9 @@ export const admissionsApi = {
   emiDigest: (days = 7) => api.get(`/admissions/emi-digest`, withBranch({ days })),
   // Counsellor "My Students": their converted leads + submitted admissions.
   myStudents: () => api.get('/admissions/my-students'),
+  // Counsellor adds their own confirmed student to a batch (first time only).
+  openBatches: (admissionId) => api.get(`/admissions/my-students/${admissionId}/batches`),
+  addToBatch: (admissionId, body) => api.post(`/admissions/my-students/${admissionId}/batch`, body),
   break: (id, reason) => api.post(`/admissions/${id}/break`, reason ? { reason } : {}),
   resume: (id) => api.post(`/admissions/${id}/resume`),
   complete: (id) => api.post(`/admissions/${id}/complete`),
@@ -1083,6 +1096,8 @@ export const placementApi = {
   moveStage: (id, body) => api.post(`/placement/applications/${id}/move`, body),
   applicationHistory: (id) => api.get(`/placement/applications/${id}/history`),
   studentReport: (studentId) => api.get(`/placement/students/${studentId}/report`),
+  students: (params) => api.get('/placement/students', withBranch(params)),
+  setReadiness: (studentId, body) => api.put(`/placement/students/${studentId}/readiness`, body),
 };
 
 // ---- LMS: admin analytics + student sudo-login (super_admin/branch_mgr) ----

@@ -24,13 +24,11 @@ import {
 import CloseIcon from '@mui/icons-material/Close';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
+import { FULL_PAYMENT_WAIVER } from '../../lib/feeMath';
 import './ProgramFormDialog.css';
 
 const MAX_INSTALLMENTS = 4;
 const ORDINAL = ['1st', '2nd', '3rd', '4th'];
-// Flat waiver a student gets for paying the whole fee in one go (Pay-in-full =
-// course fee − this). A fixed amount, not the program's registration.
-const FULL_PAYMENT_WAIVER = 5000;
 
 const num = (v) => {
     const n = Number(v);

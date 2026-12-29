@@ -38,6 +38,9 @@ export default function VerifyAdmissionDialog({ open, admissionId, onClose, onCh
   const [rejectMode, setRejectMode] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
   const [busy, setBusy] = useState(false);
+  // What actually reached the bank, checked against the proof. Text, so the
+  // figure is only ever what was typed.
+  const [received, setReceived] = useState('');
 
   useEffect(() => {
     if (!open || !admissionId) return undefined;
@@ -45,7 +48,11 @@ export default function VerifyAdmissionDialog({ open, admissionId, onClose, onCh
     setLoading(true); setError(''); setData(null); setPhotoUrl(null); setProofUrl(null);
     setRejectMode(false); setRejectReason('');
     admissionsApi.get(admissionId)
-      .then((r) => { if (alive) setData(r?.data || null); })
+      .then((r) => {
+        if (!alive) return;
+        setData(r?.data || null);
+        setReceived(r?.data?.payment_amount != null ? String(Number(r.data.payment_amount)) : '');
+      })
       .catch((e) => { if (alive) setError(e?.message || 'Failed to load'); })
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
@@ -78,10 +85,15 @@ export default function VerifyAdmissionDialog({ open, admissionId, onClose, onCh
   // should see before approving.
   const isInstallment = installments.length > 0;
 
+  const canCorrect = Boolean(data) && !data.payment_verified_at && Number(data.payment_amount) > 0;
+  const receivedOk = !canCorrect || (/^\d+(\.\d{1,2})?$/.test(received) && Number(received) > 0
+    && (data.total_fees == null || Number(received) <= Number(data.total_fees)));
+  const corrected = canCorrect && receivedOk && Number(received) !== Number(data.payment_amount);
+
   const approve = async () => {
     setBusy(true); setError('');
     try {
-      await admissionsApi.approve(admissionId);
+      await admissionsApi.approve(admissionId, corrected ? { payment_amount: Number(received) } : undefined);
       onChanged?.();
       onClose?.();
     } catch (e) {
@@ -262,7 +274,19 @@ export default function VerifyAdmissionDialog({ open, admissionId, onClose, onCh
 
                   {/* Payment facts */}
                   <Box sx={{ flex: 1, minWidth: 240, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 1.5 }}>
-                    <KV label="Amount Paid" value={data.payment_amount != null ? `₹ ${fmtMoney(data.payment_amount)}` : '—'} />
+                    {canCorrect ? (
+                      <TextField
+                        size="small" label="Amount received (₹)" value={received} disabled={busy}
+                        onChange={(e) => { if (/^\d*\.?\d{0,2}$/.test(e.target.value)) setReceived(e.target.value); }}
+                        error={!receivedOk}
+                        helperText={!receivedOk
+                          ? 'Enter an amount above 0, up to the total fees'
+                          : corrected ? `Form recorded ₹ ${fmtMoney(data.payment_amount)}` : 'Check against the screenshot'}
+                        slotProps={{ htmlInput: { inputMode: 'decimal' } }}
+                      />
+                    ) : (
+                      <KV label="Amount Paid" value={data.payment_amount != null ? `₹ ${fmtMoney(data.payment_amount)}` : '—'} />
+                    )}
                     <KV label="UTR / Reference" value={data.payment_utr} />
                     <KV
                       label="Paid Into"
@@ -336,7 +360,7 @@ export default function VerifyAdmissionDialog({ open, admissionId, onClose, onCh
         </Button>
         <Button
           onClick={approve}
-          disabled={busy || loading || rejectMode}
+          disabled={busy || loading || rejectMode || !receivedOk}
           startIcon={<CheckCircleIcon />}
           variant="contained"
           color="success"

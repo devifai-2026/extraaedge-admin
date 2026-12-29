@@ -74,13 +74,13 @@ const blankTabPerms = () => Object.fromEntries(TAB_KEYS.map((k) => [k, 'hidden']
 const SCOPE_PREFIXES = {
   account_manager: ['accounts.'],
   qa: ['qa.'],
-  hr: ['hr.'],
+  hr: ['hr.', 'placement.students'],
   hr_recruiter: ['hr.'],
   hr_team_lead: ['hr.', 'placement.', 'lms.'],
   placement: ['placement.'],
   placement_officer: ['placement.', 'hr.interviews'],
   trainer: ['trainer.', 'courses.'],
-  head_trainer: ['trainer.', 'courses.', 'lms.'],
+  head_trainer: ['trainer.', 'courses.', 'lms.', 'placement.students'],
   student: ['student.'],
 };
 

@@ -17,6 +17,9 @@ import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import { useNavigate } from 'react-router-dom';
 import { leadDiscountsApi, admissionsApi } from '../../lib/endpoints';
 import { onNotification } from '../../lib/socket';
+import { percentError } from '../../lib/percent';
+import PercentField from '../../components/PercentField/PercentField';
+import DiscountChangeApprovals from './DiscountChangeApprovals';
 
 const fmtINR = (n) => (n != null ? Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 }) : '—');
 
@@ -211,6 +214,9 @@ export default function DiscountApprovals() {
       <ApproveDialog open={!!approving} row={approving} onClose={() => setApproving(null)} onSubmit={submitApprove} />
       <RejectDialog open={!!rejecting} lead={rejecting?.lead_name} onClose={() => setRejecting(null)} onSubmit={submitReject} />
 
+      {/* Changes to already-approved discounts (second approval). */}
+      <DiscountChangeApprovals />
+
       {/* Mid-admission fee reductions awaiting approval (separate flow, same
           manager audience). */}
       <FeeReductionApprovals />
@@ -241,12 +247,8 @@ function ApproveDialog({ open, row, onClose, onSubmit }) {
           Requested <strong>{requested}%</strong> by {row.requested_by_name || 'a counsellor'}.
           You can grant a different % below. Approving will convert the lead.
         </Typography>
-        <TextField
-          size="small" type="number" fullWidth autoFocus label="Approved discount %"
-          value={pct} onChange={(e) => setPct(e.target.value)}
-          inputProps={{ min: 0, max: 100, step: 1 }}
-        />
-        {edited && (
+        <PercentField fullWidth autoFocus label="Approved discount %" value={pct} onChange={setPct} />
+        {edited && !percentError(pct) && (
           <Alert severity="info" sx={{ mt: 1.5, fontSize: 12, py: 0 }}>
             Granting {Number(pct)}% instead of the requested {requested}%.
           </Alert>
@@ -254,7 +256,7 @@ function ApproveDialog({ open, row, onClose, onSubmit }) {
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>Cancel</Button>
-        <Button color="success" variant="contained" disableElevation onClick={() => onSubmit(pct)}>
+        <Button color="success" variant="contained" disableElevation disabled={Boolean(percentError(pct))} onClick={() => onSubmit(pct)}>
           Approve &amp; convert
         </Button>
       </DialogActions>

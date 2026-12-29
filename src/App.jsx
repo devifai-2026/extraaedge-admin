@@ -145,6 +145,7 @@ import PlacementOpenings from './pages/Placement/PlacementOpenings'
 import PlacementApplications from './pages/Placement/PlacementApplications'
 import PlacementStages from './pages/Placement/PlacementStages'
 import PlacementStudentReport from './pages/Placement/PlacementStudentReport'
+import PlacementStudents from './pages/Placement/PlacementStudents'
 import PlacementAnalytics from './pages/Placement/PlacementAnalytics'
 
 // Each route declares the backend tab key it requires.
@@ -298,7 +299,8 @@ function App() {
         <Route path="/placement/openings" element={<ProtectedRoute tab="placement.openings"><Layout><PlacementOpenings /></Layout></ProtectedRoute>} />
         <Route path="/placement/applications" element={<ProtectedRoute tab="placement.applications"><Layout><PlacementApplications /></Layout></ProtectedRoute>} />
         <Route path="/placement/stages" element={<ProtectedRoute tab="placement.applications"><Layout><PlacementStages /></Layout></ProtectedRoute>} />
-        <Route path="/placement/students/:id" element={<ProtectedRoute tab="placement.applications"><Layout><PlacementStudentReport /></Layout></ProtectedRoute>} />
+        <Route path="/placement/students" element={<ProtectedRoute tab="placement.students"><Layout><PlacementStudents /></Layout></ProtectedRoute>} />
+        <Route path="/placement/students/:id" element={<ProtectedRoute tab={['placement.applications', 'placement.students']}><Layout><PlacementStudentReport /></Layout></ProtectedRoute>} />
         <Route path="/placement/analytics" element={<ProtectedRoute tab="placement.dashboard"><Layout><PlacementAnalytics /></Layout></ProtectedRoute>} />
         {/* Reachable two ways: a head_trainer's course home (trainer.classes)
             and a branch manager's batch scheduling (courses.manage). Gating on

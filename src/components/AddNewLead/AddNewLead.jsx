@@ -48,6 +48,9 @@ import CampaignOutlinedIcon from "@mui/icons-material/CampaignOutlined";
 import TuneIcon from "@mui/icons-material/Tune";
 import { isRole, ROLES, isLeadOwnerRole, isReadOnlyRole } from "../../lib/rbac";
 import { isEmail } from "../../lib/validators";
+import { percentError } from "../../lib/percent";
+import PercentField from "../PercentField/PercentField";
+import DiscountPreview from "../PercentField/DiscountPreview";
 
 
 // Build initial form. All ID fields default to '' (empty string) so the Select
@@ -413,6 +416,13 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
     // stage), using the flag rather than a hardcoded stage code.
     const selectedStage = (stages.data || []).find((s) => s.id === formData.stage_id) || null;
     const isConversionStage = selectedStage?.is_success === true;
+    // Already converted: the discount is agreed, so moving between converted
+    // stages must not send one (the 0% default would wipe it). Changes go
+    // through "Request change" on the fee offer.
+    const alreadyConverted = isEditMode
+        && (stages.data || []).some((s) => s.id === leadData?.stage_id && s.is_success === true);
+    const showDiscount = isConversionStage && !alreadyConverted;
+    const selectedProgram = (programs.data || []).find((p) => p.id === formData.program_id) || null;
     // True when this edit moves the lead (stage or sub-stage differs from saved).
     const stageIsChanging = isEditMode && Boolean(formData.stage_id) && (
         formData.stage_id !== (leadData?.stage_id || '')
@@ -823,7 +833,7 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
                         // server insert a duplicate planned follow-up.
                         // Discount is only honored by the backend when the
                         // destination is a CONVERSION stage; harmless otherwise.
-                        ...(formData.discount_percent !== '' && formData.discount_percent != null
+                        ...(showDiscount && formData.discount_percent !== '' && formData.discount_percent != null
                             ? {
                                 discount_percent: Number(formData.discount_percent),
                                 ...(formData.discount_reason ? { discount_reason: formData.discount_reason } : {}),
@@ -873,13 +883,9 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
             }
         }
         // Discount % is mandatory when converting (0% = no discount).
-        if (isConversionStage) {
-            const d = formData.discount_percent;
-            const n = Number(d);
-            if (d === '' || d == null || !Number.isFinite(n) || n < 0 || n > 100) {
-                setSubmitError('Discount % is required (0–100). Pick 0% for no discount.');
-                return;
-            }
+        if (showDiscount && percentError(formData.discount_percent)) {
+            setSubmitError('Discount % is required (0–100, up to 2 decimals). Pick 0% for no discount.');
+            return;
         }
         if (stageIsChanging && !(formData.closure_remarks || '').trim()) {
             setSubmitError('Add an update note explaining the stage change.');
@@ -1475,7 +1481,7 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
                                     ("Marks as Converted"), i.e. when the lead is about to be
                                     enrolled. Counsellors can self-apply up to 10%; higher
                                     routes to branch/sales-manager approval (server-enforced). */}
-                                {isConversionStage && (
+                                {showDiscount && (
                                     <div className="ale-discount">
                                         <div className="ale-discount__label">Discount % <span style={{ color: '#d32f2f' }}>*</span></div>
                                         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -1489,29 +1495,15 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
                                                     onClick={() => setField('discount_percent')({ target: { value: pct } })}
                                                 />
                                             ))}
-                                            <TextField
-                                                size="small"
-                                                type="number"
+                                            <PercentField
                                                 label="Custom %"
                                                 required
-                                                error={formData.discount_percent === ''}
                                                 value={formData.discount_percent}
-                                                onChange={(e) => {
-                                                    let v = e.target.value;
-                                                    if (v !== '') {
-                                                        let n = Number(v);
-                                                        if (Number.isNaN(n)) return;
-                                                        if (n < 0) n = 0;
-                                                        if (n > 100) n = 100;
-                                                        v = String(n);
-                                                    }
-                                                    setField('discount_percent')({ target: { value: v } });
-                                                }}
-                                                onKeyDown={(e) => { if (e.key === '-' || e.key === 'e' || e.key === '+') e.preventDefault(); }}
-                                                inputProps={{ min: 0, max: 100, step: 1 }}
-                                                sx={{ width: 120 }}
+                                                onChange={(v) => setField('discount_percent')({ target: { value: v } })}
+                                                sx={{ width: 150 }}
                                             />
                                         </div>
+                                        <DiscountPreview courseFees={selectedProgram?.course_fees} percent={formData.discount_percent} />
                                         {discountNeedsApproval && (
                                             <Alert severity="warning" sx={{ mt: 1, fontSize: 12, py: 0 }}>
                                                 Above 10% — this will be sent to a branch/sales manager for approval.

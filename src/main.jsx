@@ -5,6 +5,10 @@ import App from './App.jsx'
 import { auth } from './lib/api'
 import { applyThemeFromUser } from './theme/applyTheme'
 import { setAppTimezone } from './lib/appTimezone'
+import { installNumberInputGuard } from './lib/numberInputGuard'
+
+// Scrolling must never change an amount.
+installNumberInputGuard()
 
 // Apply the user's saved theme BEFORE React mounts so the first paint is
 // already in the right colors — no flash of red-then-purple. The user blob

@@ -121,7 +121,7 @@ const FiltersOptions = ({ onRefresh, onDistributeSelected, selectedCount = 0, to
         if (autoAssigning) return;
         if (unassignedCount > 0) {
             const ok = window.confirm(
-                `Run round-robin auto-assignment on ${unassignedCount} unassigned lead${unassignedCount === 1 ? '' : 's'}?`,
+                `Run auto-assignment on ${unassignedCount} unassigned lead${unassignedCount === 1 ? '' : 's'}?`,
             );
             if (!ok) return;
         }
@@ -129,7 +129,9 @@ const FiltersOptions = ({ onRefresh, onDistributeSelected, selectedCount = 0, to
         try {
             const r = await leadsApi.autoAssignUnassigned();
             const d = r?.data || {};
-            const msg = d.assigned > 0
+            const msg = d.paused
+                ? `Auto-assignment is paused, so only course rules ran: ${d.assigned || 0} assigned, ${d.skipped || 0} left unassigned.`
+                : d.assigned > 0
                 ? `Auto-assigned ${d.assigned} lead${d.assigned === 1 ? '' : 's'}` +
                   (d.skipped > 0 ? ` · ${d.skipped} skipped (no rule matched)` : '')
                 : d.found === 0

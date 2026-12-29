@@ -79,6 +79,7 @@ const HOLD_REASON_TEXT = {
   no_peers: 'Nobody else in this role class is active',
   owner_role: 'Current owner can no longer hold leads',
   no_owner: 'Owner account no longer exists',
+  course_rule: 'Course rule: nobody else on it is free',
   policy_no_reassign: 'Policy notifies only — it does not reassign',
   unknown_legacy: 'Escalated before reasons were recorded — will retry',
 };

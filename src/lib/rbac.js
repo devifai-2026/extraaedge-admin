@@ -111,7 +111,7 @@ const ROLE_TRAINER_TABS = [
   'trainer.projects', 'trainer.interviews', 'trainer.leaderboard',
   'trainer.materials',
 ];
-const ROLE_HEAD_TRAINER_TABS = ['courses.manage', ...ROLE_TRAINER_TABS];
+const ROLE_HEAD_TRAINER_TABS = ['courses.manage', ...ROLE_TRAINER_TABS, 'placement.students'];
 const ROLE_STUDENT_TABS = [
   'student.home', 'student.classes', 'student.forum', 'student.tests',
   'student.projects', 'student.leaderboard', 'student.catalog',
@@ -147,7 +147,7 @@ const ROLE_HIRING_TABS = [
   'hiring.dashboard', 'hiring.positions', 'hiring.candidates',
   'hiring.interviews', 'hiring.statuses', 'hiring.imports',
 ];
-const ROLE_PLACEMENT_TABS = ['placement.dashboard', 'placement.companies', 'placement.openings', 'placement.applications'];
+const ROLE_PLACEMENT_TABS = ['placement.dashboard', 'placement.companies', 'placement.openings', 'placement.applications', 'placement.students'];
 
 // Front-line roles that carry a personal queue of leads. Mirrors the server's
 // LEAD_OWNER_ROLES — these are the buckets a lead can be assigned to, and the
@@ -193,7 +193,7 @@ const ROLE_BRANCH_MANAGER_TABS = [
   'hr.dashboard', 'hr.interviews', 'hr.certificates',
   'hr.my_leave', 'hr.leave_calendar', 'hr.leave_approvals',
   'placement.dashboard', 'placement.companies', 'placement.openings',
-  'placement.applications',
+  'placement.applications', 'placement.students',
 ];
 
 const FALLBACK_TABS = {
@@ -220,7 +220,7 @@ const FALLBACK_TABS = {
   [ROLES.TRAINER]: ROLE_TRAINER_TABS,
   [ROLES.STUDENT]: ROLE_STUDENT_TABS,
   [ROLES.QA]: ROLE_QA_TABS,
-  [ROLES.HR]: ROLE_HR_TABS,
+  [ROLES.HR]: [...ROLE_HR_TABS, 'placement.students'],
   [ROLES.PLACEMENT]: ROLE_PLACEMENT_TABS,
   // HR team lead oversees both HR and placement, plus the LMS analytics the
   // MoM's student/drop reports need.
@@ -285,6 +285,18 @@ export const isRole = (...roles) => roles.includes(currentRole());
 //
 // The narrow exceptions (approving a discount, admission approve/reject, bulk
 // import) are opted back in at their own call sites, not here.
+// Who gives the second approval when an approved discount is changed.
+// Mirrors DISCOUNT.REVISION_APPROVER_ROLES on the server.
+export const canApproveDiscountChange = () => isRole(ROLES.SUPER_ADMIN, ROLES.BRANCH_MANAGER);
+// Who can request that change (own leads / team enforced by the server).
+export const canRequestDiscountChange = () => isRole(ROLES.SUPER_ADMIN, ROLES.SALES_MANAGER, ...LEAD_OWNER_ROLES);
+
+// Who may overrule placement eligibility. HR and branch managers only view.
+// Mirrors overrideGate in the server's placement/routes.js.
+export const canOverrideReadiness = () => isRole(
+  ROLES.SUPER_ADMIN, ROLES.PLACEMENT, ROLES.PLACEMENT_OFFICER, ROLES.HR_TEAM_LEAD, ROLES.HEAD_TRAINER,
+);
+
 export const isReadOnlyRole = () => currentRole() === ROLES.BRANCH_MANAGER;
 
 export const isLeadOwnerRole = () => {
@@ -399,6 +411,7 @@ const TAB_TO_ROUTE = {
   'placement.companies':   '/placement/companies',
   'placement.openings':    '/placement/openings',
   'placement.applications': '/placement/applications',
+  'placement.students':    '/placement/students',
   // ---- Student panel (separate /student/* layout) ----
   'student.home':          '/student/home',
   'student.classes':       '/student/classes',

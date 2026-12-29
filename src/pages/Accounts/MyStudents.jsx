@@ -10,11 +10,13 @@ import {
 import RefreshIcon from '@mui/icons-material/Refresh';
 import TuneIcon from '@mui/icons-material/Tune';
 import LinkIcon from '@mui/icons-material/Link';
+import GroupAddOutlinedIcon from '@mui/icons-material/GroupAddOutlined';
 import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
 import { useNavigate } from 'react-router-dom';
 import { admissionsApi } from '../../lib/endpoints';
 import ConfigureFeeOffer from '../../components/ConfigureFeeOffer/ConfigureFeeOffer';
 import StatusPill from './StatusPill';
+import AddToBatchDialog from './AddToBatchDialog';
 import { fmtDate } from './utils';
 
 export default function MyStudents() {
@@ -23,6 +25,7 @@ export default function MyStudents() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [offerLeadId, setOfferLeadId] = useState(null);
+  const [batchRow, setBatchRow] = useState(null);
   const [toast, setToast] = useState(null);
 
   const reload = useCallback(async () => {
@@ -68,7 +71,7 @@ export default function MyStudents() {
       </Box>
       <Typography variant="body2" sx={{ color: '#64748b', mb: 2 }}>
         Students from the leads you converted. Configure the fee offer, then send the admission link.
-        The accounts team verifies and approves once the student submits.
+        The accounts team verifies and approves once the student submits. Then add the student to a batch.
       </Typography>
 
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
@@ -87,6 +90,7 @@ export default function MyStudents() {
               <TableRow sx={{ background: '#fafafa' }}>
                 <TableCell>Student</TableCell>
                 <TableCell>Program</TableCell>
+                <TableCell>Batch</TableCell>
                 <TableCell>Admission date</TableCell>
                 <TableCell align="center">Status</TableCell>
                 <TableCell align="right">Actions</TableCell>
@@ -97,6 +101,7 @@ export default function MyStudents() {
                 <TableRow key={r.admission_id || r.lead_id} hover>
                   <TableCell>{r.student_name || r.email || '—'}</TableCell>
                   <TableCell sx={{ color: '#64748b' }}>{r.program_name || '—'}</TableCell>
+                  <TableCell sx={{ color: '#64748b' }}>{r.batch_name || '—'}</TableCell>
                   <TableCell sx={{ color: '#64748b' }}>{fmtDate(r.event_at)}</TableCell>
                   <TableCell align="center">
                     {r.has_admission
@@ -107,13 +112,23 @@ export default function MyStudents() {
                     {r.has_admission ? (
                       // Student already submitted → the public link is gone;
                       // the counsellor reviews the filled form (read-only).
-                      <Button
-                        size="small" variant="outlined" startIcon={<DescriptionOutlinedIcon />}
-                        onClick={() => navigate(`/leadlist?focus=${r.lead_id}`)}
-                        sx={{ textTransform: 'none' }} disabled={!r.lead_id}
-                      >
-                        View form
-                      </Button>
+                      <>
+                        {r.has_student_account && !r.batch_name && r.admission_status === 'attending' && (
+                          <Button
+                            size="small" variant="contained" disableElevation startIcon={<GroupAddOutlinedIcon />}
+                            onClick={() => setBatchRow(r)} sx={{ mr: 1, textTransform: 'none' }}
+                          >
+                            Add to batch
+                          </Button>
+                        )}
+                        <Button
+                          size="small" variant="outlined" startIcon={<DescriptionOutlinedIcon />}
+                          onClick={() => navigate(`/leadlist?focus=${r.lead_id}`)}
+                          sx={{ textTransform: 'none' }} disabled={!r.lead_id}
+                        >
+                          View form
+                        </Button>
+                      </>
                     ) : (
                       <>
                         <Button
@@ -146,6 +161,14 @@ export default function MyStudents() {
         onClose={() => setOfferLeadId(null)}
         onSaved={() => { setOfferLeadId(null); setToast({ severity: 'success', text: 'Fee offer saved. You can now send the admission link.' }); reload(); }}
       />
+
+      {batchRow && (
+        <AddToBatchDialog
+          row={batchRow}
+          onClose={() => setBatchRow(null)}
+          onDone={(text) => { setBatchRow(null); setToast({ severity: 'success', text }); reload(); }}
+        />
+      )}
 
       <Snackbar open={!!toast} autoHideDuration={4000} onClose={() => setToast(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}>
         {toast ? <Alert severity={toast.severity} onClose={() => setToast(null)} sx={{ whiteSpace: 'pre-line' }}>{toast.text}</Alert> : undefined}

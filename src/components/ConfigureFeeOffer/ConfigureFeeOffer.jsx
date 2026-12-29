@@ -20,6 +20,9 @@ import {
 import CloseIcon from '@mui/icons-material/Close';
 import AutoFixHighIcon from '@mui/icons-material/AutoFixHigh';
 import { leadFeeOffersApi, paymentAccountsApi } from '../../lib/endpoints';
+import { computeFee, FULL_PAYMENT_WAIVER } from '../../lib/feeMath';
+import { canRequestDiscountChange } from '../../lib/rbac';
+import RequestDiscountChangeDialog from './RequestDiscountChangeDialog';
 
 // Short, scannable label for a payment account in the picker dropdown.
 const acctLabel = (a) => {
@@ -144,6 +147,13 @@ export default function ConfigureFeeOffer({ open, leadId, onClose, onSaved }) {
   // Approved discount % for this lead (backend returns it only when approved);
   // null → show N/A.
   const [discount, setDiscount] = useState(null);
+  // A requested change to that discount, waiting for its second approval.
+  const [pendingChange, setPendingChange] = useState(null);
+  // The discount changed after this offer was saved, so its price is old.
+  const [needsResave, setNeedsResave] = useState(false);
+  const [changingDiscount, setChangingDiscount] = useState(false);
+  // Bumped to reload everything after the discount is changed.
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     if (!open || !leadId) return undefined;
@@ -165,6 +175,8 @@ export default function ConfigureFeeOffer({ open, leadId, onClose, onSaved }) {
         setPrograms(progs);
         // Backend only includes `discount` when it's approved.
         setDiscount(data.discount || null);
+        setPendingChange(data.discount_revision || null);
+        setNeedsResave(Boolean(data.offer_needs_resave));
         // accts is either an array, or { __error } when the fetch failed.
         const acctsFailed = accts && !Array.isArray(accts) && accts.__error;
         setAcctsError(acctsFailed ? accts.__error : '');
@@ -259,7 +271,7 @@ export default function ConfigureFeeOffer({ open, leadId, onClose, onSaved }) {
       .catch((e) => { if (alive) setError(e?.message || 'Failed to load'); })
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
-  }, [open, leadId]);
+  }, [open, leadId, reloadKey]);
 
   // Swapping the course resets the fee plan to the NEW course's catalogue
   // defaults. The Total-fee field is read-only (catalogue-driven), so the
@@ -291,15 +303,6 @@ export default function ConfigureFeeOffer({ open, leadId, onClose, onSaved }) {
     });
   };
 
-  // Flat waiver applied ONLY in Pay-in-full: a student paying the whole fee in
-  // one go gets ₹5,000 off, so full payment = (course fee − 5,000), and the
-  // discount is then applied over that. This is a fixed amount, not the
-  // program's registration (which can differ, e.g. 10,000).
-  const FULL_PAYMENT_WAIVER = 5000;
-  // Online mode of training gets a flat ₹10,000 off the course fee, applied
-  // BEFORE the discount. Stacks with the full-payment waiver.
-  const ONLINE_DEDUCTION = 10000;
-
   // Live tally for the math indicator at the bottom.
   // `cfGross` is the course_fees field: the TOTAL the student pays, and the
   // registration amount is a SLICE OF IT (paid upfront), not an extra charge
@@ -320,13 +323,11 @@ export default function ConfigureFeeOffer({ open, leadId, onClose, onSaved }) {
   const waiverApplies = isFull || fullWaiverOnSplit;
   // Online mode of training: a flat ₹10,000 off the course fee, before discount.
   const isOnline = String(form?.mode_of_training || '').toLowerCase() === 'online';
-  const onlineCut = isOnline ? ONLINE_DEDUCTION : 0;
-  const waiverCut = waiverApplies ? FULL_PAYMENT_WAIVER : 0;
-  // Base the discount is applied to: course fee minus the online deduction and
-  // the full-payment waiver (both stack), floored at 0.
-  const discountBase = Math.max(0, cfGross - onlineCut - waiverCut);
-  // `cf` = what the student pays after the discount, for the current mode.
-  const cf = Math.round(discountBase * (1 - discountPct / 100) * 100) / 100;
+  // `cf` = what the student pays after the flat cuts and the discount, for the
+  // current mode. See lib/feeMath.
+  const { onlineCut, waiverCut, payable: cf } = computeFee({
+    courseFees: cfGross, discountPct, online: isOnline, fullWaiver: waiverApplies,
+  });
   const maxParts = isPart ? 3 : 4;
   const installSum = useMemo(() => (
     (form?.fee_installments || []).slice(0, maxParts).reduce((a, r) => a + Number(r.amount || 0), 0)
@@ -450,6 +451,8 @@ export default function ConfigureFeeOffer({ open, leadId, onClose, onSaved }) {
         // Record the "part payment on full" intent (only ever true in a split
         // mode where the waiver was toggled on).
         full_waiver_applied: fullWaiverOnSplit,
+        // Lets the server refuse if the approved % changed while this was open.
+        expected_discount_percent: discountPct,
         fee_installments: isSplit
           ? form.fee_installments
               .slice(0, maxParts)
@@ -511,7 +514,23 @@ export default function ConfigureFeeOffer({ open, leadId, onClose, onSaved }) {
                   · approved by {discount.approved_by_name}
                 </Typography>
               )}
+              {discount && !pendingChange && canRequestDiscountChange() && (
+                <Button size="small" onClick={() => setChangingDiscount(true)} sx={{ ml: 'auto', textTransform: 'none' }}>
+                  Request change
+                </Button>
+              )}
             </Box>
+            {pendingChange && (
+              <Alert severity="info">
+                Change to {Number(pendingChange.requested_percent)}% is waiting for branch manager or super admin
+                approval (requested by {pendingChange.requested_by_name || 'staff'}). {discountPct}% stays active until then.
+              </Alert>
+            )}
+            {needsResave && (
+              <Alert severity="warning">
+                Discount changed: review and save the offer again. The admission link is blocked until you do.
+              </Alert>
+            )}
 
             {/* Course + base figures. Four fields on one row at md+;
                 wraps to 2x2 on smaller widths automatically. */}
@@ -823,6 +842,15 @@ export default function ConfigureFeeOffer({ open, leadId, onClose, onSaved }) {
           {saving ? 'Saving…' : (hadOffer ? 'Save changes' : 'Save offer')}
         </Button>
       </DialogActions>
+      {changingDiscount && (
+        <RequestDiscountChangeDialog
+          leadId={leadId}
+          currentPercent={discountPct}
+          courseFees={cfGross}
+          onClose={() => setChangingDiscount(false)}
+          onDone={() => { setChangingDiscount(false); setReloadKey((k) => k + 1); }}
+        />
+      )}
     </Dialog>
   );
 }
