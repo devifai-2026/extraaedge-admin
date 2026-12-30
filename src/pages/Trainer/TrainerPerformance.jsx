@@ -142,7 +142,7 @@ export default function TrainerPerformance() {
         <Section title="Modules">
           <Table size="small">
             <TableHead><TableRow sx={{ '& th': { color: '#64748b', fontWeight: 700, fontSize: 12 } }}>
-              <TableCell>Module</TableCell><TableCell>Course</TableCell><TableCell>Trainer</TableCell>
+              <TableCell>Module</TableCell><TableCell>Course</TableCell><TableCell>Batch</TableCell><TableCell>Trainer</TableCell>
               <TableCell>Start</TableCell><TableCell>End</TableCell><TableCell>Planned</TableCell>
               <TableCell align="center">Classes</TableCell><TableCell align="center">Status</TableCell>
             </TableRow></TableHead>
@@ -150,9 +150,10 @@ export default function TrainerPerformance() {
               {rows.map((r) => {
                 const pct = r.classes_planned ? Math.round((r.classes_completed / r.classes_planned) * 100) : 0;
                 return (
-                  <TableRow key={r.module_id}>
+                  <TableRow key={`${r.module_id}:${r.batch_id}:${r.trainer_id}`}>
                     <TableCell sx={{ fontWeight: 600 }}>{r.module_name}</TableCell>
                     <TableCell sx={{ fontSize: 12, color: '#64748b' }}>{r.course_name}</TableCell>
+                    <TableCell sx={{ fontSize: 12 }}>{r.batch_name || '—'}</TableCell>
                     <TableCell sx={{ fontSize: 12 }}>{r.trainer_name || <span style={{ color: '#94a3b8' }}>Unassigned</span>}</TableCell>
                     <TableCell sx={{ fontSize: 12 }}>{fmtDate(r.start_date)}</TableCell>
                     <TableCell sx={{ fontSize: 12 }}>{fmtDate(r.end_date)}</TableCell>
@@ -166,11 +167,16 @@ export default function TrainerPerformance() {
                     <TableCell align="center">
                       <Badge tone={STATUS_TONE[r.status]}>{STATUS_LABEL[r.status]}</Badge>
                       {r.days_late > 0 && <div style={{ fontSize: 10, color: '#dc2626', marginTop: 2 }}>{r.days_late}d late</div>}
+                      {r.extension_count > 0 && (
+                        <div style={{ fontSize: 11, color: '#92400e', marginTop: 2, maxWidth: 220, overflowWrap: 'anywhere' }}>
+                          Extended {r.extension_count}×: {r.extension_reasons.join('; ')}
+                        </div>
+                      )}
                     </TableCell>
                   </TableRow>
                 );
               })}
-              {!rows.length && <TableRow><TableCell colSpan={8} sx={{ color: '#94a3b8', textAlign: 'center', py: 3 }}>No modules match.</TableCell></TableRow>}
+              {!rows.length && <TableRow><TableCell colSpan={9} sx={{ color: '#94a3b8', textAlign: 'center', py: 3 }}>No modules match.</TableCell></TableRow>}
             </TableBody>
           </Table>
         </Section>

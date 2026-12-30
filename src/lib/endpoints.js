@@ -908,6 +908,18 @@ export const batchesApi = {
   update: (programId, batchId, body) => api.put(`/courses/${programId}/batches/${batchId}`, body),
 };
 
+// A batch's own dated copy of the course modules.
+const planPath = (programId, batchId, rest = '') => `/courses/${programId}/batches/${batchId}/modules${rest}`;
+export const batchPlanApi = {
+  overdue: () => api.get('/courses/overdue-modules'),
+  list: (p, b) => api.get(planPath(p, b)),
+  copy: (p, b, body) => api.post(planPath(p, b, '/copy'), body),
+  setDates: (p, b, m, body) => api.put(planPath(p, b, `/${m}`), body),
+  extend: (p, b, m, body) => api.post(planPath(p, b, `/${m}/extend`), body),
+  complete: (p, b, m, body) => api.post(planPath(p, b, `/${m}/complete`), body),
+  remove: (p, b, m) => api.delete(planPath(p, b, `/${m}`)),
+};
+
 export const trainerPerformanceApi = {
   report: (params) => api.get('/trainer-performance', params),
   summary: (params) => api.get('/trainer-performance/summary', params),
@@ -1018,6 +1030,7 @@ export const forumApi = {
 // ---- LMS: assessments (trainer) ----
 export const assessmentsApi = {
   listTests: (programId) => api.get('/assessments/tests', { programId }),
+  getTest: (id) => api.get(`/assessments/tests/${id}`),
   createTest: (body) => api.post('/assessments/tests', body),
   updateTest: (id, body) => api.patch(`/assessments/tests/${id}`, body),
   setTestPublished: (id, published) => api.post(`/assessments/tests/${id}/publish`, { published }),

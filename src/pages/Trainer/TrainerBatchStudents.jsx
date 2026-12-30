@@ -227,7 +227,7 @@ export default function TrainerBatchStudents() {
                 return (
                   <TR key={r.student_id} selected={on} onClick={() => toggleOne(r.student_id)}>
                     <TD>
-                      <input type="checkbox" checked={on} onChange={() => toggleOne(r.student_id)} aria-label={`Select ${r.name}`} style={{ cursor: 'pointer' }} />
+                      <input type="checkbox" checked={on} onClick={(e) => e.stopPropagation()} onChange={() => toggleOne(r.student_id)} aria-label={`Select ${r.name}`} style={{ cursor: 'pointer' }} />
                     </TD>
                     <TD>
                       <div style={{ fontWeight: 600, color: INK }}>{r.name}</div>

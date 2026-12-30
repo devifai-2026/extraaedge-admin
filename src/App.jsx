@@ -33,6 +33,7 @@ import Branches from './pages/AdvancedSettings/Branches'
 import TenantBranding from './pages/AdvancedSettings/TenantBranding'
 import ReceiptSettings from './pages/AdvancedSettings/ReceiptSettings'
 import RecorderSettings from './pages/AdvancedSettings/RecorderSettings'
+import TrainerCrmSettings from './pages/AdvancedSettings/TrainerCrmSettings'
 import WhatsAppSettings from './pages/AdvancedSettings/WhatsAppSettings'
 import JustDialAssignment from './pages/AdvancedSettings/JustDialAssignment'
 import LeadDistribution from './pages/AdvancedSettings/LeadDistribution'
@@ -103,6 +104,7 @@ import StudentClasses from './pages/Student/StudentClasses'
 import StudentRecordings from './pages/Student/StudentRecordings'
 import StudentAnnouncements from './pages/Student/StudentAnnouncements'
 import StudentForum from './pages/Student/StudentForum'
+import StudentPosts from './pages/Student/StudentPosts'
 import StudentTests from './pages/Student/StudentTests'
 import StudentProjects from './pages/Student/StudentProjects'
 import StudentHomework from './pages/Student/StudentHomework'
@@ -122,6 +124,7 @@ import TrainerRoster from './pages/Trainer/TrainerRoster'
 import TrainerAttendanceRegister from './pages/Trainer/TrainerAttendanceRegister'
 import TrainerClassConsolePage from './pages/Trainer/TrainerClassConsolePage'
 import TrainerStudents from './pages/Trainer/TrainerStudents'
+import CrmRoute from './pages/TrainerCRM/CrmRoute'
 import HrDashboard from './pages/Hr/HrDashboard'
 import HrInterviews from './pages/Hr/HrInterviews'
 import HiringDashboard from './pages/Hiring/HiringDashboard'
@@ -176,6 +179,7 @@ function App() {
           <Route path="attendance" element={<StudentAttendance />} />
           <Route path="recordings" element={<StudentRecordings />} />
           <Route path="announcements" element={<StudentAnnouncements />} />
+          <Route path="posts" element={<StudentPosts />} />
           <Route path="forum" element={<StudentForum />} />
           <Route path="tests" element={<StudentTests />} />
           <Route path="projects" element={<StudentProjects />} />
@@ -228,6 +232,7 @@ function App() {
         <Route path="/advancedsettings"     element={<ProtectedRoute><Layout><AdvancedSettings /></Layout></ProtectedRoute>} />
         <Route path="/advancedsettings/branding" element={<ProtectedRoute><Layout><TenantBranding /></Layout></ProtectedRoute>} />
         <Route path="/advancedsettings/receipts" element={<ProtectedRoute><Layout><ReceiptSettings /></Layout></ProtectedRoute>} />
+        <Route path="/advancedsettings/trainer-crm" element={<ProtectedRoute tab="advanced.users_roles"><Layout><TrainerCrmSettings /></Layout></ProtectedRoute>} />
         <Route path="/advancedsettings/recorder" element={<ProtectedRoute><Layout><RecorderSettings /></Layout></ProtectedRoute>} />
         <Route path="/advancedsettings/whatsapp" element={<ProtectedRoute><Layout><WhatsAppSettings /></Layout></ProtectedRoute>} />
         <Route path="/advancedsettings/dropdowns" element={<ProtectedRoute tab="advanced.dropdowns"><Layout><DropdownsHub /></Layout></ProtectedRoute>} />
@@ -255,20 +260,30 @@ function App() {
         <Route path="/my-students" element={<ProtectedRoute tab="admissions.my_students"><Layout><MyStudents /></Layout></ProtectedRoute>} />
 
         {/* ---- LMS trainer surfaces (staff app, role-gated by trainer.* tabs) ---- */}
+        {/* Trainer CRM. With its switch off these go to the old page instead. */}
+        <Route path="/trainer/start" element={<ProtectedRoute tab={['trainer.classes', 'courses.manage']}><CrmRoute to="/trainer/home" oldTo="/trainer/courses" /></ProtectedRoute>} />
+        <Route path="/trainer/home" element={<ProtectedRoute tab={['trainer.classes', 'courses.manage']}><Layout><CrmRoute page="home" oldTo="/trainer/today" /></Layout></ProtectedRoute>} />
+        <Route path="/trainer/calendar" element={<ProtectedRoute tab={['trainer.classes', 'courses.manage']}><Layout><CrmRoute page="calendar" oldTo="/trainer/classes" /></Layout></ProtectedRoute>} />
+        <Route path="/trainer/batches" element={<ProtectedRoute tab={['trainer.classes', 'courses.manage']}><Layout><CrmRoute page="batches" oldTo="/trainer/batch-students" /></Layout></ProtectedRoute>} />
+        <Route path="/trainer/batches/:batchId" element={<ProtectedRoute tab={['trainer.classes', 'courses.manage']}><Layout><CrmRoute page="batch" oldTo="/trainer/batch-students" /></Layout></ProtectedRoute>} />
+        <Route path="/trainer/class/:classId" element={<ProtectedRoute tab={['trainer.classes', 'courses.manage']}><Layout><CrmRoute page="klass" oldTo="/trainer/classes/:classId/console" /></Layout></ProtectedRoute>} />
+        <Route path="/trainer/assignments" element={<ProtectedRoute tab={['trainer.classes', 'courses.manage']}><Layout><CrmRoute page="assignments" oldTo="/trainer/homework" /></Layout></ProtectedRoute>} />
+        <Route path="/trainer/assignments/:kind/:id" element={<ProtectedRoute tab={['trainer.classes', 'courses.manage']}><Layout><CrmRoute page="marking" oldTo="/trainer/homework" /></Layout></ProtectedRoute>} />
+        <Route path="/trainer/reports" element={<ProtectedRoute tab={['trainer.classes', 'courses.manage']}><Layout><CrmRoute page="reports" oldTo="/trainer/performance" /></Layout></ProtectedRoute>} />
         {/* Today is the trainer's landing page — the Teams-shaped answer to
             "what am I teaching, and what is the one button I need now".
             /trainer/dashboard stays as the analytics view. */}
-        <Route path="/trainer/today" element={<ProtectedRoute tab="trainer.classes"><Layout><TrainerMyDay /></Layout></ProtectedRoute>} />
-        <Route path="/trainer/dashboard" element={<ProtectedRoute tab="trainer.classes"><Layout><TrainerDashboard /></Layout></ProtectedRoute>} />
+        <Route path="/trainer/today" element={<ProtectedRoute tab="trainer.classes"><Layout><CrmRoute to="/trainer/home" old={<TrainerMyDay />} /></Layout></ProtectedRoute>} />
+        <Route path="/trainer/dashboard" element={<ProtectedRoute tab="trainer.classes"><Layout><CrmRoute to="/trainer/home" old={<TrainerDashboard />} /></Layout></ProtectedRoute>} />
         {/* The live console finally has a URL, so Today can link straight in
             and a trainer can bookmark the class they teach every morning. */}
-        <Route path="/trainer/classes/:classId/console" element={<ProtectedRoute tab="trainer.classes"><Layout><TrainerClassConsolePage /></Layout></ProtectedRoute>} />
-        <Route path="/trainer/students" element={<ProtectedRoute tab="trainer.classes"><Layout><TrainerStudents /></Layout></ProtectedRoute>} />
+        <Route path="/trainer/classes/:classId/console" element={<ProtectedRoute tab="trainer.classes"><Layout><CrmRoute to="/trainer/class/:classId" old={<TrainerClassConsolePage />} /></Layout></ProtectedRoute>} />
+        <Route path="/trainer/students" element={<ProtectedRoute tab={['trainer.classes', 'courses.manage']}><Layout><CrmRoute page="students" old={<TrainerStudents />} /></Layout></ProtectedRoute>} />
         {/* Bulk placement + movement between batches. Separate from
             /trainer/students, which is the per-student admin view (reset
             password, sudo login). */}
-        <Route path="/trainer/batch-students" element={<ProtectedRoute tab="trainer.classes"><Layout><TrainerBatchStudents /></Layout></ProtectedRoute>} />
-        <Route path="/trainer/roster" element={<ProtectedRoute tab="trainer.classes"><Layout><TrainerRoster /></Layout></ProtectedRoute>} />
+        <Route path="/trainer/batch-students" element={<ProtectedRoute tab="trainer.classes"><Layout><CrmRoute to="/trainer/batches" old={<TrainerBatchStudents />} /></Layout></ProtectedRoute>} />
+        <Route path="/trainer/roster" element={<ProtectedRoute tab="trainer.classes"><Layout><CrmRoute to="/trainer/calendar" old={<TrainerRoster />} /></Layout></ProtectedRoute>} />
         <Route path="/hr/dashboard" element={<ProtectedRoute tab="hr.dashboard"><Layout><HrDashboard /></Layout></ProtectedRoute>} />
         <Route path="/hr/interviews" element={<ProtectedRoute tab="hr.interviews"><Layout><HrInterviews /></Layout></ProtectedRoute>} />
         {/* Speedup Hiring — internal staff recruitment. Distinct from
@@ -307,28 +322,28 @@ function App() {
             trainer.classes alone granted the BM the tab and then denied the
             page. Writes are still server-gated — branchManagerReadOnly allows
             POST/PUT /classes but no DELETE. */}
-        <Route path="/trainer/courses" element={<ProtectedRoute tab={['trainer.classes', 'courses.manage']}><Layout><TrainerCourses /></Layout></ProtectedRoute>} />
-        <Route path="/trainer/courses/:programId" element={<ProtectedRoute tab={['trainer.classes', 'courses.manage']}><Layout><TrainerCourseDetail /></Layout></ProtectedRoute>} />
-        <Route path="/trainer/classes" element={<ProtectedRoute tab="trainer.classes"><Layout><TrainerClasses /></Layout></ProtectedRoute>} />
+        <Route path="/trainer/courses" element={<ProtectedRoute tab={['trainer.classes', 'courses.manage']}><Layout><CrmRoute page="courses" old={<TrainerCourses />} /></Layout></ProtectedRoute>} />
+        <Route path="/trainer/courses/:programId" element={<ProtectedRoute tab={['trainer.classes', 'courses.manage']}><Layout><CrmRoute page="course" old={<TrainerCourseDetail />} /></Layout></ProtectedRoute>} />
+        <Route path="/trainer/classes" element={<ProtectedRoute tab="trainer.classes"><Layout><CrmRoute to="/trainer/calendar" old={<TrainerClasses />} /></Layout></ProtectedRoute>} />
         {/* Was rendering the IDENTICAL TrainerClasses component as
             /trainer/classes — "Attendance" was a duplicate nav entry pointing
             at a scheduling screen. It is now the register. */}
-        <Route path="/trainer/attendance" element={<ProtectedRoute tab="trainer.attendance"><Layout><TrainerAttendanceRegister /></Layout></ProtectedRoute>} />
-        <Route path="/trainer/performance" element={<ProtectedRoute tab="trainer.performance"><Layout><TrainerPerformance /></Layout></ProtectedRoute>} />
-        <Route path="/trainer/recordings" element={<ProtectedRoute tab="trainer.recordings"><Layout><TrainerRecordings /></Layout></ProtectedRoute>} />
-        <Route path="/trainer/announcements" element={<ProtectedRoute tab="trainer.announcements"><Layout><TrainerAnnouncements /></Layout></ProtectedRoute>} />
-        <Route path="/trainer/forum" element={<ProtectedRoute tab="trainer.forum"><Layout><TrainerForum /></Layout></ProtectedRoute>} />
-        <Route path="/trainer/tests" element={<ProtectedRoute tab="trainer.tests"><Layout><TrainerTests /></Layout></ProtectedRoute>} />
-        <Route path="/trainer/projects" element={<ProtectedRoute tab="trainer.projects"><Layout><TrainerProjects /></Layout></ProtectedRoute>} />
-        <Route path="/trainer/homework" element={<ProtectedRoute tab="trainer.projects"><Layout><TrainerHomework /></Layout></ProtectedRoute>} />
+        <Route path="/trainer/attendance" element={<ProtectedRoute tab="trainer.attendance"><Layout><CrmRoute to="/trainer/batches" old={<TrainerAttendanceRegister />} /></Layout></ProtectedRoute>} />
+        <Route path="/trainer/performance" element={<ProtectedRoute tab="trainer.performance"><Layout><CrmRoute to="/trainer/reports?tab=trainers" old={<TrainerPerformance />} /></Layout></ProtectedRoute>} />
+        <Route path="/trainer/recordings" element={<ProtectedRoute tab="trainer.recordings"><Layout><CrmRoute to="/trainer/batches" old={<TrainerRecordings />} /></Layout></ProtectedRoute>} />
+        <Route path="/trainer/announcements" element={<ProtectedRoute tab="trainer.announcements"><Layout><CrmRoute to="/trainer/batches" old={<TrainerAnnouncements />} /></Layout></ProtectedRoute>} />
+        <Route path="/trainer/forum" element={<ProtectedRoute tab="trainer.forum"><Layout><CrmRoute to="/trainer/home?doubts=1" old={<TrainerForum />} /></Layout></ProtectedRoute>} />
+        <Route path="/trainer/tests" element={<ProtectedRoute tab="trainer.tests"><Layout><CrmRoute to="/trainer/assignments" old={<TrainerTests />} /></Layout></ProtectedRoute>} />
+        <Route path="/trainer/projects" element={<ProtectedRoute tab="trainer.projects"><Layout><CrmRoute to="/trainer/assignments" old={<TrainerProjects />} /></Layout></ProtectedRoute>} />
+        <Route path="/trainer/homework" element={<ProtectedRoute tab="trainer.projects"><Layout><CrmRoute to="/trainer/assignments" old={<TrainerHomework />} /></Layout></ProtectedRoute>} />
         {/* Legacy trainer-only leave page. Redirected rather than kept: it wrote
             through /courses/leaves, which marked leave APPROVED on submit and so
             skipped the approval chain entirely. Old bookmarks land on the real
             self-service panel. */}
         <Route path="/trainer/leave" element={<Navigate to="/hr/my-leave" replace />} />
-        <Route path="/trainer/interviews" element={<ProtectedRoute tab="trainer.interviews"><Layout><TrainerInterviews /></Layout></ProtectedRoute>} />
-        <Route path="/trainer/leaderboard" element={<ProtectedRoute tab="trainer.leaderboard"><Layout><TrainerLeaderboard /></Layout></ProtectedRoute>} />
-        <Route path="/trainer/materials" element={<ProtectedRoute tab="trainer.materials"><Layout><TrainerMaterials /></Layout></ProtectedRoute>} />
+        <Route path="/trainer/interviews" element={<ProtectedRoute tab="trainer.interviews"><Layout><CrmRoute to="/trainer/assignments?tab=interviews" old={<TrainerInterviews />} /></Layout></ProtectedRoute>} />
+        <Route path="/trainer/leaderboard" element={<ProtectedRoute tab="trainer.leaderboard"><Layout><CrmRoute to="/trainer/reports?tab=ranking" old={<TrainerLeaderboard />} /></Layout></ProtectedRoute>} />
+        <Route path="/trainer/materials" element={<ProtectedRoute tab="trainer.materials"><Layout><CrmRoute to="/trainer/courses" old={<TrainerMaterials />} /></Layout></ProtectedRoute>} />
         {/* Admin + branch-manager LMS analytics + student sudo-login. */}
         <Route path="/lms/analytics" element={<ProtectedRoute tab="lms.analytics"><Layout><LmsAnalytics /></Layout></ProtectedRoute>} />
         <Route path="/tickets" element={<ProtectedRoute><Layout><Tickets /></Layout></ProtectedRoute>} />

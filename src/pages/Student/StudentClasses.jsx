@@ -99,7 +99,7 @@ export default function StudentClasses() {
               {dur ? ` · ${dur}` : ''} · {c.mode}
             </div>
             <div style={{ marginTop: 6, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              <Badge tone={statusTone(c.my_status)}>{c.my_status}{c.pre_notified_absent ? ' · you notified' : ''}</Badge>
+              <Badge tone={statusTone(c.my_status)}>{c.my_status === 'not_marked' ? 'not marked' : c.my_status}{c.pre_notified_absent ? ' · you notified' : ''}</Badge>
               {c.join_count > 0 && <Badge tone="neutral">joined {c.join_count}×</Badge>}
             </div>
           </div>

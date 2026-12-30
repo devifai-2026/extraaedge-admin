@@ -10,6 +10,7 @@ import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
 import EditIcon from '@mui/icons-material/EditOutlined';
 import QuizIcon from '@mui/icons-material/QuizOutlined';
 import { assessmentsApi } from '../../lib/endpoints';
+import { cleanOptions } from '../../lib/quizOptions';
 import { useCourseScope, CoursePicker } from './CourseScope';
 import { PageHeader, Card, EmptyState, Badge, TableWrap, TH, TD, TR, RowActions, Btn } from '../../lib/lmsUi';
 
@@ -109,19 +110,25 @@ export default function TrainerTests() {
 function CreateTestDialog({ programId, test, onClose, onDone, onError }) {
   const editing = !!test;
   // Questions can't be changed once students have attempted (backend enforces);
-  // then only the title is editable. On a fresh edit (0 attempts) the questions
-  // are rebuilt from scratch since the list view doesn't carry them.
+  // then only the title is editable.
   const lockQuestions = editing && (test.attempt_count || 0) > 0;
   const [title, setTitle] = useState(editing ? (test.title || '') : '');
   const [qs, setQs] = useState([{ q: '', options: ['', ''], correct_index: 0, marks: 1 }]);
   const [replaceQuestions, setReplaceQuestions] = useState(!editing); // edit: opt-in to rewriting questions
   const [busy, setBusy] = useState(false);
+  // Start from the questions the test already has.
+  useEffect(() => {
+    if (!test?.id) return;
+    assessmentsApi.getTest(test.id).then((r) => { if (r?.data?.questions?.length) setQs(r.data.questions.map((q) => ({ ...q, options: [...q.options] }))); }).catch(() => {});
+  }, [test?.id]);
   const setQ = (i, patch) => setQs((s) => s.map((q, j) => (j === i ? { ...q, ...patch } : q)));
   const setOpt = (i, oi, v) => setQs((s) => s.map((q, j) => (j === i ? { ...q, options: q.options.map((o, k) => (k === oi ? v : o)) } : q)));
   const submit = async () => {
     if (!title.trim()) { onError('Add a title'); return; }
     const questions = qs.filter((q) => q.q.trim() && q.options.filter((o) => o.trim()).length >= 2)
-      .map((q) => ({ q: q.q.trim(), options: q.options.filter((o) => o.trim()), correct_index: q.correct_index, marks: Number(q.marks) || 1 }));
+      .map((q) => ({ q: q.q.trim(), ...cleanOptions(q.options, q.correct_index), marks: Number(q.marks) || 1 }));
+    // A blank option marked correct would silently move the answer elsewhere.
+    if ((!editing || replaceQuestions) && questions.some((q) => q.correct_index === null)) { onError('Each question needs a correct answer that is not blank'); return; }
     setBusy(true);
     try {
       if (editing) {
@@ -146,7 +153,7 @@ function CreateTestDialog({ programId, test, onClose, onDone, onError }) {
         {lockQuestions && <Alert severity="info" sx={{ mb: 2 }}>Students have attempted this test, so the questions are locked. You can rename it, or unpublish and create a new version.</Alert>}
         {editing && !lockQuestions && (
           <Button size="small" onClick={() => setReplaceQuestions((v) => !v)} sx={{ textTransform: 'none', mb: 1 }}>
-            {replaceQuestions ? '✕ Keep existing questions' : '✎ Replace all questions'}
+            {replaceQuestions ? '✕ Keep existing questions' : '✎ Edit questions'}
           </Button>
         )}
         {(!editing || (replaceQuestions && !lockQuestions)) && qs.map((q, i) => (
@@ -160,7 +167,7 @@ function CreateTestDialog({ programId, test, onClose, onDone, onError }) {
               <Box key={oi} sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
                 <Radio size="small" checked={q.correct_index === oi} onChange={() => setQ(i, { correct_index: oi })} title="Correct answer" />
                 <TextField size="small" fullWidth label={`Option ${oi + 1}`} value={o} onChange={(e) => setOpt(i, oi, e.target.value)} sx={{ mb: 0.5 }} />
-                {q.options.length > 2 && <IconButton size="small" onClick={() => setQ(i, { options: q.options.filter((_, k) => k !== oi) })}><DeleteOutlineIcon fontSize="small" /></IconButton>}
+                {q.options.length > 2 && <IconButton size="small" onClick={() => setQ(i, { options: q.options.filter((_, k) => k !== oi), correct_index: q.correct_index === oi ? null : q.correct_index > oi ? q.correct_index - 1 : q.correct_index })}><DeleteOutlineIcon fontSize="small" /></IconButton>}
               </Box>
             ))}
             <Button size="small" onClick={() => setQ(i, { options: [...q.options, ''] })} sx={{ textTransform: 'none' }}>Add option</Button>

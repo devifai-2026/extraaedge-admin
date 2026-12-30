@@ -1,0 +1,66 @@
+// The student list, used on the Students page and inside a batch.
+import { useMemo, useState } from 'react';
+import { Avatar, Btn, Check, DataTable, Drawer, Empty, Field, Note, Seg, Select, Tag } from '../../components/TrainerKit';
+import { plural, useAction, useLoad } from '../../components/TrainerKit/util';
+import { coursesApi } from '../../lib/endpoints';
+import { crmApi } from '../../lib/trainerCrmApi';
+import { RiskTags } from './parts';
+import StudentDrawer from './StudentDrawer';
+
+const MoveDrawer = ({ people, onClose, onDone }) => {
+  const batches = useLoad(() => crmApi.batches());
+  const programs = [...new Set(people.map((p) => p.program_id))];
+  const [to, setTo] = useState('');
+  const [share, setShare] = useState(true);
+  const [busy, run] = useAction();
+  const from = [...new Set(people.map((p) => p.batch_name).filter(Boolean))];
+  const go = () => run(() => coursesApi.placeStudent(programs[0], { batch_id: to, student_ids: people.map((p) => p.id), share_recordings: share }), `${plural(people.length, 'student')} moved`).then((r) => { if (r) { onDone(); onClose(); } });
+  return (
+    <Drawer title={`Move ${plural(people.length, 'student')}`} width={420} onClose={onClose} busy={busy} footer={<Btn kind="primary" disabled={!to || busy} onClick={go}>Move</Btn>}>
+      {programs.length > 1 ? <Note tone="warn">These students are on different courses. Pick students from one course at a time.</Note> : (
+        <div className="tk-form">
+          <Field label="To batch"><Select value={to} onChange={(e) => setTo(e.target.value)} blank="Pick a batch" options={(batches.data || []).filter((b) => b.program_id === programs[0] && b.status === 'active').map((b) => ({ value: b.id, label: b.name }))} /></Field>
+          {from.length > 0 && <Note tone="warn">They leave {from.join(', ')}. A student is in one batch at a time.</Note>}
+          <Check label="Give them the batch's earlier recordings" checked={share} onChange={(e) => setShare(e.target.checked)} />
+        </div>
+      )}
+    </Drawer>
+  );
+};
+
+export default function StudentsTable({ rows, reload, inBatch, first = 'all', mayMove = true }) {
+  const [show, setShow] = useState(first);
+  const [course, setCourse] = useState('');
+  const [batch, setBatch] = useState('');
+  const [picked, setPicked] = useState(new Set());
+  const [open, setOpen] = useState(null);
+  const [moving, setMoving] = useState(false);
+  const pick = (key, name) => [...new Map(rows.filter((r) => r[key] && (key !== 'batch_id' || !course || r.program_id === course)).map((r) => [r[key], { value: r[key], label: r[name] }])).values()].sort((a, b) => a.label.localeCompare(b.label));
+  const list = useMemo(() => rows.filter((r) => (show === 'all' || (show === 'risk' ? r.risk.length > 0 && r.batch_id : show === 'none' ? !r.batch_id && r.status === 'active' : r.status !== 'active')) && (!course || r.program_id === course) && (!batch || r.batch_id === batch)), [rows, show, course, batch]);
+  const filter = (fn) => (v) => { fn(v); setPicked(new Set()); };
+  const n = (f) => rows.filter(f).length;
+  return (
+    <>
+      <DataTable rows={list} selected={mayMove ? picked : undefined} onSelect={setPicked} search={(r) => `${r.name} ${r.email || ''} ${r.phone || ''}`} onRow={setOpen} exportName="students" minWidth={inBatch ? 760 : 940} sort={{ key: 'name' }}
+        filters={(
+          <>
+            <Seg label="Show" value={show} onChange={filter(setShow)} items={[{ key: 'all', label: `All ${rows.length}` }, { key: 'risk', label: `At risk ${n((r) => r.risk.length > 0 && r.batch_id)}` }, ...(inBatch ? [] : [{ key: 'none', label: `No batch ${n((r) => !r.batch_id && r.status === 'active')}` }]), { key: 'left', label: `Not active ${n((r) => r.status !== 'active')}` }]} />
+            {!inBatch && <Select aria-label="Course" value={course} blank="All courses" options={pick('program_id', 'program_name')} onChange={(e) => { filter(setCourse)(e.target.value); setBatch(''); }} />}
+            {!inBatch && <Select aria-label="Batch" value={batch} blank="All batches" options={pick('batch_id', 'batch_name')} onChange={(e) => filter(setBatch)(e.target.value)} />}
+          </>
+        )}
+        tools={picked.size > 0 && <Btn size="sm" kind="primary" onClick={() => setMoving(true)}>Move {picked.size} to a batch</Btn>}
+        empty={<Empty title={show === 'risk' ? 'Nobody at risk' : 'No students here'} text={show === 'risk' ? 'Attendance, homework and marks are on track.' : 'Students appear once accounts confirm them on the course.'} />}
+        columns={[
+          { key: 'name', label: 'Student', render: (r) => <span className="tk-row"><Avatar name={r.name} /><span><b>{r.name}</b><div className="tk-mute tk-small">{r.phone || r.email}</div></span></span> },
+          ...(inBatch ? [] : [{ key: 'program_name', label: 'Course' }, { key: 'batch_name', label: 'Batch', render: (r) => r.batch_name || <Tag tone="warn">No batch</Tag> }]),
+          { key: 'attendance_pct', label: 'Attendance', align: 'r', render: (r) => (r.attendance_pct == null ? <span className="tk-faint">None yet</span> : <><b className="tk-num">{r.attendance_pct}%</b><div className="tk-mute tk-small">{r.classes_present} of {r.classes_held}</div></>) },
+          { key: 'average_pct', label: 'Average', align: 'r', render: (r) => (r.average_pct == null ? <span className="tk-faint">None yet</span> : <b className="tk-num">{r.average_pct}%</b>) },
+          { key: 'pending_count', label: 'To hand in', align: 'r' },
+          { key: 'risk', label: 'Needs attention', value: (r) => r.risk.map((x) => x.text).join(', '), render: (r) => (r.status !== 'active' ? <Tag>{String(r.status).replace(/_/g, ' ')}</Tag> : r.risk.length && r.batch_id ? <RiskTags risk={r.risk} /> : <span className="tk-faint">On track</span>) },
+        ]} />
+      {open && <StudentDrawer student={open} onClose={() => setOpen(null)} />}
+      {moving && <MoveDrawer people={rows.filter((r) => picked.has(r.id))} onClose={() => setMoving(false)} onDone={() => { setPicked(new Set()); reload(); }} />}
+    </>
+  );
+}

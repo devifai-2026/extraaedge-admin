@@ -12,7 +12,7 @@
 // Saves to PUT /lead-fee-offers/:leadId. Until a row exists the public
 // share-link generator refuses to mint a token — so this modal IS the
 // gate to "Copy link" + "Start admission form" buttons.
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Dialog, DialogTitle, DialogContent, DialogActions, IconButton,
   TextField, MenuItem, Button, Alert, CircularProgress, Box, Typography, Divider, Tooltip, Chip,
@@ -140,7 +140,9 @@ export default function ConfigureFeeOffer({ open, leadId, onClose, onSaved }) {
   // offer doesn't already carry an account.
   const [accounts, setAccounts] = useState([]);
   const [acctsError, setAcctsError] = useState('');
-  const [form, setForm] = useState(null);
+  const [form, putForm] = useState(null);
+  // Any edit clears the last message, so a fixed problem doesn't keep showing.
+  const setForm = useCallback((v) => { setError(''); putForm(v); }, []);
   // Tracks whether an offer existed when we opened — affects the title +
   // primary button label only.
   const [hadOffer, setHadOffer] = useState(false);
@@ -271,7 +273,7 @@ export default function ConfigureFeeOffer({ open, leadId, onClose, onSaved }) {
       .catch((e) => { if (alive) setError(e?.message || 'Failed to load'); })
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
-  }, [open, leadId, reloadKey]);
+  }, [open, leadId, reloadKey, setForm]);
 
   // Swapping the course resets the fee plan to the NEW course's catalogue
   // defaults. The Total-fee field is read-only (catalogue-driven), so the
@@ -412,11 +414,11 @@ export default function ConfigureFeeOffer({ open, leadId, onClose, onSaved }) {
     // split-only.
     if (isSplit && reg > cf) { setError('Registration cannot be more than the total fee.'); return; }
     if (isSplit) {
-      const slots = form.fee_installments
+      // Only the parts on screen: EMI's 4th row is hidden in part payment.
+      const slots = form.fee_installments.slice(0, maxParts)
         .filter((r) => Number(r.amount || 0) > 0);
       const word = isPart ? 'part' : 'installment';
       if (!slots.length) { setError(`Add at least one ${word}.`); return; }
-      if (isPart && slots.length < 2) { setError('Part payment needs at least 2 parts (use Pay in full for one).'); return; }
       if (slots.length > maxParts) { setError(`${isPart ? 'Part payment' : 'EMI'} allows at most ${maxParts} ${word}s.`); return; }
       if (slots.some((r) => !r.due_date)) {
         setError(`Set a due date for every ${word} with an amount.`);

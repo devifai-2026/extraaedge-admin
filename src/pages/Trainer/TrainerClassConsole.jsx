@@ -23,6 +23,7 @@ import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import CancelIcon from '@mui/icons-material/Cancel';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { Section, Badge } from '../../lib/lmsUi';
+import { cleanOptions } from '../../lib/quizOptions';
 import { classesApi } from '../../lib/endpoints';
 import { joinBatch, leaveBatch, onSocketEvent } from '../../lib/socket';
 
@@ -103,12 +104,11 @@ export default function TrainerClassConsole({ cls, onClose }) {
       source: 'adhoc',
     };
     if (type === 'mcq') {
-      const options = q.options.map((o) => o.trim()).filter(Boolean);
+      const { options, correct_index: correct } = cleanOptions(q.options, q.correct_index);
       if (options.length < 2) { setMsg('Enter at least 2 options'); return; }
-      if (q.correct_index === null) { setMsg('Select the correct option'); return; }
-      if (q.correct_index >= options.length) { setMsg('Select the correct option'); return; }
+      if (correct === null) { setMsg('Select the correct option'); return; }
       body.options = options;
-      body.correct_index = q.correct_index;
+      body.correct_index = correct;
     } else if (type === 'true_false') {
       if (q.correct_index === null) { setMsg('Select True or False as the correct answer'); return; }
       body.correct_index = q.correct_index; // options seeded server-side

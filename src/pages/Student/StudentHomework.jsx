@@ -67,12 +67,12 @@ function HwCard({ h, onDone, onToast }) {
     <Card style={{ borderLeft: graded ? '4px solid #16a34a' : (overdue ? '4px solid #dc2626' : '4px solid #e2e8f0') }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
         <div style={{ flex: 1, minWidth: 220 }}>
-          <div style={{ fontWeight: 700, color: '#0f172a' }}>{h.title} <span style={{ color: '#94a3b8', fontSize: 12, fontWeight: 400 }}>· max {h.max_marks}</span></div>
+          <div style={{ fontWeight: 700, color: '#0f172a' }}>{h.title} <span style={{ color: '#94a3b8', fontSize: 12, fontWeight: 400 }}>· max {Number(h.max_marks)}</span></div>
           <div style={{ fontSize: 12.5, color: '#64748b' }}>{h.module_name ? `${h.module_name} · ` : ''}{h.deadline ? `Due ${fmt(h.deadline)}` : 'No deadline'}</div>
           {h.brief && <div style={{ fontSize: 13, color: '#475569', marginTop: 6, whiteSpace: 'pre-wrap' }}>{h.brief}</div>}
         </div>
         <div style={{ textAlign: 'right' }}>
-          {graded ? <Badge tone="success">Graded {h.marks}/{h.max_marks}</Badge>
+          {graded ? <Badge tone="success">Graded {Number(h.marks)}/{Number(h.max_marks)}</Badge>
             : h.submitted_at ? <Badge tone="info">Submitted</Badge>
               : overdue ? <Badge tone="danger">Overdue</Badge> : <Badge tone="warning">Pending</Badge>}
         </div>

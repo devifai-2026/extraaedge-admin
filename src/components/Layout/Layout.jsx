@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import Header from './Header';
 import UnendedClassPrompt from '../../pages/Trainer/UnendedClassPrompt';
+import OverdueModulePrompt from '../../pages/Trainer/OverdueModulePrompt';
 import BatchDatesPrompt from '../../pages/Trainer/BatchDatesPrompt';
 import { LmsStyles } from '../../lib/lmsUi';
 import { CourseScopeProvider } from '../../pages/Trainer/CourseScope';
@@ -18,6 +19,7 @@ import ViewAsBanner from '../ViewAsBanner/ViewAsBanner';
 import { auth } from '../../lib/api';
 import { authApi } from '../../lib/endpoints';
 import { ROLES } from '../../lib/rbac';
+import { useTrainerCrm } from '../../lib/useTrainerCrm';
 import './Layout.css';
 
 // Routes where the sidebar is force-collapsed regardless of user preference.
@@ -92,6 +94,7 @@ function Layout({ children }) {
   }, []);
 
   const collapsed = forcedCollapse || userCollapsed;
+  const trainerFull = useTrainerCrm().enabled && location.pathname.startsWith('/trainer/');
 
   return (
     // --lms-accent + LmsStyles were set ONLY in StudentLayout, so every
@@ -111,6 +114,8 @@ function Layout({ children }) {
           the teaching roles: the endpoint 403s for everyone else, and polling
           it from a sales user's session would be noise. */}
       {['trainer', 'head_trainer'].includes(auth.getUser()?.role) && <UnendedClassPrompt />}
+      {/* Modules past their end date: complete, or extend with a reason. */}
+      {['trainer', 'head_trainer'].includes(auth.getUser()?.role) && <OverdueModulePrompt />}
       {/* Backfill prompt for batches created before dates were used. Only the
           people who own the course calendar are asked. */}
       {['head_trainer', 'super_admin', 'branch_manager'].includes(auth.getUser()?.role) && <BatchDatesPrompt />}
@@ -125,7 +130,7 @@ function Layout({ children }) {
           canToggle={!forcedCollapse}
           onToggle={() => setUserCollapsed((v) => !v)}
         />
-        <main className={`layout-content ${collapsed ? 'sidebar-collapsed' : ''}`}>
+        <main className={`layout-content ${collapsed ? 'sidebar-collapsed' : ''} ${trainerFull ? 'trainer-full' : ''}`}>
           {/* One course selection shared by every trainer page. Mounted here
               rather than around the trainer routes because those are
               interleaved with other modules in App.jsx; the provider is inert

@@ -44,6 +44,7 @@ const elapsedPct = (start, end) => {
   if (!(e > s)) return null;
   return Math.max(0, Math.min(100, Math.round(((Date.now() - s) / (e - s)) * 100)));
 };
+import BatchPlan from './BatchPlan';
 import StudentProfileDialog from '../../components/StudentProfileDialog/StudentProfileDialog';
 
 const TAB_INDEX = { modules: 0, trainers: 1, batches: 2, attendance: 3, capstone: 4 };
@@ -117,7 +118,7 @@ function ModulesTab({ programId, notify, canManage }) {
   const [trainers, setTrainers] = useState([]); // course roster (for per-topic trainer picker)
   const [loading, setLoading] = useState(true);
   const [name, setName] = useState('');
-  const [modDates, setModDates] = useState({ start_date: '', end_date: '' });
+  const [modDays, setModDays] = useState('');
   const [addOpen, setAddOpen] = useState(false);
   const [open, setOpen] = useState({}); // moduleId → expanded
   const [topicInput, setTopicInput] = useState({});
@@ -177,36 +178,24 @@ function ModulesTab({ programId, notify, canManage }) {
     saveTopics(m, syllabus);
   };
 
-  // "3 weeks" / "4 wk 2d" — shows the planned span as the trainer picks dates,
-  // so the commitment is legible before the module is created.
-  const moduleWeeks = (() => {
-    const { start_date: sd, end_date: ed } = modDates;
-    if (!sd || !ed || ed < sd) return '';
-    const days = Math.round((new Date(ed) - new Date(sd)) / 86400000) + 1;
-    const w = Math.floor(days / 7);
-    const d = days % 7;
-    if (!w) return `${d} day${d === 1 ? '' : 's'}`;
-    return d ? `${w} wk ${d}d` : `${w} week${w === 1 ? '' : 's'}`;
-  })();
-
+  const validDays = (v) => Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= 730;
   const add = async () => {
-    if (!name.trim()) return;
-    // Dates are REQUIRED by the API: the trainer performance report measures
-    // on-time delivery against end_date, and a module with no deadline can
-    // never be judged. Checked here too so the user gets a useful message
-    // instead of a 400.
-    if (!modDates.start_date || !modDates.end_date) { notify('error', 'Set a start and end date for the module'); return; }
-    if (modDates.end_date < modDates.start_date) { notify('error', 'End date cannot be before the start date'); return; }
+    if (!name.trim() || !validDays(modDays)) return;
     try {
       await coursesApi.createModule(programId, {
-        name: name.trim(), order_index: rows.length,
-        start_date: modDates.start_date, end_date: modDates.end_date,
+        name: name.trim(), order_index: Math.max(-1, ...rows.map((r) => r.order_index ?? 0)) + 1, duration_days: Number(modDays),
       });
-      setName(''); setModDates({ start_date: '', end_date: '' }); load(); notify('success', 'Module added');
+      setName(''); setModDays(''); setAddOpen(false); load(); notify('success', 'Module added');
     } catch (e) { notify('error', e.message); }
   };
+  // Changes the course template only; batches already created keep their dates.
+  const saveDays = async (m, value) => {
+    if (Number(value) === m.duration_days || !validDays(value)) return;
+    try { await coursesApi.updateModule(programId, m.id, { duration_days: Number(value) }); load(); notify('success', 'Length saved. New batches will use it.'); }
+    catch (e) { notify('error', e.message); }
+  };
   const remove = async (id) => {
-    if (!window.confirm('Delete this module?')) return;
+    if (!window.confirm('Delete this module from the course? It is also removed from every batch.')) return;
     try { await coursesApi.deleteModule(programId, id); load(); notify('success', 'Module removed'); } catch (e) { notify('error', e.message); }
   };
   const openMaterial = async (id) => {
@@ -234,12 +223,11 @@ function ModulesTab({ programId, notify, canManage }) {
         open={addOpen}
         onClose={() => setAddOpen(false)}
         title="Add a module"
-        subtitle="Modules carry the classes and materials for one part of the course."
+        subtitle="Add it once. Every batch gets its own copy with its own dates."
         actions={(
           <>
             <Btn variant="ghost" onClick={() => setAddOpen(false)}>Cancel</Btn>
-            <Btn onClick={async () => { await add(); setAddOpen(false); }}
-                 disabled={!name.trim() || !modDates.start_date || !modDates.end_date}>
+            <Btn onClick={add} disabled={!name.trim() || !validDays(modDays)}>
               Add module
             </Btn>
           </>
@@ -248,18 +236,9 @@ function ModulesTab({ programId, notify, canManage }) {
         <div style={{ display: 'grid', gap: 14 }}>
           <TextField size="small" label="Module name" placeholder="e.g. HTML" fullWidth
             value={name} onChange={(e) => setName(e.target.value)} />
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-            <TextField size="small" type="date" label="Start date" required fullWidth value={modDates.start_date}
-              onChange={(e) => setModDates((d) => ({ ...d, start_date: e.target.value }))}
-              InputLabelProps={{ shrink: true }} />
-            <TextField size="small" type="date" label="End date" required fullWidth value={modDates.end_date}
-              onChange={(e) => setModDates((d) => ({ ...d, end_date: e.target.value }))}
-              InputLabelProps={{ shrink: true }}
-              inputProps={{ min: modDates.start_date || undefined }} />
-          </div>
-          {moduleWeeks && (
-            <span style={{ fontSize: 12.5, color: '#64748b' }}>Planned length: <strong>{moduleWeeks}</strong></span>
-          )}
+          <TextField size="small" type="number" label="Length in days" required fullWidth value={modDays}
+            onChange={(e) => setModDays(e.target.value)} slotProps={{ htmlInput: { min: 1, max: 730 } }}
+            helperText="Calendar days, including holidays and weekends" />
         </div>
       </Modal>
 
@@ -277,7 +256,7 @@ function ModulesTab({ programId, notify, canManage }) {
                   <span style={{ width: 28, height: 28, borderRadius: 8, background: `color-mix(in srgb, ${ACCENT} 12%, transparent)`, color: ACCENT, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: 13, flexShrink: 0 }}>{i + 1}</span>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontWeight: 700, color: '#0f172a' }}>{m.name}</div>
-                    <div style={{ fontSize: 12, color: '#94a3b8' }}>{mClasses.length} class{mClasses.length === 1 ? '' : 'es'} · {mMaterials.length} material{mMaterials.length === 1 ? '' : 's'}</div>
+                    <div style={{ fontSize: 12, color: '#94a3b8' }}>{mClasses.length} class{mClasses.length === 1 ? '' : 'es'} · {mMaterials.length} material{mMaterials.length === 1 ? '' : 's'} · {m.duration_days ? `${m.duration_days} day${m.duration_days === 1 ? '' : 's'}` : 'length not set'}</div>
                   </div>
                   {m.trainer_name ? <Badge tone="neutral">{m.trainer_name}</Badge> : <Badge tone="warning">No trainer</Badge>}
                   {canManage && <IconButton size="small" onClick={(e) => { e.stopPropagation(); remove(m.id); }}><DeleteOutlineIcon fontSize="small" /></IconButton>}
@@ -286,6 +265,11 @@ function ModulesTab({ programId, notify, canManage }) {
 
                 {isOpen && (
                   <div style={{ borderTop: '1px solid #eef0f5', padding: 14, background: '#fafbfc' }}>
+                    {canManage && !isRole('branch_manager') && (
+                      <TextField key={m.duration_days ?? 'none'} size="small" type="number" label="Length in days" defaultValue={m.duration_days ?? ''}
+                        onBlur={(e) => saveDays(m, e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.target.blur(); }}
+                        slotProps={{ htmlInput: { min: 1, max: 730 } }} helperText="Used for new batches" sx={{ mb: 1.5, width: 170 }} />
+                    )}
                     <div style={{ marginBottom: 12 }}>
                       <SubHead>Topics ({Array.isArray(m.syllabus) ? m.syllabus.length : 0}) — each can have its own trainer</SubHead>
                       <div style={{ display: 'grid', gap: 6, marginTop: 6 }}>
@@ -440,7 +424,7 @@ function ModuleCompletionDialog({ programId, moduleId, moduleName, onClose, onSa
 }
 
 // ---------- Trainers ----------
-function TrainersTab({ programId, notify, canManage }) {
+export function TrainersTab({ programId, notify, canManage }) {
   const [rows, setRows] = useState([]);
   const [modules, setModules] = useState([]);
   const [staff, setStaff] = useState([]);
@@ -515,6 +499,7 @@ function BatchesTab({ programId, notify, canManage }) {
   const [newBatch, setNewBatch] = useState('');
   const [batchDates, setBatchDates] = useState({ start_date: '', end_date: '' });
   const [batchOpen, setBatchOpen] = useState(false);
+  const [planFor, setPlanFor] = useState(null); // batch whose modules are open
   const [placeDlg, setPlaceDlg] = useState(null); // { students: [...] }
   const [mergeDlg, setMergeDlg] = useState(false);
   const [profileId, setProfileId] = useState(null);
@@ -533,12 +518,15 @@ function BatchesTab({ programId, notify, canManage }) {
       notify('error', 'End date cannot be before the start date'); return;
     }
     try {
-      await coursesApi.createBatch(programId, {
+      const r = await coursesApi.createBatch(programId, {
         name: newBatch.trim(),
         start_date: batchDates.start_date || null,
         end_date: batchDates.end_date || null,
       });
-      setNewBatch(''); setBatchDates({ start_date: '', end_date: '' }); load(); notify('success', 'Batch created');
+      setNewBatch(''); setBatchDates({ start_date: '', end_date: '' }); load();
+      const n = r?.data?.modules_copied || 0;
+      notify('success', n ? `Batch created with ${n} module${n === 1 ? '' : 's'}` : 'Batch created');
+      if (n) setPlanFor(r.data);
     }
     catch (e) { notify('error', e.message); }
   };
@@ -603,14 +591,13 @@ function BatchesTab({ programId, notify, canManage }) {
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
               <TextField size="small" type="date" label="Start date" fullWidth value={batchDates.start_date}
                 onChange={(e) => setBatchDates((d) => ({ ...d, start_date: e.target.value }))}
-                InputLabelProps={{ shrink: true }} />
+                slotProps={{ inputLabel: { shrink: true } }} />
               <TextField size="small" type="date" label="End date" fullWidth value={batchDates.end_date}
                 onChange={(e) => setBatchDates((d) => ({ ...d, end_date: e.target.value }))}
-                InputLabelProps={{ shrink: true }}
-                inputProps={{ min: batchDates.start_date || undefined }} />
+                slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: batchDates.start_date || undefined } }} />
             </div>
             <span style={{ fontSize: 12.5, color: '#64748b' }}>
-              Dates are optional, but they drive the batch progress bar.
+              All course modules are copied in. With a start date, their dates are set one after another.
               {spanLabel(batchDates.start_date, batchDates.end_date)
                 ? ` Planned length: ${spanLabel(batchDates.start_date, batchDates.end_date)}.`
                 : ''}
@@ -654,6 +641,7 @@ function BatchesTab({ programId, notify, canManage }) {
                 </TableCell>
                 <TableCell align="center">{b.status === 'completed' ? <Badge tone="neutral">Completed</Badge> : <Badge tone="success">Active</Badge>}</TableCell>
                 <TableCell align="right">
+                  <Button size="small" onClick={() => setPlanFor(b)} sx={{ textTransform: 'none' }}>Modules</Button>
                   {canManage && b.status !== 'completed' && <Button size="small" onClick={() => complete(b)} sx={{ textTransform: 'none' }}>Mark complete</Button>}
                   {/* Empty batches only — one with students, classes or capstones
                       holds attendance and payroll history worth keeping. */}
@@ -696,6 +684,7 @@ function BatchesTab({ programId, notify, canManage }) {
         </Card>
       )}
 
+      {planFor && <BatchPlan programId={programId} batch={planFor} notify={notify} onChanged={load} onClose={() => setPlanFor(null)} />}
       {placeDlg && <PlaceDialog programId={programId} students={placeDlg.students} batches={activeBatches} onClose={() => setPlaceDlg(null)} onDone={(n) => { setPlaceDlg(null); load(); notify('success', `${n} student${n > 1 ? 's' : ''} placed`); }} onError={(m) => notify('error', m)} />}
       {mergeDlg && <MergeDialog programId={programId} batches={activeBatches} onClose={() => setMergeDlg(false)} onDone={(r) => { setMergeDlg(false); load(); notify('success', `Merged — ${r.moved} student(s) moved`); }} onError={(m) => notify('error', m)} />}
       {profileId && <StudentProfileDialog studentId={profileId} onClose={() => setProfileId(null)} />}
@@ -744,7 +733,7 @@ function AttendanceTab({ programId, notify }) {
 }
 
 // ---------- Capstone (course-level project) ----------
-function CapstoneTab({ programId, notify, canManage }) {
+export function CapstoneTab({ programId, notify, canManage }) {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [createOpen, setCreateOpen] = useState(false);

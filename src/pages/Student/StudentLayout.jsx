@@ -28,6 +28,7 @@ import WorkspacePremiumOutlinedIcon from '@mui/icons-material/WorkspacePremiumOu
 import PaymentsOutlinedIcon from '@mui/icons-material/PaymentsOutlined';
 import WorkOutlineIcon from '@mui/icons-material/WorkOutlineOutlined';
 import HelpOutlineOutlinedIcon from '@mui/icons-material/HelpOutlineOutlined';
+import GroupsOutlinedIcon from '@mui/icons-material/GroupsOutlined';
 import LogoutIcon from '@mui/icons-material/Logout';
 import MenuIcon from '@mui/icons-material/Menu';
 import AttendanceQuestionHost from './AttendanceQuestionHost';
@@ -47,6 +48,7 @@ const GROUPS = [
     { to: '/student/materials', label: 'Materials', icon: MenuBookOutlinedIcon },
   ] },
   { heading: 'Engage', items: [
+    { to: '/student/posts', label: 'Batch posts', icon: GroupsOutlinedIcon, crm: true },
     { to: '/student/announcements', label: 'Announcements', icon: CampaignOutlinedIcon },
     { to: '/student/forum', label: 'Forum', icon: ForumOutlinedIcon },
   ] },
@@ -112,6 +114,8 @@ export default function StudentLayout() {
   const [tourOpen, setTourOpen] = useState(false);
   const isMobile = useMedia('(max-width: 860px)');
   const [navOpen, setNavOpen] = useState(false);
+  const [posts, setPosts] = useState(false);
+  useEffect(() => { studentApi.get('/trainer-crm/student/settings').then((r) => setPosts(!!r?.data?.enabled)).catch(() => {}); }, []);
   // Close the drawer whenever the route changes (mobile nav tap).
   useEffect(() => { setNavOpen(false); }, [location.pathname]);
 
@@ -174,7 +178,7 @@ export default function StudentLayout() {
             <div key={gi} style={{ marginBottom: 14 }}>
               {g.heading && <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: 1, color: '#4b5670', textTransform: 'uppercase', padding: '4px 10px 6px' }}>{g.heading}</div>}
               <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                {g.items.map((n) => {
+                {g.items.filter((n) => !n.crm || posts).map((n) => {
                   const Icon = n.icon;
                   return (
                     <NavLink key={n.to} to={n.to} end={n.end} data-tour={n.to}

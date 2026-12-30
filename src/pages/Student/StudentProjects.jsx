@@ -47,7 +47,7 @@ function ProjectCard({ p, onSubmitted, onError }) {
   return (
     <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 12, padding: 16 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-        <div style={{ fontWeight: 700, color: '#0f172a' }}>{p.title} <span style={{ color: '#94a3b8', fontSize: 12, fontWeight: 400 }}>· max {p.max_marks}</span></div>
+        <div style={{ fontWeight: 700, color: '#0f172a' }}>{p.title} <span style={{ color: '#94a3b8', fontSize: 12, fontWeight: 400 }}>· max {Number(p.max_marks)}</span></div>
         <div style={{ fontSize: 12, color: overdue ? '#b91c1c' : '#64748b' }}>{p.deadline ? `Due ${fmt(p.deadline)}` : 'No deadline'}</div>
       </div>
       {p.brief && <div style={{ fontSize: 14, color: '#334155', marginTop: 6, whiteSpace: 'pre-wrap' }}>{p.brief}</div>}
@@ -55,7 +55,7 @@ function ProjectCard({ p, onSubmitted, onError }) {
 
       {graded ? (
         <div style={{ marginTop: 10, background: '#f0fdf4', borderRadius: 8, padding: 10 }}>
-          <div style={{ fontWeight: 700, color: '#15803d' }}>Graded: {p.marks}/{p.max_marks}</div>
+          <div style={{ fontWeight: 700, color: '#15803d' }}>Graded: {Number(p.marks)}/{Number(p.max_marks)}</div>
           {p.feedback && <div style={{ fontSize: 13, color: '#475569', marginTop: 4 }}>{p.feedback}</div>}
         </div>
       ) : (

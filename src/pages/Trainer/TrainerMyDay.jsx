@@ -59,7 +59,7 @@ export default function TrainerMyDay() {
     const to = addDays(startOfDay(new Date()), 8).toISOString();
     try {
       const [list, unended, pending, missed] = await Promise.all([
-        classesApi.list({ from, to }).then((r) => r?.data || []).catch(() => []),
+        classesApi.list({ from, to, mine: true }).then((r) => r?.data || []).catch(() => []),
         classesApi.unended().then((r) => r?.data || []).catch(() => []),
         classesApi.pendingCompletions().then((r) => r?.data || []).catch(() => []),
         communityApi.missedRecordings().then((r) => r?.data || []).catch(() => []),

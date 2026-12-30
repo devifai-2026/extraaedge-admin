@@ -145,4 +145,4 @@ export const studentApi = {
   // Profile presign is reused for capstone file uploads (kind handled server-side).
 };
 
-export { StudentApiError };
+export { StudentApiError, doFetch as studentFetch };

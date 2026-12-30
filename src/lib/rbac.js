@@ -466,6 +466,8 @@ export const firstAllowedRoute = () => {
     const isTrainerShaped = ['trainer.classes', 'trainer.attendance'].some(has);
     for (const key of ['courses.manage', 'trainer.classes', 'trainer.attendance', 'hr.dashboard', 'placement.dashboard']) {
       if (key === 'courses.manage' && !isTrainerShaped) continue;
+      // Home in the Trainer CRM, the course list without it.
+      if (key === 'courses.manage' && has(key)) return '/trainer/start';
       if (has(key)) return TAB_TO_ROUTE[key];
     }
   }

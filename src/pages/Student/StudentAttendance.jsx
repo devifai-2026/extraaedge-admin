@@ -20,7 +20,9 @@ function classState(c) {
   const now = new Date();
   const start = new Date(c.starts_at);
   if (c.my_status === 'present') return 'present';
-  if (c.ended_at) return c.my_status === 'present' ? 'present' : 'absent';
+  // The class ended but nobody took the register, so it counts for nothing.
+  if (c.my_status === 'not_marked') return 'not_marked';
+  if (c.ended_at) return 'absent';
   // Not ended yet: upcoming if it hasn't started, otherwise awaiting the trainer.
   return start > now ? 'upcoming' : 'pending';
 }
@@ -30,6 +32,7 @@ const COLORS = {
   absent: { bg: '#fee2e2', dot: '#dc2626', label: 'Absent' },
   upcoming: { bg: '#eef2f7', dot: '#94a3b8', label: 'Upcoming' },
   pending: { bg: '#fef9c3', dot: '#d97706', label: 'Pending' },
+  not_marked: { bg: '#eef2f7', dot: '#64748b', label: 'Not marked' },
 };
 
 export default function StudentAttendance() {

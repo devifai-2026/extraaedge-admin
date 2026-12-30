@@ -1,6 +1,7 @@
 // Trainer Recordings — upload a class recording (presign → PUT to GCS →
 // confirm → attach to the class, which auto-posts an announcement). A banner
 // lists ended classes still MISSING a recording (the "don't forget" prompt).
+import { useSearchParams } from 'react-router-dom';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import {
   Box, Alert, Snackbar, CircularProgress, Button, MenuItem, TextField, LinearProgress, Chip,
@@ -20,7 +21,9 @@ export default function TrainerRecordings() {
   const { programId: scopedId, courses } = useCourseScope();
   const programId = scopedId || courses[0]?.id || '';
   const [classes, setClasses] = useState([]);
-  const [classId, setClassId] = useState('');
+  // Today's "Upload" button names the class it was pressed on.
+  const [searchParams] = useSearchParams();
+  const [classId, setClassId] = useState(() => searchParams.get('class') || '');
   const [busy, setBusy] = useState(false);
   const [pct, setPct] = useState(0);
   const [toast, setToast] = useState(null);
@@ -91,7 +94,7 @@ export default function TrainerRecordings() {
         <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', alignItems: 'center' }}>
           <CoursePicker allowAll={false} width={240} />
           <TextField select size="small" label="Class" value={classId} onChange={(e) => setClassId(e.target.value)} sx={{ minWidth: 240 }} disabled={!programId}>
-            {classes.map((c) => <MenuItem key={c.id} value={c.id}>{c.title} · {c.batch_name}</MenuItem>)}
+            {[...classes, ...missed.filter((m) => m.id === classId && !classes.some((c) => c.id === m.id))].map((c) => <MenuItem key={c.id} value={c.id}>{c.title} · {c.batch_name}</MenuItem>)}
           </TextField>
           <input ref={fileRef} type="file" accept="video/*" hidden onChange={onPick} />
           <Button variant="contained" startIcon={busy ? <CircularProgress size={16} color="inherit" /> : <UploadFileIcon />} disabled={busy || !classId}

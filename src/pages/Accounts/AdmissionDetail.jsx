@@ -837,7 +837,7 @@ const ChangePlanDialog = ({ open, onClose, onSaved, admission, installments, pai
   };
   const save = async () => {
     setErr('');
-    if (mode === 'part_payment' && (parts.length < 2 || parts.length > 3)) { setErr('Part payment needs 2 to 3 parts.'); return; }
+    if (mode === 'part_payment' && parts.length > 3) { setErr('Part payment allows at most 3 parts.'); return; }
     if (mode === 'installment' && parts.length > 4) { setErr('EMI allows at most 4 installments.'); return; }
     if (parts.some((p) => !p.due_date || !(Number(p.amount) > 0))) { setErr('Every part needs an amount and a due date.'); return; }
     if (Math.abs(sum - target) > 0.01) { setErr(`Parts must add up to ₹ ${fmtMoney(target)}.`); return; }
@@ -863,14 +863,14 @@ const ChangePlanDialog = ({ open, onClose, onSaved, admission, installments, pai
             </div>
             <RadioGroup row value={mode} onChange={(e) => pickMode(e.target.value)} sx={{ mb: 1 }}>
               <FormControlLabel value="full" control={<Radio size="small" />} label="Pay in full" />
-              <FormControlLabel value="part_payment" control={<Radio size="small" />} label="Part payment (2–3 parts)" />
+              <FormControlLabel value="part_payment" control={<Radio size="small" />} label="Part payment (up to 3)" />
               <FormControlLabel value="installment" control={<Radio size="small" />} label="EMI (up to 4)" />
             </RadioGroup>
             {isSplit && (
               <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
-                {(mode === 'part_payment' ? [2, 3] : [2, 3, 4]).map((n) => (
+                {(mode === 'part_payment' ? [1, 2, 3] : [2, 3, 4]).map((n) => (
                   <Button key={n} size="small" variant={parts.length === n ? 'contained' : 'outlined'} disableElevation onClick={() => setParts(even(n, parts))} sx={{ textTransform: 'none' }}>
-                    {n === 2 ? '50% / 50%' : `${n} equal parts`}
+                    {n === 1 ? '1 payment' : n === 2 ? '50% / 50%' : `${n} equal parts`}
                   </Button>
                 ))}
               </div>

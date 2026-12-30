@@ -46,6 +46,7 @@ import RateReviewIcon from '@mui/icons-material/RateReview';
 import FactCheckIcon from '@mui/icons-material/FactCheck';
 import CalendarMonthIcon from '@mui/icons-material/CalendarMonthOutlined';
 import TravelExploreIcon from '@mui/icons-material/TravelExplore';
+import { useTrainerCrm } from '../../lib/useTrainerCrm';
 import { hasTab, currentRole, ROLES, LEAD_OWNER_ROLES, canApproveDiscountChange } from '../../lib/rbac';
 import { admissionsApi, leadDiscountsApi, whatsappApi } from '../../lib/endpoints';
 import { onNotification, onSocketEvent } from '../../lib/socket';
@@ -223,6 +224,15 @@ const menuSections = [
     icon: SchoolIcon,
     section: true,
     children: [
+      // The Trainer CRM's seven pages, shown when its switch is on.
+      { id: 230, label: 'Home',        icon: CalendarTodayIcon,    path: '/trainer/home',        tab: ['trainer.classes', 'courses.manage'], crm: true },
+      { id: 231, label: 'Calendar',    icon: CalendarViewWeekIcon, path: '/trainer/calendar',    tab: ['trainer.classes', 'courses.manage'], crm: true },
+      { id: 232, label: 'Batches',     icon: GroupsIcon,           path: '/trainer/batches',     tab: ['trainer.classes', 'courses.manage'], crm: true },
+      { id: 233, label: 'Courses',     icon: SchoolIcon,           path: '/trainer/courses',     tab: ['trainer.classes', 'courses.manage'], crm: true },
+      { id: 234, label: 'Assignments', icon: ChecklistIcon,        path: '/trainer/assignments', tab: ['trainer.classes', 'courses.manage'], crm: true },
+      { id: 235, label: 'Students',    icon: PeopleAltIcon,        path: '/trainer/students',    tab: ['trainer.classes', 'courses.manage'], crm: true },
+      { id: 236, label: 'Reports',     icon: AssessmentIcon,       path: '/trainer/reports',     tab: ['trainer.classes', 'courses.manage'], crm: true },
+      // With it off, the menu below is used as before.
       // Today first: it is the page a trainer should land on and the only one
       // that answers "what now". Dashboard stays as the analytics view.
       // Ordered by how often a trainer touches it, not by when it was built.
@@ -456,11 +466,16 @@ function Sidebar({ collapsed = false, canToggle = true, onToggle }) {
     if (item.hideWhenTab && hasTab(item.hideWhenTab)) return false;
     return !item.tab || hasTab(item.tab);
   };
+  // A Trainer CRM page stays lit for what opens under it, such as one batch.
+  const onItem = (c) => location.pathname === c.path || (!!c.crm && (location.pathname.startsWith(`${c.path}/`) || (c.path === '/trainer/calendar' && location.pathname.startsWith('/trainer/class/'))));
+  const crm = useTrainerCrm().enabled;
+  // Old trainer links give way to the seven new ones, and the reverse.
+  const crmOk = (c) => (c.crm ? crm : !(crm && c.path?.startsWith('/trainer/')));
   const visibleItems = (items) =>
     items
       .map((item) => {
         if (!item.children) return item;
-        const kids = item.children.filter((c) => tabOk(c) && roleOk(c));
+        const kids = item.children.filter((c) => tabOk(c) && roleOk(c) && crmOk(c));
         return kids.length ? { ...item, children: kids } : null;
       })
       .filter(Boolean)
@@ -482,7 +497,7 @@ function Sidebar({ collapsed = false, canToggle = true, onToggle }) {
 
   const renderItemButton = (item, { isGroup = false, isOpen = false } = {}) => {
     const IconComponent = item.icon;
-    const isActive = !item.action && !isGroup && location.pathname === item.path;
+    const isActive = !item.action && !isGroup && onItem(item);
     const badgeValue = isGroup && (!isOpen || collapsed) ? groupBadge(item) : liveBadge(item);
     const onClick = () => {
       if (isGroup) {
@@ -554,7 +569,7 @@ function Sidebar({ collapsed = false, canToggle = true, onToggle }) {
           //    (openSection is a string id or null), honour it.
           //  • Otherwise (undefined) auto-open the section that contains
           //    the active route so the current page is always visible.
-          const onChildRoute = item.children.some((c) => c.path === location.pathname);
+          const onChildRoute = item.children.some(onItem);
           const isOpen = openSection === undefined ? onChildRoute : openSection === item.id;
           return (
             <li key={item.id}>

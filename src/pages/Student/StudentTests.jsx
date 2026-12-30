@@ -123,7 +123,7 @@ export default function StudentTests() {
             <Card key={t.id} pad={14} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
               <div>
                 <div style={{ fontWeight: 700, color: '#0f172a' }}>{t.title}</div>
-                <div style={{ fontSize: 12, color: '#64748b' }}>{t.module_name ? `${t.module_name} · ` : ''}{t.total_marks} marks</div>
+                <div style={{ fontSize: 12, color: '#64748b' }}>{t.module_name ? `${t.module_name} · ` : ''}{t.total_marks} marks{t.deadline && !t.my_submitted_at ? ` · Due ${new Date(t.deadline).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}` : ''}</div>
               </div>
               {t.my_submitted_at
                 ? <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Badge tone="success">Scored {t.my_score}/{t.total_marks}</Badge><Btn size="sm" variant="ghost" onClick={() => viewResult(t.id)}>Review</Btn></div>

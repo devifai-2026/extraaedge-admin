@@ -81,7 +81,10 @@ export default function StudentHome() {
                     {m.description && <div style={{ fontSize: 13, color: '#64748b', margin: '0 0 8px 38px' }}>{m.description}</div>}
                     {Array.isArray(m.syllabus) && m.syllabus.length > 0 && (
                       <ul style={{ margin: '0 0 0 38px', paddingLeft: 16, color: '#475569', fontSize: 13, display: 'grid', gap: 3 }}>
-                        {m.syllabus.map((t, j) => <li key={j}>{typeof t === 'string' ? t : (t?.title || JSON.stringify(t))}</li>)}
+                        {m.syllabus.map((t, j) => {
+                          const title = typeof t === 'string' ? t : (t?.title || '');
+                          return <li key={j}>{title}{(m.covered || []).includes(title) && <span style={{ color: '#15803d', fontWeight: 700 }}> ✓ covered</span>}</li>;
+                        })}
                       </ul>
                     )}
                   </Card>

@@ -40,6 +40,16 @@ export default function StudentDashboard() {
   const s = d.stats || {};
   const nc = d.next_class;
   const lb = d.leaderboard || {};
+  // Recorded as joined, then the meeting opens. The tab opens before the
+  // request, or the browser would block it as a pop-up.
+  const join = async () => {
+    const tab = window.open('about:blank', '_blank');
+    try {
+      const r = await studentApi.joinClass(nc.id);
+      const url = r?.data?.meeting_url;
+      if (url && tab) { tab.opener = null; tab.location.href = url; } else { tab?.close(); navigate('/student/classes'); }
+    } catch { tab?.close(); navigate('/student/classes'); }
+  };
 
   return (
     <div style={{ paddingTop: 24 }}>
@@ -54,8 +64,8 @@ export default function StudentDashboard() {
         {nc ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
             <div style={{ fontSize: 13.5, opacity: 0.95 }}>Next: <b>{nc.title}</b> · {fmt(nc.starts_at)}</div>
-            {nc.meeting_url
-              ? <a href={nc.meeting_url} target="_blank" rel="noreferrer" style={heroCta(accent)}>Join class →</a>
+            {nc.can_join
+              ? <button onClick={join} style={heroCta(accent)}>Join class →</button>
               : <button onClick={() => navigate('/student/classes')} style={heroCta(accent)}>View classes →</button>}
           </div>
         ) : <div style={{ fontSize: 13.5, opacity: 0.9 }}>No upcoming class scheduled — you’re all set for now.</div>}
@@ -114,7 +124,7 @@ export default function StudentDashboard() {
             <>
               <div style={{ fontWeight: 700, color: '#0f172a' }}>{nc.title}</div>
               <div style={{ fontSize: 13, color: '#64748b', margin: '4px 0 12px' }}>{nc.module_name ? `${nc.module_name} · ` : ''}{fmt(nc.starts_at)} · {nc.mode}</div>
-              {nc.meeting_url ? <a href={nc.meeting_url} target="_blank" rel="noreferrer" style={btnPrimary(accent)}>Join class</a> : <button onClick={() => navigate('/student/classes')} style={btnGhost}>View</button>}
+              {nc.can_join ? <button onClick={join} style={{ border: 0, cursor: 'pointer', ...btnPrimary(accent) }}>Join class</button> : <button onClick={() => navigate('/student/classes')} style={btnGhost}>View</button>}
             </>
           ) : <Empty icon="📅" text="No upcoming class scheduled." />}
         </Card>

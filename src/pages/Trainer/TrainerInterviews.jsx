@@ -14,7 +14,7 @@ import { useCourseScope, CoursePicker } from './CourseScope';
 import { fmtDate } from '../Accounts/utils';
 import { PageHeader, Card, EmptyState } from '../../lib/lmsUi';
 
-export default function TrainerInterviews() {
+export default function TrainerInterviews({ embedded = false }) {
   // Course comes from the shared trainer scope: picked once, kept in the URL
   // and localStorage, so it survives navigation instead of being re-chosen on
   // every page. Falls back to the first course so the page renders content
@@ -29,18 +29,25 @@ export default function TrainerInterviews() {
   useEffect(() => { load(); }, [load]);
 
   return (
-    <Box sx={{ p: 3, maxWidth: 960, mx: 'auto' }}>
-      <PageHeader
-        title="Mock Interviews"
-        subtitle="Build a scoring rubric, assign students + an HR evaluator, and score the technical categories."
-        icon={RecordVoiceOverIcon}
-        right={(
-          <>
-            <CoursePicker allowAll={false} width={240} />
-            {programId && <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreateOpen(true)} sx={{ textTransform: 'none', bgcolor: '#E53935' }}>New interview</Button>}
-          </>
-        )}
-      />
+    <Box sx={embedded ? { p: 1.75 } : { p: 3, maxWidth: 960, mx: 'auto' }}>
+      {embedded ? (
+        <Box sx={{ display: 'flex', gap: 1, mb: 1.5, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'space-between' }}>
+          <CoursePicker allowAll={false} width={240} />
+          {programId && <Button variant="contained" size="small" startIcon={<AddIcon />} onClick={() => setCreateOpen(true)} sx={{ textTransform: 'none', ml: 'auto' }}>New interview</Button>}
+        </Box>
+      ) : (
+        <PageHeader
+          title="Mock Interviews"
+          subtitle="Build a scoring rubric, assign students + an HR evaluator, and score the technical categories."
+          icon={RecordVoiceOverIcon}
+          right={(
+            <>
+              <CoursePicker allowAll={false} width={240} />
+              {programId && <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreateOpen(true)} sx={{ textTransform: 'none', bgcolor: '#E53935' }}>New interview</Button>}
+            </>
+          )}
+        />
+      )}
 
       {!programId && <Card><EmptyState icon="🎤" title="Pick a course" text="Choose a course above to create and schedule mock interviews." /></Card>}
       {programId && (items.length === 0 ? <Card><EmptyState icon="🎤" title="No interviews yet" text="Create a mock interview with a scoring rubric, then assign students + an HR evaluator." /></Card> : (

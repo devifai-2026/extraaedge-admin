@@ -17,6 +17,7 @@ import RuleFolderOutlinedIcon from "@mui/icons-material/RuleFolderOutlined";
 import AccountBalanceOutlinedIcon from "@mui/icons-material/AccountBalanceOutlined";
 import ReceiptLongOutlinedIcon from "@mui/icons-material/ReceiptLongOutlined";
 import GraphicEqIcon from "@mui/icons-material/GraphicEq";
+import SchoolOutlinedIcon from "@mui/icons-material/SchoolOutlined";
 import "./AdvancedSettings.css";
 
 const sections = [
@@ -50,6 +51,17 @@ const sections = [
         label: "Recorder App Settings",
         description: "Daily time at which the counsellor app uploads the call recordings found on the phone.",
         path: "/advancedsettings/recorder",
+      },
+    ],
+  },
+  {
+    icon: <SchoolOutlinedIcon sx={{ fontSize: 20, color: "#7b6b3a" }} />,
+    title: "Training",
+    items: [
+      {
+        label: "Trainer CRM",
+        description: "Turn the new trainer pages on or off for your institute.",
+        path: "/advancedsettings/trainer-crm",
       },
     ],
   },
