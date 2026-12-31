@@ -73,6 +73,8 @@ export const classState = (c) => {
 };
 
 // A class can be started from an hour before its time until it ends.
+// Draws the page again twice a minute, so what depends on the clock stays right.
+export const useTick = () => { const [, set] = useState(0); useEffect(() => { const t = setInterval(() => set((n) => n + 1), 30000); return () => clearInterval(t); }, []); };
 export const canStart = (c) => new Date(c.starts_at) - Date.now() <= 3600000 && new Date(c.ends_at) > new Date();
 
 // → { data, error, loading, reload }. `fn` returns the API envelope.

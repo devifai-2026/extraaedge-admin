@@ -6,7 +6,7 @@ import { DndContext, PointerSensor, useDraggable, useDroppable, useSensor, useSe
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import { Btn, DataTable, Drawer, Failed, IconBtn, Page, Panel, Seg, Select, Skeleton, Empty } from '../../components/TrainerKit';
-import { DAYS, fmtDate, fmtDay, fmtTime, huesFor, plural, istDay, istMinutes, plusDays, toInstant, toast, useAction, useLoad, weekdayOf } from '../../components/TrainerKit/util';
+import { DAYS, fmtDate, fmtDay, fmtTime, huesFor, plural, istDay, istMinutes, plusDays, toInstant, toast, useAction, useLoad, useTick, weekdayOf } from '../../components/TrainerKit/util';
 import { auth } from '../../lib/api';
 import { classesApi } from '../../lib/endpoints';
 import { crmApi } from '../../lib/trainerCrmApi';
@@ -29,7 +29,7 @@ const demoBlocks = (demos) => {
   const out = new Map();
   for (const d of demos) { const k = `${d.trainer_id}|${d.starts_at}`; out.set(k, [...(out.get(k) || []), d]); }
   return [...out.values()].map((l) => ({
-    ...l[0], id: `demo-${l[0].id}`, leads: l, hue: '#b3261e', mode: 'online',
+    ...l[0], id: `demo-${l[0].id}`, leads: l, hue: '#6d28d9', mode: 'online',
     title: l.length > 1 ? `Demo: ${plural(l.length, 'student')}` : `Demo: ${l[0].lead_name}`,
     batch_name: [...new Set(l.map((d) => d.program_name).filter(Boolean))].join(', ') || 'Demo class',
     started_at: l.find((d) => d.started_at)?.started_at || null,
@@ -37,6 +37,8 @@ const demoBlocks = (demos) => {
   }));
 };
 const isOff = (c) => c.completion_status === 'not_conducted';
+// Demos stand out until they are over; one going on now more so.
+const demoClass = (c) => (!c.leads ? '' : c.completion_status !== 'pending' || new Date(c.ends_at) < new Date() ? 'demo' : c.started_at ? 'demo on live' : 'demo on');
 const canMove = (c) => !c.leads && !c.started_at && c.completion_status === 'pending' && new Date(c.starts_at) > new Date();
 
 // Side-by-side lanes for classes that overlap in one column.
@@ -60,7 +62,7 @@ function Event({ c, lane, of, from, movable, onOpen }) {
   const h = Math.max(22, ((new Date(c.ends_at) - new Date(c.starts_at)) / 3600000) * HOUR - 2);
   return (
     <button ref={setNodeRef} type="button" {...listeners} {...attributes} title={`${c.title}, ${c.batch_name}, ${c.trainer_name || 'no trainer'}${c.has_clash ? '. Overlaps another class' : ''}`}
-      className={`tk-ev ${isOff(c) ? 'off' : ''} ${c.has_clash && !isOff(c) ? 'clash' : ''} ${isDragging ? 'drag' : ''}`} onClick={(e) => { e.stopPropagation(); onOpen(c); }}
+      className={`tk-ev ${demoClass(c)} ${isOff(c) ? 'off' : ''} ${c.has_clash && !isOff(c) ? 'clash' : ''} ${isDragging ? 'drag' : ''}`} onClick={(e) => { e.stopPropagation(); onOpen(c); }}
       style={{ '--ev': c.hue, top, height: h, left: `calc(${(100 * lane) / of}% + 2px)`, width: `calc(${100 / of}% - 5px)`, transform: transform ? `translate(${transform.x}px, ${transform.y}px)` : undefined, cursor: movable ? 'grab' : 'pointer' }}>
       <b>{c.title}</b>{h > 34 && <span>{fmtTime(c.starts_at)} · {c.batch_name}</span>}{h > 62 && <div>{c.trainer_name || 'No trainer'}</div>}
     </button>
@@ -115,7 +117,7 @@ const Month = ({ from, day, classes, holidays, onDay, onOpen }) => (
       return (
         <div key={d} className={`d ${d.slice(0, 7) !== day.slice(0, 7) ? 'out' : ''}`}>
           <button type="button" className={`n ${d === istDay() ? 'today' : ''}`} onClick={() => onDay(d)} aria-label={`Open ${fmtDate(d)}`}>{Number(d.slice(8))}</button>{off && <span className="tk-small" style={{ color: '#87520a' }}> {off.name}</span>}
-          {list.slice(0, 3).map((c) => <button key={c.id} type="button" className="e" style={{ '--ev': c.hue }} title={`${c.title}, ${c.batch_name}`} onClick={() => onOpen(c)}>{fmtTime(c.starts_at)} {c.title}</button>)}
+          {list.slice(0, 3).map((c) => <button key={c.id} type="button" className={`e ${demoClass(c)}`} style={{ '--ev': c.hue }} title={`${c.title}, ${c.batch_name}`} onClick={() => onOpen(c)}>{fmtTime(c.starts_at)} {c.title}</button>)}
           {list.length > 3 && <button type="button" className="tk-link tk-small tk-mute" onClick={() => onDay(d)}>{list.length - 3} more</button>}
         </div>
       );
@@ -132,6 +134,7 @@ export default function Calendar() {
   const [trainer, setTrainer] = useState(() => params.get('trainer') || (auth.getUser()?.role === 'trainer' ? auth.getUser().id : ''));
   const [open, setOpen] = useState(null);
   const [confirm, ask] = useConfirm();
+  useTick();
   const [busy, run] = useAction();
   const mayChange = auth.getUser()?.role !== 'branch_manager';
   const [from, to] = rangeOf(view, day);
