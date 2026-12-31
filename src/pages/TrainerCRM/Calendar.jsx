@@ -10,7 +10,7 @@ import { DAYS, fmtDate, fmtDay, fmtTime, huesFor, plural, istDay, istMinutes, pl
 import { auth } from '../../lib/api';
 import { classesApi } from '../../lib/endpoints';
 import { crmApi } from '../../lib/trainerCrmApi';
-import { ClassTag, StartButton } from './parts';
+import { BatchSelect, ClassTag, StartButton } from './parts';
 import useConfirm from './useConfirm';
 import ScheduleDrawer from './ScheduleDrawer';
 
@@ -140,7 +140,9 @@ export default function Calendar() {
   const [from, to] = rangeOf(view, day);
   const q = useLoad(() => crmApi.calendar(toInstant(from, '00:00'), toInstant(to, '00:00')), [from, to]);
   const d = q.data;
-  const batches = useMemo(() => [...new Map((d?.classes || []).map((c) => [c.batch_id, { value: c.batch_id, label: c.batch_name }])).values()].sort((a, b) => a.label.localeCompare(b.label)), [d]);
+  const all = useLoad(() => crmApi.batches());
+  // Running batches, and any other with a class in these dates.
+  const batches = useMemo(() => { const here = new Set((d?.classes || []).map((c) => c.batch_id)); return (all.data || []).filter((b) => b.status === 'active' || here.has(b.id)); }, [d, all.data]);
   const hues = useMemo(() => huesFor((d?.classes || []).map((c) => c.batch_id)), [d]);
   const classes = (d?.classes || []).map((c) => ({ ...c, hue: hues.get(c.batch_id) })).filter((c) => (!batch || c.batch_id === batch) && (!trainer || (trainer === 'none' ? !c.trainer_id : c.trainer_id === trainer)))
     // A class shared by several batches is one block, named after all of them.
@@ -192,7 +194,7 @@ export default function Calendar() {
         <Btn onClick={() => setDay(istDay())}>Today</Btn>
         <span className="tk-row" style={{ gap: 0 }}><IconBtn label="Earlier" onClick={() => step(-1)}><ChevronLeftIcon /></IconBtn><IconBtn label="Later" onClick={() => step(1)}><ChevronRightIcon /></IconBtn></span>
         <Seg label="View" value={view} onChange={setView} items={[{ key: 'day', label: 'Day' }, { key: 'week', label: 'Week' }, { key: 'month', label: 'Month' }, { key: 'list', label: 'List' }]} />
-        <span style={{ width: 160 }}><Select aria-label="Batch" value={batch} onChange={(e) => setBatch(e.target.value)} blank="All batches" options={batches} /></span>
+        <span style={{ width: 220 }}><BatchSelect label="Batch" value={batch} onChange={setBatch} blank="All batches" loading={all.loading} rows={batches} /></span>
         <span style={{ width: 160 }}><Select aria-label="Trainer" value={trainer} onChange={(e) => setTrainer(e.target.value)} blank="All trainers" options={[...people.map((t) => ({ value: t.id, label: t.name })), { value: 'none', label: 'No trainer' }]} /></span>
         <Btn kind="primary" onClick={() => setOpen({ add: {} })}>Schedule</Btn>
       </>

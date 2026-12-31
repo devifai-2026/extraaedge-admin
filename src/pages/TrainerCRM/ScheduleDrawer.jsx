@@ -4,7 +4,7 @@ import { Btn, Check, Drawer, Field, Input, Note, Seg, Select, Skeleton, Tag } fr
 import { fmtDate, fmtTime, istDay, istHM, isViewer, plural, plusDays, toInstant, useAction, useLoad, weekdayOf } from '../../components/TrainerKit/util';
 import { classesApi } from '../../lib/endpoints';
 import { crmApi } from '../../lib/trainerCrmApi';
-import { BatchPicker, DayPicker } from './parts';
+import { BatchPicker, BatchSelect, DayPicker } from './parts';
 
 const addHour = (hm) => { const [h, m] = hm.split(':').map(Number); return h >= 23 ? '23:59' : `${String(h + 1).padStart(2, '0')}:${String(m).padStart(2, '0')}`; };
 
@@ -16,8 +16,7 @@ export default function ScheduleDrawer({ batchId: fixed, cls, at = {}, onClose, 
     <Drawer title={cls ? 'Edit class' : 'Schedule'} width={560} onClose={onClose}>
       {!fixed && !cls && (
         <div style={{ marginBottom: 12 }}>
-          <Field label="Batch"><Select value={picked} onChange={(e) => setPicked(e.target.value)} blank="Pick a batch"
-            options={(list.data || []).filter((b) => b.status === 'active').map((b) => ({ value: b.id, label: `${b.name}, ${b.program_name}` }))} /></Field>
+          <Field label="Batch"><BatchSelect value={picked} onChange={setPicked} loading={list.loading} rows={(list.data || []).filter((b) => b.status === 'active')} /></Field>
         </div>
       )}
       {batchId ? <Form key={batchId} batchId={batchId} cls={cls} at={at} onClose={onClose} onDone={onDone} /> : <div className="tk-mute">Pick a batch to continue.</div>}

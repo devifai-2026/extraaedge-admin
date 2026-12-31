@@ -13,7 +13,7 @@ import Marks from './Marks';
 import Posts from './Posts';
 import ScheduleDrawer from './ScheduleDrawer';
 import StudentsTable from './StudentsTable';
-import { ClassLine, ClassTag, DayPicker, RiskTags, StartButton } from './parts';
+import { BatchSelect, ClassLine, ClassTag, DayPicker, RiskTags, StartButton } from './parts';
 import useConfirm from './useConfirm';
 
 const put = (f, onPct) => uploadFile(f, 'material', { onPct });
@@ -48,7 +48,7 @@ function Merge({ batch, onClose }) {
   return (
     <Drawer title={`Merge ${batch.name}`} width={420} onClose={onClose} busy={busy} footer={<Btn kind="danger" disabled={!to || busy} onClick={go}>Merge</Btn>}>
       <div className="tk-form"><Note tone="warn">All {plural(batch.student_count, 'student')} move to the batch you pick, and {batch.name} is closed. This cannot be undone.</Note>
-        <Field label="Move everyone to"><Select value={to} onChange={(e) => setTo(e.target.value)} blank="Pick a batch" options={(q.data || []).filter((b) => b.program_id === batch.program_id && b.id !== batch.id && b.status === 'active').map((b) => ({ value: b.id, label: b.name }))} /></Field></div>
+        <Field label="Move everyone to"><BatchSelect value={to} onChange={setTo} loading={q.loading} rows={(q.data || []).filter((b) => b.program_id === batch.program_id && b.id !== batch.id && b.status === 'active')} /></Field></div>
     </Drawer>
   );
 }

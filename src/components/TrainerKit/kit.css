@@ -137,6 +137,11 @@ textarea.tk-in { resize: vertical; line-height: 1.45; } .tk-in:disabled { backgr
 @keyframes tk-glow { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ev) 60%, transparent); } 70%, to { box-shadow: 0 0 0 9px transparent; } }
 .tk-live { --ev: currentColor; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: currentColor; margin-right: 6px; animation: tk-glow 1.4s ease-out infinite; }
 
+/* batch pickers */
+.tk-batch { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; } .tk-batch b { font-size: 13.5px; font-weight: 650; } .tk-batch b, .tk-batch small { display: block; overflow-wrap: anywhere; } .tk-batch small { color: var(--tk-mute); font-size: 12px; } .tk-batch .tk-tag { flex: none; }
+.tk-pick { min-width: 0; } .tk-pick > div { position: relative; } .tk-pick .tk-in { width: 100%; padding-right: 58px; text-overflow: ellipsis; }
+.tk-batches { display: grid; gap: 7px; } .tk-batches .l { display: grid; gap: 2px; max-height: 230px; overflow-y: auto; border: 1px solid var(--tk-line); border-radius: 7px; padding: 5px; } .tk-batches .l > .tk-mute { padding: 6px; } .tk-batches .tk-check { display: flex; padding: 5px 6px; border-radius: 6px; } .tk-batches .tk-check:hover { background: #f3f5f8; } .tk-batches .tk-check > span { flex: 1; min-width: 0; }
+
 /* syllabus */
 .tk-mod { border-bottom: 1px solid var(--tk-line); } .tk-mod:last-child { border-bottom: 0; } .tk-mod-h { display: flex; align-items: center; gap: 10px; padding: 9px 14px; flex-wrap: wrap; }
 .tk-topic { display: flex; align-items: center; gap: 9px; padding: 5px 14px; min-height: 34px; border-top: 1px solid #f0f3f7; } .tk-topic.done .t { color: var(--tk-mute); } .tk-topic .t { flex: 1; min-width: 0; overflow-wrap: anywhere; }

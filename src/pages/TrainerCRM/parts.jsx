@@ -1,10 +1,12 @@
 // Pieces shared by several Trainer CRM pages.
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Btn, Check, Drawer, Loaded, Area, Tag, Empty } from '../../components/TrainerKit';
-import { canStart, classState, fmtAgo, fmtTime, isViewer, useAction, useLoad, WEEK, DAYS } from '../../components/TrainerKit/util';
+import { Autocomplete } from '@mui/material';
+import { Btn, Check, Drawer, Input, Loaded, Area, Tag, Empty } from '../../components/TrainerKit';
+import { canStart, classState, fmtAgo, fmtTime, isViewer, plural, useAction, useLoad, WEEK, DAYS } from '../../components/TrainerKit/util';
 import { classesApi, forumApi } from '../../lib/endpoints';
 import { crmApi } from '../../lib/trainerCrmApi';
+import { matchesWords } from '../../lib/matchesWords';
 
 export const ClassTag = ({ cls }) => { const [tone, text] = classState(cls); return <Tag tone={tone}>{text}</Tag>; };
 
@@ -16,16 +18,45 @@ export const DayPicker = ({ value, onChange }) => (
   </div>
 );
 
+const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true });
+const batchText = (b) => `${b.name} ${b.program_name || ''} ${b.trainer_name || ''}`;
+const BatchLine = ({ b }) => (
+  <span className="tk-batch">
+    <span className="tk-grow"><b>{b.name}</b><small>{[b.program_name, b.trainer_name].filter(Boolean).join(' · ')}</small></span>
+    <span className={`tk-tag ${b.student_count ? 'info' : ''}`}>{plural(b.student_count ?? 0, 'student')}</span>
+  </span>
+);
+
+// One batch, found by typing its name, course or trainer.
+export const BatchSelect = ({ rows, value, onChange, blank = 'Pick a batch', label, loading }) => (
+  <Autocomplete className="tk-pick" size="small" options={[...rows].sort(byName)} value={rows.find((b) => b.id === value) || null} loading={loading} autoHighlight
+    onChange={(_, b) => onChange(b?.id || '')} getOptionLabel={(b) => `${b.name} (${plural(b.student_count ?? 0, 'student')})`} getOptionKey={(b) => b.id} isOptionEqualToValue={(a, b) => a.id === b.id}
+    filterOptions={(list, { inputValue }) => list.filter((b) => matchesWords(batchText(b), inputValue))} noOptionsText="No batch found"
+    slotProps={{ paper: { className: 'tk-pop' }, popper: { placement: 'bottom-start', sx: { minWidth: 'min(340px, 92vw)' } } }}
+    renderOption={({ key, ...p }, b) => <li key={key} {...p}><BatchLine b={b} /></li>}
+    renderInput={({ slotProps: { input, htmlInput } }) => (
+      <div ref={input.ref} onMouseDown={input.onMouseDown}><input {...htmlInput} className="tk-in" aria-label={label} placeholder={value ? '' : blank} />{input.endAdornment}</div>
+    )} />
+);
+
 // Batches of any course to teach together. `not` are already in the class.
 export const BatchPicker = ({ not, value, onChange }) => {
   const q = useLoad(() => crmApi.batches());
+  const [find, setFind] = useState('');
   return (
     <Loaded q={q} rows={3}>{(rows) => {
-      const list = rows.filter((b) => b.status === 'active' && !not.includes(b.id));
+      const list = rows.filter((b) => b.status === 'active' && !not.includes(b.id)).sort(byName);
+      const seen = list.filter((b) => matchesWords(batchText(b), find));
+      const on = list.filter((b) => value.includes(b.id));
       if (!list.length) return <span className="tk-mute">No other active batch on your courses.</span>;
       return (
-        <div style={{ display: 'grid', gap: 7, maxHeight: 190, overflowY: 'auto', border: '1px solid var(--tk-line)', borderRadius: 7, padding: 9 }}>
-          {list.map((b) => <Check key={b.id} checked={value.includes(b.id)} label={<>{b.name} <span className="tk-mute">{b.program_name}</span></>} onChange={() => onChange(value.includes(b.id) ? value.filter((x) => x !== b.id) : [...value, b.id])} />)}
+        <div className="tk-batches">
+          <Input type="search" aria-label="Search batches" placeholder="Search batch, course or trainer" value={find} onChange={(e) => setFind(e.target.value)} />
+          <div className="l">
+            {seen.map((b) => <Check key={b.id} checked={value.includes(b.id)} label={<BatchLine b={b} />} onChange={() => onChange(value.includes(b.id) ? value.filter((x) => x !== b.id) : [...value, b.id])} />)}
+            {!seen.length && <span className="tk-mute">No batch found.</span>}
+          </div>
+          {on.length > 0 && <div className="tk-small"><b>{on.map((b) => b.name).join(', ')}</b> picked, {plural(on.reduce((n, b) => n + (b.student_count || 0), 0), 'student')}</div>}
         </div>
       );
     }}</Loaded>
