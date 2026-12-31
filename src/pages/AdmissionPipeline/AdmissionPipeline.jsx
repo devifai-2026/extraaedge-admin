@@ -7,14 +7,14 @@
 //   • Top: 6 status chips (pending_approval / attending / on_break /
 //     completed / rejected) + an "Unrouted" chip for converted leads
 //     that don't have any admission row yet. Each chip filters the table.
-//   • Below: a table of the most recent 500 admissions joined with their
+//   • Below: a paged table of all admissions joined with their
 //     lead + program + center + counsellor for context.
 //   • Click a row to open the same AddNewLead drawer used elsewhere,
 //     in viewOnly mode — same as Pending Admissions does today.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Box, Typography, Chip, CircularProgress, IconButton, Tooltip,
-  TextField, InputAdornment, Popover, Button, Autocomplete,
+  TextField, InputAdornment, Popover, Button, Autocomplete, TablePagination,
 } from '@mui/material';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import SearchIcon from '@mui/icons-material/Search';
@@ -22,7 +22,10 @@ import VisibilityIcon from '@mui/icons-material/Visibility';
 import CalendarTodayIcon from '@mui/icons-material/CalendarToday';
 import ClearIcon from '@mui/icons-material/Clear';
 import { admissionsApi, leadsApi } from '../../lib/endpoints';
+import { matchesWords } from '../../lib/matchesWords';
 import AddNewLead from '../../components/AddNewLead/AddNewLead';
+
+const PAGE_SIZE = 50;
 
 const STATUS_META = {
   pending_approval: { label: 'Pending Approval', color: '#f59e0b', bg: '#fef3c7', fg: '#92400e' },
@@ -120,18 +123,23 @@ export default function AdmissionPipeline() {
       const toMs = new Date(updTo).getTime() + 24 * 3600 * 1000 - 1;
       out = out.filter((r) => r.updated_at && new Date(r.updated_at).getTime() <= toMs);
     }
-    const q = search.trim().toLowerCase();
-    if (q) {
+    if (search.trim()) {
       out = out.filter((r) => {
         const blob = [
           r.lead_name, r.first_name, r.last_name, r.email,
           r.whatsapp_number, r.program_name, r.counsellor_name, r.center_name,
-        ].filter(Boolean).join(' ').toLowerCase();
-        return blob.includes(q);
+        ].filter(Boolean).join(' ');
+        return matchesWords(blob, search);
       });
     }
     return out;
   }, [rows, filter, search, dateFrom, dateTo, updFrom, updTo, counsellor, program, center]);
+
+  // The page number belongs to one filtered list, so any filter change or
+  // reload starts again from the first page.
+  const [paging, setPaging] = useState({ rows: null, page: 0 });
+  const page = paging.rows === filteredRows ? paging.page : 0;
+  const pageRows = filteredRows.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
 
   const activeFilterCount = [counsellor, program, center, dateFrom, dateTo, updFrom, updTo, search]
     .filter(Boolean).length + (filter !== 'all' ? 1 : 0);
@@ -333,7 +341,7 @@ export default function AdmissionPipeline() {
                 </tr>
               </thead>
               <tbody>
-                {filteredRows.map((r) => {
+                {pageRows.map((r) => {
                   const m = STATUS_META[r.status] || { label: r.status, bg: '#e5e7eb', fg: '#374151' };
                   const studentName = r.lead_name
                     || [r.first_name, r.last_name].filter(Boolean).join(' ')
@@ -370,6 +378,16 @@ export default function AdmissionPipeline() {
                 })}
               </tbody>
             </Box>
+            {filteredRows.length > PAGE_SIZE && (
+              <TablePagination
+                component="div"
+                count={filteredRows.length}
+                page={page}
+                onPageChange={(_e, next) => setPaging({ rows: filteredRows, page: next })}
+                rowsPerPage={PAGE_SIZE}
+                rowsPerPageOptions={[PAGE_SIZE]}
+              />
+            )}
           </Box>
         )}
       </Box>

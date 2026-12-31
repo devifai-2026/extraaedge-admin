@@ -11,6 +11,7 @@ import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import MoreHorizIcon from '@mui/icons-material/MoreHoriz';
 import DownloadIcon from '@mui/icons-material/FileDownloadOutlined';
 import { downloadCsv } from '../../lib/exportTable';
+import { matchesWords } from '../../lib/matchesWords';
 import './kit.css';
 
 export const Toasts = () => {
@@ -183,8 +184,7 @@ export const DataTable = ({ columns, rows, search, filters, tools, onRow, select
   const [sort, setSort] = useState(first || null);
   const [page, setPage] = useState(0);
   const shown = useMemo(() => {
-    const s = q.trim().toLowerCase();
-    let out = s && search ? rows.filter((r) => search(r).toLowerCase().includes(s)) : rows;
+    let out = q.trim() && search ? rows.filter((r) => matchesWords(search(r), q)) : rows;
     const c = sort && columns.find((x) => x.key === sort.key);
     if (c) out = [...out].sort((a, b) => { const x = valueOf(c, a); const y = valueOf(c, b); const n = compare(x, y); return x == null || y == null || x === '' || y === '' ? n : n * (sort.desc ? -1 : 1); });
     return out;
