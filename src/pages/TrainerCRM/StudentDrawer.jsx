@@ -11,7 +11,7 @@ import useConfirm from './useConfirm';
 
 const KINDS = { homework: 'Homework', test: 'Test', project: 'Project' };
 
-export default function StudentDrawer({ student: s, onClose }) {
+export default function StudentDrawer({ student: s, onClose, onMove }) {
   const marks = useLoad(() => (s.batch_id ? crmApi.marks(s.batch_id) : Promise.resolve({ data: { items: [], marks: [] } })), [s.batch_id]);
   const [profile, setProfile] = useState(false);
   const [password, setPassword] = useState('');
@@ -25,7 +25,7 @@ export default function StudentDrawer({ student: s, onClose }) {
     window.open('/student/home', '_blank');
   });
   return (
-    <Drawer title={s.name} sub={[s.program_name, s.batch_name || 'No batch'].filter(Boolean).join(', ')} width={520} onClose={onClose} footer={<>{auth.getUser()?.role !== 'trainer' && <Btn disabled={busy} onClick={openPortal}>Open as student</Btn>}{['super_admin', 'head_trainer'].includes(auth.getUser()?.role) && <Btn disabled={busy} onClick={reset}>Reset password</Btn>}<Btn kind="primary" onClick={() => setProfile(true)}>Full profile</Btn></>}>
+    <Drawer title={s.name} sub={[s.program_name, s.batch_name || 'No batch'].filter(Boolean).join(', ')} width={520} onClose={onClose} footer={<>{onMove && <Btn onClick={onMove}>{s.batch_id ? 'Change batch' : 'Add to batch'}</Btn>}{auth.getUser()?.role !== 'trainer' && <Btn disabled={busy} onClick={openPortal}>Open as student</Btn>}{['super_admin', 'head_trainer'].includes(auth.getUser()?.role) && <Btn disabled={busy} onClick={reset}>Reset password</Btn>}<Btn kind="primary" onClick={() => setProfile(true)}>Full profile</Btn></>}>
       <div className="tk-form">
         {password && <Note tone="good"><span className="tk-grow">New password: <b>{password}</b><br />It is shown only once.</span><Btn size="sm" onClick={() => copy(password)}>Copy</Btn></Note>}
         {s.risk?.length > 0 && <RiskTags risk={s.risk} />}

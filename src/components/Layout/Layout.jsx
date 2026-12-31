@@ -94,7 +94,8 @@ function Layout({ children }) {
   }, []);
 
   const collapsed = forcedCollapse || userCollapsed;
-  const trainerFull = useTrainerCrm().enabled && location.pathname.startsWith('/trainer/');
+  const trainerCrm = useTrainerCrm().enabled;
+  const trainerFull = location.pathname === '/demo-classes' || (trainerCrm && location.pathname.startsWith('/trainer/'));
 
   return (
     // --lms-accent + LmsStyles were set ONLY in StudentLayout, so every

@@ -1,9 +1,10 @@
 // Pieces shared by several Trainer CRM pages.
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Btn, Drawer, Loaded, Area, Tag, Empty } from '../../components/TrainerKit';
+import { Btn, Check, Drawer, Loaded, Area, Tag, Empty } from '../../components/TrainerKit';
 import { canStart, classState, fmtAgo, fmtTime, isViewer, useAction, useLoad, WEEK, DAYS } from '../../components/TrainerKit/util';
 import { classesApi, forumApi } from '../../lib/endpoints';
+import { crmApi } from '../../lib/trainerCrmApi';
 
 export const ClassTag = ({ cls }) => { const [tone, text] = classState(cls); return <Tag tone={tone}>{text}</Tag>; };
 
@@ -14,6 +15,22 @@ export const DayPicker = ({ value, onChange }) => (
     ))}
   </div>
 );
+
+// Batches of any course to teach together. `not` are already in the class.
+export const BatchPicker = ({ not, value, onChange }) => {
+  const q = useLoad(() => crmApi.batches());
+  return (
+    <Loaded q={q} rows={3}>{(rows) => {
+      const list = rows.filter((b) => b.status === 'active' && !not.includes(b.id));
+      if (!list.length) return <span className="tk-mute">No other active batch on your courses.</span>;
+      return (
+        <div style={{ display: 'grid', gap: 7, maxHeight: 190, overflowY: 'auto', border: '1px solid var(--tk-line)', borderRadius: 7, padding: 9 }}>
+          {list.map((b) => <Check key={b.id} checked={value.includes(b.id)} label={<>{b.name} <span className="tk-mute">{b.program_name}</span></>} onChange={() => onChange(value.includes(b.id) ? value.filter((x) => x !== b.id) : [...value, b.id])} />)}
+        </div>
+      );
+    }}</Loaded>
+  );
+};
 
 export const RiskTags = ({ risk = [] }) => <span className="tk-row wrap" style={{ gap: 4 }}>{risk.map((r) => <Tag key={r.code} tone="bad">{r.text}</Tag>)}</span>;
 

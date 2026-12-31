@@ -4,7 +4,7 @@ import { Btn, Check, Drawer, Field, Input, Note, Seg, Select, Skeleton, Tag } fr
 import { fmtDate, fmtTime, istDay, istHM, isViewer, plural, plusDays, toInstant, useAction, useLoad, weekdayOf } from '../../components/TrainerKit/util';
 import { classesApi } from '../../lib/endpoints';
 import { crmApi } from '../../lib/trainerCrmApi';
-import { DayPicker } from './parts';
+import { BatchPicker, DayPicker } from './parts';
 
 const addHour = (hm) => { const [h, m] = hm.split(':').map(Number); return h >= 23 ? '23:59' : `${String(h + 1).padStart(2, '0')}:${String(m).padStart(2, '0')}`; };
 
@@ -44,10 +44,11 @@ function Fields({ batch, modules, cls, at, onClose, onDone }) {
       day, start, end: cls ? istHM(cls.ends_at) : (at.start || !batch.class_end ? addHour(start) : batch.class_end),
       module_id: cls ? (cls.module_id || '') : (modules.find((m) => m.start_date && m.start_date <= day && day <= m.end_date && !m.completed_at)?.module_id || ''),
       title: cls?.title || '', topics: [], trainer_id: cls ? (cls.trainer_id || '') : (at.trainer_id || batch.trainer_id || ''),
-      mode: cls?.mode || 'online', link: cls?.own_link || '',
+      mode: cls?.mode || 'online', link: cls?.own_link || batch.meeting_url || '',
       to: batch.end_date && batch.end_date > day ? batch.end_date : plusDays(day, 28), days: batch.class_days?.length ? batch.class_days : [weekdayOf(day)],
     };
   });
+  const [also, setAlso] = useState(null); // null = not combined, else the other batches' ids
   const [clash, setClash] = useState('');
   const [preview, setPreview] = useState(null);
   const [busy, run] = useAction();
@@ -58,13 +59,16 @@ function Fields({ batch, modules, cls, at, onClose, onDone }) {
   const title = f.title.trim() || open.filter((t) => f.topics.includes(t.id)).map((t) => t.title).join(', ').slice(0, 200) || module?.name || '';
   const bad = !f.day || !f.start || !f.end || f.end <= f.start;
 
+  // The batch's own link is shown, but not saved on the class, so changing it in the batch still reaches this class.
+  const link = f.link.trim();
+  const others = also?.length ? { with_batches: also } : {};
   const saveOne = async (allow) => {
     const body = {
       title, module_id: f.module_id || null, trainer_id: f.trainer_id || null, mode: f.mode, allow_clash: allow,
-      starts_at: toInstant(f.day, f.start), ends_at: toInstant(f.day, f.end), meeting_url: f.mode === 'online' ? (f.link.trim() || null) : null,
+      starts_at: toInstant(f.day, f.start), ends_at: toInstant(f.day, f.end), meeting_url: f.mode === 'online' && link && link !== (batch.meeting_url || '').trim() ? link : null,
     };
     try {
-      const r = cls ? await classesApi.update(cls.id, body) : await classesApi.create({ ...body, program_id: batch.program_id, batch_id: batch.id });
+      const r = cls ? await classesApi.update(cls.id, body) : await classesApi.create({ ...body, ...others, program_id: batch.program_id, batch_id: batch.id });
       if (f.topics.length) await crmApi.setTopics(cls?.id || r.data.id, f.topics);
       onDone?.(); onClose();
       return r;
@@ -73,7 +77,7 @@ function Fields({ batch, modules, cls, at, onClose, onDone }) {
       setClash(e.message); return undefined;
     }
   };
-  const range = { from: f.day, to: f.to, days: f.days, start: f.start, end: f.end, trainer_id: f.trainer_id || null, mode: f.mode };
+  const range = { from: f.day, to: f.to, days: f.days, start: f.start, end: f.end, trainer_id: f.trainer_id || null, mode: f.mode, ...others };
   const look = () => run(() => crmApi.previewSeries(batch.id, range)).then((r) => r && setPreview(r.data));
   const saveMany = (onClash) => run(() => crmApi.createSeries(batch.id, { ...range, on_clash: onClash }), (d) => `${plural(d.created, 'class', 'classes')} scheduled`)
     .then((r) => { if (r) { onDone?.(); onClose(); } });
@@ -106,8 +110,17 @@ function Fields({ batch, modules, cls, at, onClose, onDone }) {
         <Field label="Where"><Select value={f.mode} onChange={on('mode')} options={[{ value: 'online', label: 'Online' }, { value: 'offline', label: 'In person' }]} /></Field>
       </div>
       {f.mode === 'online' && !many && (
-        <Field label="Meeting link" hint={batch.meeting_url ? 'Leave empty to use the batch link.' : 'This batch has no link yet. Add it once in the batch and every class uses it.'}><Input type="url" placeholder={batch.meeting_url || 'https://'} value={f.link} onChange={on('link')} /></Field>
+        <Field label="Meeting link" hint={!batch.meeting_url ? 'This batch has no link yet. Add it once in the batch and every class uses it.' : !link ? 'Empty, so the batch link is used.' : link === batch.meeting_url.trim() ? 'This is the batch link. Change it here for this class only.' : 'Only this class uses this link.'}><Input type="url" placeholder="https://" value={f.link} onChange={on('link')} /></Field>
       )}
+
+      {!cls && !isViewer() && (
+        <div className="tk-field">
+          <Check label="Teach other batches in the same class" checked={!!also} onChange={(e) => { setAlso(e.target.checked ? [] : null); setClash(''); setPreview(null); }} />
+          {also && <><BatchPicker not={[batch.id]} value={also} onChange={(v) => { setAlso(v); setClash(''); setPreview(null); }} />
+            <span className="tk-mute tk-small">Any course. Everyone uses the same link. Each batch keeps its own attendance, and the module and topics with the same name are updated in its course.</span></>}
+        </div>
+      )}
+      {cls?.combined_id && <Note>This class is shared with other batches. Time, trainer and link change for all of them.</Note>}
 
       {!many && clash && <Note tone="warn"><span className="tk-grow">{clash}</span><Btn size="sm" disabled={busy} onClick={() => run(() => saveOne(true), (d) => d && 'Class saved')}>Schedule anyway</Btn></Note>}
       {!many && <Btn kind="primary" disabled={busy || bad || !title} onClick={() => run(() => saveOne(false), (d) => d && 'Class saved')}>{cls ? 'Save changes' : 'Schedule class'}</Btn>}

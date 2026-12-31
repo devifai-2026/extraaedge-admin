@@ -124,6 +124,7 @@ import TrainerRoster from './pages/Trainer/TrainerRoster'
 import TrainerAttendanceRegister from './pages/Trainer/TrainerAttendanceRegister'
 import TrainerClassConsolePage from './pages/Trainer/TrainerClassConsolePage'
 import TrainerStudents from './pages/Trainer/TrainerStudents'
+import DemoClasses from './pages/DemoClasses/DemoClasses'
 import CrmRoute from './pages/TrainerCRM/CrmRoute'
 import HrDashboard from './pages/Hr/HrDashboard'
 import HrInterviews from './pages/Hr/HrInterviews'
@@ -201,6 +202,7 @@ function App() {
         {/* Tenant-wide, read-only Lead Pool — any counsellor (and up) can look
             up ANY lead by name/phone. Gated by the `lead_pool` tab. */}
         <Route path="/lead-pool"            element={<ProtectedRoute tab="lead_pool"><Layout><LeadPool /></Layout></ProtectedRoute>} />
+        <Route path="/demo-classes"         element={<ProtectedRoute tab={['leads', 'trainer.classes', 'courses.manage']}><Layout><DemoClasses /></Layout></ProtectedRoute>} />
         {/* Standalone, super_admin-only in-depth payments ledger. Sits below
             Lead Manager in the sidebar; reuses /admissions/payment-details. */}
         <Route path="/payments"             element={<ProtectedRoute tab="payments"><Layout><PaymentsTracker /></Layout></ProtectedRoute>} />

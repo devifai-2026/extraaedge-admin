@@ -33,6 +33,8 @@ import { leadsApi, usersApi, uploadsApi, admissionsApi, leadPoolApi, deviceRecor
 import { auth } from "../../lib/api";
 import { useDropdown } from "../../lib/useDropdowns";
 import QuickCreateDialog from "../QuickCreateDialog/QuickCreateDialog";
+import DemoFields from "../DemoFields/DemoFields";
+import { blankDemo, clashOf, demoBody, demoProblem, demoValues, demosApi, isDemoStage } from "../../lib/demos";
 import SubStageReviewModal from "./SubStageReviewModal";
 import CloseFollowupsDialog from "./CloseFollowupsDialog";
 import LeadFormSection from "./LeadFormSection";
@@ -219,6 +221,9 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
     // Stage-change guard: future-dated open follow-ups that the move will
     // close. The user confirms with a reason before anything is saved.
     const [closeItems, setCloseItems] = useState([]);
+    // Demo class booked with a move to the demo stage. `old` is the demo the
+    // lead already has; `touched` means the user changed something here.
+    const [demo, setDemo] = useState({ values: blankDemo, trainers: [], old: null, touched: false });
     const closeReasonRef = useRef(null);
     // "Log a past attempt" row visibility, and the id of the planned row
     // shown in "Next follow-up" (kept out of the history list).
@@ -428,6 +433,24 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
         formData.stage_id !== (leadData?.stage_id || '')
         || (formData.sub_stage_id || '') !== (leadData?.sub_stage_id || '')
     );
+    const showDemo = open && !lockedConverted && isDemoStage(selectedStage);
+    // Moving INTO the demo stage needs a demo, unless one is already booked.
+    const demoNeeded = showDemo && !demo.old && (!isEditMode || formData.stage_id !== (leadData?.stage_id || ''));
+    const demoLeadId = isEditMode ? leadData?.id : null;
+    useEffect(() => {
+        if (!showDemo) return undefined;
+        let alive = true;
+        demosApi.options({ ...(demoLeadId ? { lead_id: demoLeadId } : {}), ...(formData.program_id ? { program_id: formData.program_id } : {}) })
+            .then((r) => {
+                if (!alive) return;
+                const old = r.data.demo;
+                setDemo((d) => ({ ...d, trainers: r.data.trainers, old, ...(d.touched ? {} : { values: demoValues(old) }) }));
+            })
+            .catch((e) => { if (alive) setSubmitError(e.message || 'Could not load the trainers'); });
+        return () => { alive = false; };
+    }, [showDemo, demoLeadId, formData.program_id]);
+    // A closed form forgets what was typed.
+    useEffect(() => { if (!open) setDemo({ values: blankDemo, trainers: [], old: null, touched: false }); }, [open]);
     // A counsellor can self-apply up to 10%; higher needs manager approval.
     const discountNum = Number(formData.discount_percent);
     const discountNeedsApproval = Number.isFinite(discountNum) && discountNum > 10;
@@ -785,7 +808,14 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
     // user-picked sub_stage_id).
     const performSave = async (reviewedRows) => {
         setSubmitting(true);
+        const bookDemo = showDemo && (demoNeeded || demo.touched);
         try {
+            // Booked before anything is saved: if the trainer is busy, the lead
+            // stays as it was.
+            if (bookDemo && isEditMode) {
+                await demosApi.book(leadData.id, demoBody(demo.values));
+                setDemo((d) => ({ ...d, touched: false }));
+            }
             const payload = buildPayload();
             // Merge reviewed sub_stage_id back into payload.followups by
             // (stage_id, slot_index). Planned rows (no slot_index) are
@@ -852,6 +882,12 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
                 onSaved?.();
             } else {
                 const created = await leadsApi.create(payload);
+                if (bookDemo && created?.data?.id) {
+                    await demosApi.book(created.data.id, demoBody(demo.values)).catch((e) => {
+                        // The lead is saved by now, so say what is left to do.
+                        window.alert(`The lead was saved, but the demo was not booked: ${e.message} Book it from Demo Classes, under "To book".`);
+                    });
+                }
                 // Pass the created lead back so callers (e.g. the Unmatched
                 // Recordings tab) can link it. Existing no-arg handlers ignore it.
                 onCreated?.(created?.data ?? null);
@@ -861,6 +897,7 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
             closeReasonRef.current = null;
             onClose?.(null);
         } catch (e) {
+            if (clashOf(e)) { setReviewOpen(false); setDemo((d) => ({ ...d, values: { ...d.values, clash: e.message } })); }
             setSubmitError(e.message || 'Save failed');
         } finally {
             setSubmitting(false);
@@ -890,6 +927,10 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
         if (stageIsChanging && !(formData.closure_remarks || '').trim()) {
             setSubmitError('Add an update note explaining the stage change.');
             return;
+        }
+        if (demoNeeded || (showDemo && demo.touched)) {
+            const problem = demoProblem(demo.values, demo.old);
+            if (problem) { setSubmitError(problem); return; }
         }
         // Reject past-dated planned follow-ups before any network call.
         if (
@@ -1523,6 +1564,13 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
                                     </div>
                                 )}
 
+
+                                {showDemo && (
+                                    <div className="ale-discount tk-pop">
+                                        <div className="ale-discount__label">Demo class {demoNeeded && <span style={{ color: '#d32f2f' }}>*</span>}</div>
+                                        <DemoFields value={demo.values} trainers={demo.trainers} onChange={(values) => setDemo((d) => ({ ...d, values, touched: true }))} />
+                                    </div>
+                                )}
 
                                 {/* Upcoming follow-up — shown for every stage EXCEPT the
                                     tenant's success ("Converted") stage. Converted leads own

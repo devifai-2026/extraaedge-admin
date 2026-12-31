@@ -102,7 +102,7 @@ const Schedule = ({ b }) => {
     <DataTable key={show} rows={show === 'coming' ? coming : past} filters={<Seg label="Classes" value={show} onChange={setShow} items={[{ key: 'coming', label: `Coming up ${coming.length}` }, { key: 'past', label: `Past ${past.length}` }]} />} onRow={(c) => navigate(`/trainer/class/${c.id}`)} search={(c) => `${c.title} ${c.module_name || ''}`} exportName={`${b.name} classes`} minWidth={760} sort={{ key: 'starts_at', desc: show === 'past' }}
       empty={<Empty title={show === 'coming' ? 'Nothing coming up' : 'No past classes'} text={show === 'coming' ? 'Use Schedule to add one, or a whole repeating set.' : 'Finished classes appear here.'} />} columns={[
         { key: 'starts_at', label: 'When', render: (c) => <><b>{fmtDay(c.starts_at)}</b><div className="tk-mute tk-small">{fmtTime(c.starts_at)} to {fmtTime(c.ends_at)}</div></> },
-        { key: 'title', label: 'Class', render: (c) => <><div className="tk-b">{c.title}</div><div className="tk-mute tk-small">{c.module_name}</div></> },
+        { key: 'title', label: 'Class', render: (c) => <><div className="tk-b">{c.title}</div><div className="tk-mute tk-small">{[c.module_name, c.combined_id && `shared: ${c.batch_names}`].filter(Boolean).join(', ')}</div></> },
         { key: 'trainer_name', label: 'Trainer' },
         { key: 'present_count', label: 'Present', align: 'r', render: (c) => (c.register_taken ? `${c.present_count} of ${b.student_count}` : <span className="tk-faint">—</span>) },
         { key: 'recording_count', label: 'Recording', render: (c) => (c.recording_count ? <Tag tone="info">Yes</Tag> : c.completion_status === 'completed' ? <Tag tone="warn">Missing</Tag> : '—') },

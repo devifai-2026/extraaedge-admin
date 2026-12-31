@@ -6,6 +6,7 @@ import { crmApi } from '../../lib/trainerCrmApi';
 
 export default function WrapUp({ data: d, onClose, onDone }) {
   const { class: c } = d;
+  const others = (d.batches || []).slice(1).map((b) => b.batch_name).join(' and ');
   const [held, setHeld] = useState(c.completion_status === 'not_conducted' ? 'no' : 'yes');
   const [marks, setMarks] = useState(() => Object.fromEntries(d.attendance.map((s) => [s.student_id, ['present', 'absent'].includes(s.status) ? s.status : ''])));
   const [topics, setTopics] = useState(() => new Set(d.topics.filter((t) => t.covered_here || (t.planned && !t.covered_on && c.completion_status === 'pending')).map((t) => t.id)));
@@ -37,7 +38,7 @@ export default function WrapUp({ data: d, onClose, onDone }) {
                 {d.attendance.length > 0 && <><Btn size="sm" onClick={() => all('present')}>Everyone present</Btn>{open.length > 0 && open.length < d.attendance.length && <Btn size="sm" onClick={() => all('absent', true)}>Rest absent</Btn>}</>}</div>
               {d.attendance.length > 12 && <Input type="search" placeholder="Find a student" aria-label="Find a student" value={find} onChange={(e) => setFind(e.target.value)} style={{ marginBottom: 8 }} />}
               {d.attendance.length ? <div className="tk-panel"><ul className="tk-list tk-scroll" style={{ maxHeight: 330 }}>{list.map((s) => (
-                <li key={s.student_id}><div className="tk-grow"><b>{s.name}</b>{(s.reason || s.join_mode || s.answered > 0) && <div className="tk-mute tk-small">{[s.reason, s.join_mode && (s.join_mode === 'online' ? 'joined online' : 'said in person'), s.answered > 0 && plural(s.answered, 'answer')].filter(Boolean).join(', ')}</div>}</div>
+                <li key={s.student_id}><div className="tk-grow"><b>{s.name}</b>{(others || s.reason || s.join_mode || s.answered > 0) && <div className="tk-mute tk-small">{[others && s.batch_name, s.reason, s.join_mode && (s.join_mode === 'online' ? 'joined online' : 'said in person'), s.answered > 0 && plural(s.answered, 'answer')].filter(Boolean).join(', ')}</div>}</div>
                   <Seg label={s.name} value={marks[s.student_id]} onChange={(v) => setMarks({ ...marks, [s.student_id]: v })} items={[{ key: 'present', label: 'Present', tone: 'good' }, { key: 'absent', label: 'Absent', tone: 'bad' }]} /></li>
               ))}</ul></div> : <Note>This batch has no students yet.</Note>}
             </section>
@@ -48,9 +49,11 @@ export default function WrapUp({ data: d, onClose, onDone }) {
                   {items.map((t) => { const before = t.covered_on && !t.covered_here; return <Check key={t.id} disabled={!!before} checked={!!before || topics.has(t.id)} label={<>{t.title}{before && <span className="tk-mute"> (already covered)</span>}</>} onChange={() => { const n = new Set(topics); if (n.has(t.id)) n.delete(t.id); else n.add(t.id); setTopics(n); }} />; })}
                 </div></div>
               )) : <div className="tk-mute">This module has no topics.</div>}
+              {others && d.topics.length > 0 && <div className="tk-mute tk-small" style={{ marginTop: 8 }}>Topics with the same name are ticked for {others} too. Tick the rest in that batch's Syllabus tab.</div>}
             </section>
             <section className="tk-form">
               <Check label={<b>Give homework</b>} checked={hw.on} onChange={(e) => setHw({ ...hw, on: e.target.checked })} />
+              {hw.on && others && <span className="tk-mute tk-small">{others} get their own copy, so you mark each course separately.</span>}
               {hw.on && <><Field label="Title"><Input value={hw.title} maxLength={200} autoFocus onChange={(e) => setHw({ ...hw, title: e.target.value })} /></Field>
                 <Field label="Instructions"><Area rows={2} value={hw.brief} maxLength={4000} onChange={(e) => setHw({ ...hw, brief: e.target.value })} /></Field>
                 <div className="tk-2"><Field label="Due"><Input type="datetime-local" value={hw.due} onChange={(e) => setHw({ ...hw, due: e.target.value })} /></Field><Field label="Marks out of"><Input type="number" min={1} max={1000} value={hw.max} onChange={(e) => setHw({ ...hw, max: e.target.value })} /></Field></div></>}

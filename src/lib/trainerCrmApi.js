@@ -34,6 +34,8 @@ export const crmApi = {
 
   klass: (id) => api.get(`${T}/classes/${id}`),
   setTopics: (id, topicIds) => api.put(`${T}/classes/${id}/topics`, { topic_ids: topicIds }),
+  addClassBatches: (id, batchIds, allowClash) => api.post(`${T}/classes/${id}/batches`, { batch_ids: batchIds, allow_clash: allowClash }),
+  removeClassBatch: (id, batch) => api.delete(`${T}/classes/${id}/batches/${batch}`),
   wrapUp: (id, body) => api.post(`${T}/classes/${id}/wrap-up`, body),
 
   markingReport: () => api.get(`${T}/marking-report`),

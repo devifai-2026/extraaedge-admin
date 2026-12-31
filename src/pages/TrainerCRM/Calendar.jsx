@@ -6,7 +6,7 @@ import { DndContext, PointerSensor, useDraggable, useDroppable, useSensor, useSe
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import { Btn, DataTable, Drawer, Failed, IconBtn, Page, Panel, Seg, Select, Skeleton, Empty } from '../../components/TrainerKit';
-import { DAYS, fmtDate, fmtDay, fmtTime, huesFor, istDay, istMinutes, plusDays, toInstant, toast, useAction, useLoad, weekdayOf } from '../../components/TrainerKit/util';
+import { DAYS, fmtDate, fmtDay, fmtTime, huesFor, plural, istDay, istMinutes, plusDays, toInstant, toast, useAction, useLoad, weekdayOf } from '../../components/TrainerKit/util';
 import { auth } from '../../lib/api';
 import { classesApi } from '../../lib/endpoints';
 import { crmApi } from '../../lib/trainerCrmApi';
@@ -24,8 +24,20 @@ const rangeOf = (view, day) => {
   if (view === 'month') return [monday(first), plusDays(monday(first), 42)];
   return [day, plusDays(day, 30)];
 };
+// Leads booked on the same trainer and time are one block.
+const demoBlocks = (demos) => {
+  const out = new Map();
+  for (const d of demos) { const k = `${d.trainer_id}|${d.starts_at}`; out.set(k, [...(out.get(k) || []), d]); }
+  return [...out.values()].map((l) => ({
+    ...l[0], id: `demo-${l[0].id}`, leads: l, hue: '#b3261e', mode: 'online',
+    title: l.length > 1 ? `Demo: ${plural(l.length, 'student')}` : `Demo: ${l[0].lead_name}`,
+    batch_name: [...new Set(l.map((d) => d.program_name).filter(Boolean))].join(', ') || 'Demo class',
+    started_at: l.find((d) => d.started_at)?.started_at || null,
+    completion_status: l.some((d) => d.status === 'scheduled') ? 'pending' : l.some((d) => d.status === 'completed') ? 'completed' : 'not_conducted',
+  }));
+};
 const isOff = (c) => c.completion_status === 'not_conducted';
-const canMove = (c) => !c.started_at && c.completion_status === 'pending' && new Date(c.starts_at) > new Date();
+const canMove = (c) => !c.leads && !c.started_at && c.completion_status === 'pending' && new Date(c.starts_at) > new Date();
 
 // Side-by-side lanes for classes that overlap in one column.
 const lanes = (list) => {
@@ -127,7 +139,13 @@ export default function Calendar() {
   const d = q.data;
   const batches = useMemo(() => [...new Map((d?.classes || []).map((c) => [c.batch_id, { value: c.batch_id, label: c.batch_name }])).values()].sort((a, b) => a.label.localeCompare(b.label)), [d]);
   const hues = useMemo(() => huesFor((d?.classes || []).map((c) => c.batch_id)), [d]);
-  const classes = (d?.classes || []).map((c) => ({ ...c, hue: hues.get(c.batch_id) })).filter((c) => (!batch || c.batch_id === batch) && (!trainer || (trainer === 'none' ? !c.trainer_id : c.trainer_id === trainer)));
+  const classes = (d?.classes || []).map((c) => ({ ...c, hue: hues.get(c.batch_id) })).filter((c) => (!batch || c.batch_id === batch) && (!trainer || (trainer === 'none' ? !c.trainer_id : c.trainer_id === trainer)))
+    // A class shared by several batches is one block, named after all of them.
+    .filter((c, i, l) => !c.combined_id || l.findIndex((x) => x.combined_id === c.combined_id) === i).map((c) => ({ ...c, batch_name: c.batch_names || c.batch_name }))
+    .concat(batch ? [] : demoBlocks((d?.demos || []).filter((x) => !trainer || (trainer === 'none' ? !x.trainer_id : x.trainer_id === trainer))))
+    .sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at));
+  // A demo can be given to a trainer who is on no course yet.
+  const people = [...new Map([...(d?.trainers || []), ...(d?.demos || []).filter((x) => x.trainer_id).map((x) => ({ id: x.trainer_id, name: x.trainer_name }))].map((t) => [t.id, t])).values()];
   const away = (t, on) => d?.leaves.find((l) => l.user_id === t && l.from_date <= on && on <= l.to_date);
   const step = (n) => setDay(view === 'month' ? (() => { const x = new Date(`${day.slice(0, 7)}-15T00:00:00Z`); x.setUTCMonth(x.getUTCMonth() + n); return `${x.toISOString().slice(0, 7)}-01`; })() : plusDays(day, n * (view === 'day' ? 1 : view === 'week' ? 7 : 30)));
 
@@ -139,9 +157,9 @@ export default function Calendar() {
         note: d.holidays.find((h) => h.date === x)?.name || (trainer && away(trainer, x) ? 'On leave' : ''),
       }));
     }
-    const people = d.trainers.filter((t) => !trainer || t.id === trainer);
-    const none = classes.some((c) => !c.trainer_id) || !people.length;
-    return [...people.map((t) => ({ key: t.id, day, trainer: t.id, label: t.name, note: away(t.id, day) ? 'On leave' : '' })), ...(none ? [{ key: 'none', day, trainer: '', label: 'No trainer' }] : [])];
+    const shown = people.filter((t) => !trainer || t.id === trainer);
+    const none = classes.some((c) => !c.trainer_id) || !shown.length;
+    return [...shown.map((t) => ({ key: t.id, day, trainer: t.id, label: t.name, note: away(t.id, day) ? 'On leave' : '' })), ...(none ? [{ key: 'none', day, trainer: '', label: 'No trainer' }] : [])];
   })();
 
   const save = (c, body, allow) => run(async () => {
@@ -160,7 +178,7 @@ export default function Calendar() {
     ask({ title: 'Move this class?', text: `${c.title}: ${fmtDay(body.starts_at)}, ${fmtTime(body.starts_at)}${changedTrainer ? `, with ${col.label}` : ''}`, yes: 'Move', run: () => save(c, body, false) });
   };
   const remove = (c, all) => ask({
-    title: all ? 'Cancel this and all later classes?' : 'Cancel this class?', text: 'Students are told. This cannot be undone.', yes: all ? 'Cancel classes' : 'Cancel class', danger: true,
+    title: all ? 'Cancel this and all later classes?' : 'Cancel this class?', text: `${c.combined_id ? `It is cancelled for ${c.batch_name}. ` : ''}Students are told. This cannot be undone.`, yes: all ? 'Cancel classes' : 'Cancel class', danger: true,
     run: () => run(() => (all ? crmApi.cancelSeries(c.series_id, c.id) : classesApi.remove(c.id)), 'Cancelled').then(() => { setOpen(null); q.reload(); }),
   });
   const label = view === 'day' ? fmtDate(day, true) : view === 'month' ? new Date(`${day}T12:00:00Z`).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }) : `${fmtDate(from)} to ${fmtDate(plusDays(to, -1), true)}`;
@@ -172,7 +190,7 @@ export default function Calendar() {
         <span className="tk-row" style={{ gap: 0 }}><IconBtn label="Earlier" onClick={() => step(-1)}><ChevronLeftIcon /></IconBtn><IconBtn label="Later" onClick={() => step(1)}><ChevronRightIcon /></IconBtn></span>
         <Seg label="View" value={view} onChange={setView} items={[{ key: 'day', label: 'Day' }, { key: 'week', label: 'Week' }, { key: 'month', label: 'Month' }, { key: 'list', label: 'List' }]} />
         <span style={{ width: 160 }}><Select aria-label="Batch" value={batch} onChange={(e) => setBatch(e.target.value)} blank="All batches" options={batches} /></span>
-        <span style={{ width: 160 }}><Select aria-label="Trainer" value={trainer} onChange={(e) => setTrainer(e.target.value)} blank="All trainers" options={[...(d?.trainers || []).map((t) => ({ value: t.id, label: t.name })), { value: 'none', label: 'No trainer' }]} /></span>
+        <span style={{ width: 160 }}><Select aria-label="Trainer" value={trainer} onChange={(e) => setTrainer(e.target.value)} blank="All trainers" options={[...people.map((t) => ({ value: t.id, label: t.name })), { value: 'none', label: 'No trainer' }]} /></span>
         <Btn kind="primary" onClick={() => setOpen({ add: {} })}>Schedule</Btn>
       </>
     )}>
@@ -181,7 +199,7 @@ export default function Calendar() {
           {(view === 'week' || view === 'day') && <TimeGrid key={view} cols={cols} classes={classes} canDrag={d.is_team_view && mayChange && !busy} onDrop={drop} onOpen={(c) => setOpen({ cls: c })} onSlot={(col, start) => setOpen({ add: { day: col.day, start, trainer_id: col.trainer || (trainer !== 'none' ? trainer : ''), batch_id: batch } })} />}
           {view === 'month' && <Month from={from} day={day} classes={classes} holidays={d.holidays} onDay={(x) => { setDay(x); setView('day'); }} onOpen={(c) => setOpen({ cls: c })} />}
           {view === 'list' && (
-            <Panel><DataTable rows={classes} search={(c) => `${c.title} ${c.batch_name} ${c.trainer_name || ''}`} onRow={(c) => navigate(`/trainer/class/${c.id}`)} exportName="classes" minWidth={720}
+            <Panel><DataTable rows={classes} search={(c) => `${c.title} ${c.batch_name} ${c.trainer_name || ''}`} onRow={(c) => navigate(c.leads ? '/demo-classes' : `/trainer/class/${c.id}`)} exportName="classes" minWidth={720}
               empty={<Empty title="No classes in these dates" action={<Btn onClick={() => setOpen({ add: {} })}>Schedule class</Btn>} />} columns={[
                 { key: 'starts_at', label: 'When', render: (c) => <><b>{fmtDay(c.starts_at)}</b><div className="tk-mute tk-small">{fmtTime(c.starts_at)} to {fmtTime(c.ends_at)}</div></> },
                 { key: 'title', label: 'Class', render: (c) => <><div className="tk-b">{c.title}</div><div className="tk-mute tk-small">{c.module_name}</div></> },
@@ -192,7 +210,17 @@ export default function Calendar() {
       )}
       {open?.add && <ScheduleDrawer at={open.add} onClose={() => setOpen(null)} onDone={q.reload} />}
       {open?.edit && <ScheduleDrawer cls={open.edit} onClose={() => setOpen(null)} onDone={q.reload} />}
-      {open?.cls && (
+      {open?.cls?.leads && (
+        <Drawer title={open.cls.title} sub={`${fmtDay(open.cls.starts_at)}, ${fmtTime(open.cls.starts_at)} to ${fmtTime(open.cls.ends_at)}`} width={400} onClose={() => setOpen(null)}
+          footer={<>{open.cls.meeting_url && <Btn href={open.cls.meeting_url}>Open meeting</Btn>}<Btn kind="primary" onClick={() => navigate('/demo-classes')}>Demo Classes</Btn></>}>
+          <div className="tk-form">
+            <div><ClassTag cls={open.cls} /></div>
+            <div className="tk-row"><span className="tk-mute" style={{ width: 70 }}>Trainer</span><b>{open.cls.trainer_name || 'Not decided'}</b></div>
+            <ul className="tk-list" style={{ border: '1px solid var(--tk-line)', borderRadius: 8 }}>{open.cls.leads.map((x) => <li key={x.id}><div className="tk-grow"><div className="tk-b">{x.lead_name}</div><div className="tk-mute tk-small">{x.program_name || 'Course not set'}</div></div></li>)}</ul>
+          </div>
+        </Drawer>
+      )}
+      {open?.cls && !open.cls.leads && (
         <Drawer title={open.cls.title} sub={`${fmtDay(open.cls.starts_at)}, ${fmtTime(open.cls.starts_at)} to ${fmtTime(open.cls.ends_at)}`} width={400} onClose={() => setOpen(null)}
           footer={<><StartButton cls={open.cls} kind="" onDone={q.reload} /><Btn kind="primary" onClick={() => navigate(`/trainer/class/${open.cls.id}`)}>Open class</Btn></>}>
           <div className="tk-form">

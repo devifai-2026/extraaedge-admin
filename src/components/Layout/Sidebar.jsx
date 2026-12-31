@@ -45,6 +45,7 @@ import GraphicEqIcon from '@mui/icons-material/GraphicEq';
 import RateReviewIcon from '@mui/icons-material/RateReview';
 import FactCheckIcon from '@mui/icons-material/FactCheck';
 import CalendarMonthIcon from '@mui/icons-material/CalendarMonthOutlined';
+import CoPresentIcon from '@mui/icons-material/CoPresent';
 import TravelExploreIcon from '@mui/icons-material/TravelExplore';
 import { useTrainerCrm } from '../../lib/useTrainerCrm';
 import { hasTab, currentRole, ROLES, LEAD_OWNER_ROLES, canApproveDiscountChange } from '../../lib/rbac';
@@ -84,6 +85,8 @@ const pinnedItems = [
   // Tenant-wide read-only lookup. `tab: 'lead_pool'` is granted to every
   // sales-team role by default, so counsellors get it too.
   { id: 23, label: 'Lead Pool', icon: TravelExploreIcon, path: '/lead-pool', tab: 'lead_pool' },
+  // Pinned because two teams use it: sales books demos, trainers teach them.
+  { id: 51, label: 'Demo Classes', icon: CoPresentIcon, path: '/demo-classes', tab: ['leads', 'trainer.classes', 'courses.manage'] },
   // Counsellor-facing admissions: their own converted students. Gated on
   // 'admissions.my_students' (seeded to counsellor), so only they see it.
   { id: 24, label: 'My Students', icon: SchoolIcon, path: '/my-students', tab: 'admissions.my_students', roles: LEAD_OWNER_ROLES },

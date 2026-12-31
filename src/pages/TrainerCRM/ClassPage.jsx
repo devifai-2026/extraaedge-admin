@@ -10,7 +10,7 @@ import { crmApi } from '../../lib/trainerCrmApi';
 import { Answers, AskQuestion, QuestionList } from './LiveQuestions';
 import ScheduleDrawer from './ScheduleDrawer';
 import WrapUp from './WrapUp';
-import { StartButton } from './parts';
+import { BatchPicker, StartButton } from './parts';
 import useConfirm from './useConfirm';
 
 function PickTopics({ data, onClose, onDone }) {
@@ -20,6 +20,27 @@ function PickTopics({ data, onClose, onDone }) {
   return (
     <Drawer title="Topics for this class" sub={data.class.module_name} width={440} onClose={onClose} busy={busy} footer={<Btn kind="primary" disabled={busy} onClick={save}>Save</Btn>}>
       <div className="tk-form">{data.topics.map((t) => <Check key={t.id} checked={on.has(t.id)} label={<>{t.title}{t.covered_on && <span className="tk-mute"> (covered)</span>}</>} onChange={() => { const n = new Set(on); if (n.has(t.id)) n.delete(t.id); else n.add(t.id); setOn(n); }} />)}</div>
+    </Drawer>
+  );
+}
+
+function AddBatches({ data, onClose, onDone }) {
+  const [on, setOn] = useState([]);
+  const [clash, setClash] = useState('');
+  const [busy, run] = useAction();
+  const save = (allow) => run(async () => {
+    try { return await crmApi.addClassBatches(data.class.id, on, allow); } catch (e) {
+      if (!e.data?.error?.details?.clashes) throw e;
+      setClash(e.message); return undefined;
+    }
+  }, (d) => d && 'Batch added. Students were told.').then((r) => { if (r) { onDone(); onClose(); } });
+  return (
+    <Drawer title="Teach another batch too" sub={data.class.title} width={440} onClose={onClose} busy={busy} footer={<Btn kind="primary" disabled={busy || !on.length} onClick={() => save(!!clash)}>{clash ? 'Add anyway' : 'Add'}</Btn>}>
+      <div className="tk-form">
+        <BatchPicker not={data.batches.map((b) => b.batch_id)} value={on} onChange={(v) => { setOn(v); setClash(''); }} />
+        <Note>If a batch already has its own class on this module at this time, that class joins this one.</Note>
+        {clash && <Note tone="warn">{clash}</Note>}
+      </div>
     </Drawer>
   );
 }
@@ -72,10 +93,14 @@ export default function ClassPage() {
   const here = d.attendance.filter((s) => s.status === 'present').length;
   const mark = (s, status) => run(() => classesApi.editAttendance(c.id, { student_id: s.student_id, status })).then((r) => r && reload());
   const mayChange = pending || ['super_admin', 'head_trainer'].includes(role);
-  const cancel = () => ask({ title: `Cancel ${c.title}?`, text: 'Students are told and it leaves the calendar.', yes: 'Cancel class', danger: true, run: () => run(() => classesApi.remove(c.id), 'Class cancelled').then((r) => r && navigate(`/trainer/batches/${c.batch_id}?tab=schedule`)) });
+  const cancel = () => ask({ title: `Cancel ${c.title}?`, text: d.batches.length > 1 ? `It is cancelled for ${d.batches.map((b) => b.batch_name).join(' and ')}. Students are told.` : 'Students are told and it leaves the calendar.', yes: 'Cancel class', danger: true, run: () => run(() => classesApi.remove(c.id), 'Class cancelled').then((r) => r && navigate(`/trainer/batches/${c.batch_id}?tab=schedule`)) });
+  const shared = d.batches.length > 1;
+  const early = pending && !viewer && !c.started_at;
+  const apart = (b) => ask({ title: `Take ${b.batch_name} out?`, text: `${b.batch_name} keeps this class on its own calendar as a separate class.`, yes: 'Take out', run: () => run(() => crmApi.removeClassBatch(c.id, b.batch_id), `${b.batch_name} is separate now`).then((r) => r && reload()) });
   const close = () => { setOpen(null); if (params.get('wrap')) setParams({}, { replace: true }); };
   const cols = [
     { key: 'name', label: 'Student', render: (s) => <><b>{s.name}</b>{s.reason && <div className="tk-mute tk-small">{s.reason}</div>}</> },
+    ...(shared ? [{ key: 'batch_name', label: 'Batch' }] : []),
     { key: 'joined', label: 'Joined', value: (s) => s.join_mode || '', render: (s) => (s.join_mode ? (s.join_mode === 'online' ? 'Online' : 'In person') : <span className="tk-faint">No</span>) },
     { key: 'answered', label: 'Answers', align: 'r' },
     { key: 'status', label: 'Attendance', align: 'r', render: (s) => (viewer || !begun ? <Tag tone={s.status === 'present' ? 'good' : s.status === 'absent' ? 'bad' : ''}>{s.status === 'present' ? 'Present' : s.status === 'absent' ? 'Absent' : 'Not marked'}</Tag>
@@ -90,10 +115,11 @@ export default function ClassPage() {
           {!viewer && live && <Btn onClick={() => setOpen('ask')}>Ask a question</Btn>}
           {!viewer && <StartButton cls={c} kind={begun && !live ? '' : 'primary'} onDone={reload} />}
           {!viewer && begun && mayChange && <Btn kind={pending ? 'primary' : ''} onClick={() => setOpen('wrap')}>{pending ? 'Wrap up' : 'Change wrap up'}</Btn>}
-          <More items={[pending && !viewer && !c.started_at && { label: 'Edit or move', onClick: () => setOpen('edit') }, pending && !viewer && !c.started_at && { label: 'Cancel class', danger: true, onClick: cancel }]} />
+          <More items={[early && { label: 'Edit or move', onClick: () => setOpen('edit') }, early && { label: 'Teach another batch too', onClick: () => setOpen('batches') }, ...(early && shared ? d.batches.map((b) => ({ label: `Take ${b.batch_name} out`, onClick: () => apart(b) })) : []), pending && !viewer && !c.started_at && { label: 'Cancel class', danger: true, onClick: cancel }]} />
         </>
       )}>
       <div className="tk-stack">
+        {shared && <Note>Shared class: {d.batches.map((b) => `${b.batch_name} (${b.program_name}, ${plural(b.student_count, 'student')})`).join(' and ')}. Start, attendance and wrap up cover all of them.</Note>}
         {c.mode === 'online' && pending && !c.meeting_url && <Note tone="warn"><span className="tk-grow">No meeting link, so students cannot join.</span><Btn size="sm" onClick={() => navigate(`/trainer/batches/${c.batch_id}?edit=1`)}>Add link</Btn></Note>}
         {c.completion_status === 'not_conducted' && <Note tone="bad">Did not happen{c.completion_note ? `: ${c.completion_note}` : ''}{c.auto_marked_at ? ' (closed automatically because nobody wrapped it up)' : ''}</Note>}
         <div className="tk-grid">
@@ -107,13 +133,14 @@ export default function ClassPage() {
             </Panel>
             <Panel title="Questions" count={asked.data?.length}>{asked.data ? <QuestionList rows={asked.data} onOpen={setAnswer} /> : <Loaded q={asked} rows={2}>{() => null}</Loaded>}</Panel>
             <Recordings cls={c} rows={d.recordings} reload={reload} mayAdd={!viewer} />
-            {d.homework.length > 0 && <Panel title="Homework"><ul className="tk-list">{d.homework.map((h) => <li key={h.id}><button type="button" className="tk-link" onClick={() => navigate(`/trainer/assignments/homework/${h.id}`)}>{h.title}</button></li>)}</ul></Panel>}
+            {d.homework.length > 0 && <Panel title="Homework"><ul className="tk-list">{d.homework.map((h) => <li key={h.id}><button type="button" className="tk-link" onClick={() => navigate(`/trainer/assignments/homework/${h.id}`)}>{h.title}</button>{shared && <span className="tk-mute tk-small">{h.batch_name}</span>}</li>)}</ul></Panel>}
           </div>
         </div>
       </div>
       {open === 'wrap' && !viewer && <WrapUp data={d} onClose={close} onDone={reload} />}
       {open === 'ask' && <AskQuestion cls={c} onClose={() => setOpen(null)} onDone={reloadAsked} />}
       {open === 'topics' && <PickTopics data={d} onClose={() => setOpen(null)} onDone={reload} />}
+      {open === 'batches' && <AddBatches data={d} onClose={() => setOpen(null)} onDone={reload} />}
       {open === 'edit' && <ScheduleDrawer cls={c} onClose={() => setOpen(null)} onDone={reload} />}
       {shown && <Answers cls={c} q={shown} onClose={() => setAnswer(null)} onDone={reloadAsked} />}
       {confirm}
