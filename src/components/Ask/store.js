@@ -69,12 +69,15 @@ const onEvent = (kind) => (e) => {
   if (kind === 'done') finish(e.message);
 };
 
+const titled = (id, title) => set({ list: state.list?.map((c) => (c.id === id ? { ...c, title } : c)), chat: state.chat?.id === id ? { ...state.chat, title } : state.chat });
+
 let socket = null;
 const listen = () => {
   const s = getSocket();
   if (!s || s === socket) return;
   socket = s;
   ['status', 'text', 'done'].forEach((k) => onSocketEvent(`ask:${k}`, onEvent(k)));
+  onSocketEvent('ask:title', (e) => titled(e.chat_id, e.title));
 };
 
 /** Called by every page. A different person or role starts from nothing. */
@@ -162,7 +165,7 @@ export const showHistory = () => { set({ view: 'history', messages: settled() })
 export const showChat = () => set({ view: 'chat' });
 export const renameChat = async (id, title) => {
   await askApi.rename(id, title);
-  set({ list: state.list?.map((c) => (c.id === id ? { ...c, title } : c)), chat: state.chat?.id === id ? { ...state.chat, title } : state.chat });
+  titled(id, title);
 };
 export const removeChat = async (id) => {
   await askApi.remove(id);
