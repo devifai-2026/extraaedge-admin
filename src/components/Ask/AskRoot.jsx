@@ -46,7 +46,7 @@ function Composer() {
           ? <button type="button" className="ask-send" title="Stop" aria-label="Stop" onClick={stop}><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2" /></svg></button>
           : <button type="submit" className="ask-send" title="Send" aria-label="Send" disabled={!draft.trim() || sending}><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6" /></svg></button>}
       </div>
-      <p className="ask-small">{left !== undefined && left <= 5 ? `${left} ${left === 1 ? 'question' : 'questions'} left today. ` : ''}{admin ? 'CloseFlow can read these chats.' : 'Your admin and CloseFlow can read these chats.'}</p>
+      <p className="ask-small">{left !== undefined && left <= 5 ? `${left} ${left === 1 ? 'question' : 'questions'} left today. ` : ''}{config?.questions_only ? 'Signed in as this institute: questions only, saved in its admin\'s chats.' : admin ? 'CloseFlow can read these chats.' : 'Your admin and CloseFlow can read these chats.'}</p>
     </form>
   );
 }
@@ -103,7 +103,7 @@ function Panel() {
                 {!loading && !messages.length && <Welcome starters={config.starters} />}
                 {messages.map((m, i) => (
                   <Message key={m.id} m={m} live={live?.id === m.id ? live : null} newest={i === messages.length - 1} onOpen={open} onRate={rate} onTyped={ended}
-                    onDecide={(id, yes) => decide(id, yes).catch((err) => { reloadChat(); throw err; })} />
+                    onDecide={config.questions_only ? undefined : (id, yes) => decide(id, yes).catch((err) => { reloadChat(); throw err; })} />
                 ))}
                 {error && <p className="ask-error" role="alert">{error}</p>}
               </div>

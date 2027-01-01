@@ -18,7 +18,7 @@ const set = (patch) => { state = { ...state, ...patch }; listeners.forEach((fn) 
 const subscribe = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
 export const useAsk = () => useSyncExternalStore(subscribe, () => state);
 
-const person = () => { const u = auth.getUser(); return u ? `${u.id}:${u.role}:${auth.isViewingAs() ? 'as' : ''}` : null; };
+const person = () => { const u = auth.getUser(); return u ? `${u.id}:${u.role}:${auth.isViewingAs() ? 'as' : ''}${u.impersonated ? 'po' : ''}` : null; };
 const data = (r) => r?.data ?? r;
 const message = (err) => err?.message || 'Something went wrong. Please try again.';
 
