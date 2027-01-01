@@ -16,6 +16,7 @@ import LocationGate from './LocationGate';
 import FeedbackPopup from '../FeedbackPopup/FeedbackPopup';
 import GlobalErrorToast from './GlobalErrorToast';
 import ChatRoot from '../Chat/ChatRoot';
+import AskRoot from '../Ask/AskRoot';
 import ViewAsBanner from '../ViewAsBanner/ViewAsBanner';
 import { auth } from '../../lib/api';
 import { authApi } from '../../lib/endpoints';
@@ -175,6 +176,8 @@ function Layout({ children }) {
           with the server-authoritative unread badge. Self-gates to staff
           principals (renders nothing for students). */}
       <ChatRoot />
+      {/* Ask CloseFlow, the assistant. Renders nothing unless it is on for this person. */}
+      <AskRoot />
     </div>
   );
 }

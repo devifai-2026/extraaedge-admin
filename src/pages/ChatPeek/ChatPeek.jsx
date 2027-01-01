@@ -3,6 +3,8 @@ import { chatApi } from '../../lib/endpoints';
 import Avatar from '../../components/Chat/Avatar';
 import MessageBubble from '../../components/Chat/MessageBubble';
 import { fmtListTime, fmtDay } from '../../components/Chat/chatMedia';
+import { Seg } from '../../components/TrainerKit';
+import AskPeek from './AskPeek';
 import '../../components/Chat/Chat.css';
 
 const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
@@ -12,7 +14,7 @@ const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateStrin
 // peek endpoints never write), so the peeked users see nothing. The server
 // audits every open to chat_peek_audit. A thin ribbon marks the page read-only
 // to the reviewer; it does NOT signal anything to the peeked users.
-export default function ChatPeek() {
+function StaffChats() {
   const [list, setList] = useState(null);
   const [active, setActive] = useState(null);
   const [detail, setDetail] = useState(null);
@@ -34,8 +36,7 @@ export default function ChatPeek() {
   });
 
   return (
-    <div className="chat-root" style={{ padding: 16 }}>
-      <h2 style={{ margin: '0 0 4px' }}>Chat oversight</h2>
+    <div className="chat-root">
       <p style={{ color: 'var(--text-muted)', marginTop: 0, fontSize: 13 }}>
         Read-only view of your tenant&apos;s conversations. Opening a chat is recorded in the audit log.
       </p>
@@ -81,6 +82,17 @@ export default function ChatPeek() {
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+export default function ChatPeek() {
+  const [tab, setTab] = useState('staff');
+  return (
+    <div style={{ padding: 16 }}>
+      <h2 style={{ margin: '0 0 10px' }}>Chat oversight</h2>
+      <div className="tk" style={{ minHeight: 0, alignItems: 'flex-start' }}><Seg value={tab} onChange={setTab} label="Which chats" items={[{ key: 'staff', label: 'Staff chats' }, { key: 'ask', label: 'Ask CloseFlow' }]} /></div>
+      <div style={{ marginTop: 12 }}>{tab === 'ask' ? <AskPeek /> : <StaffChats />}</div>
     </div>
   );
 }

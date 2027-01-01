@@ -1331,6 +1331,27 @@ export const chatApi = {
   peekOpen:       (id, params) => api.get(`/chat/peek/conversations/${id}`, params),
 };
 
+// Ask CloseFlow, the assistant. Answers arrive over the socket (ask:status, ask:text, ask:done).
+export const askApi = {
+  config:    () => api.get('/ask/config'),
+  chats:     (params) => api.get('/ask/chats', params),
+  chat:      (id) => api.get(`/ask/chats/${id}`),
+  rename:    (id, title) => api.patch(`/ask/chats/${id}`, { title }),
+  remove:    (id) => api.delete(`/ask/chats/${id}`),
+  ask:       (body) => api.post('/ask/messages', body), // { text, chat_id? }
+  message:   (id) => api.get(`/ask/messages/${id}`),
+  stop:      (id) => api.post(`/ask/messages/${id}/stop`),
+  rate:      (id, rating) => api.post(`/ask/messages/${id}/rating`, { rating }), // 1, -1 or null
+  confirm:   (id) => api.post(`/ask/actions/${id}/confirm`),
+  cancel:    (id) => api.post(`/ask/actions/${id}/cancel`),
+  // the institute's admin
+  settings:     () => api.get('/ask/settings'),
+  saveSettings: (body) => api.put('/ask/settings', body),
+  allChats:     (params) => api.get('/ask/oversight/chats', params),
+  openAny:      (id) => api.get(`/ask/oversight/chats/${id}`),
+  usage:        () => api.get('/ask/oversight/usage'),
+};
+
 // Product-owner cross-tenant chat peek (read-only, invisible, audited).
 export const platformChatApi = {
   conversations: (tenantId, params) => api.get(`/platform/inspect/${tenantId}/chat/conversations`, params),

@@ -39,6 +39,12 @@ const LeadList = () => {
     const [searchParams, setSearchParams] = useSearchParams();
     const [focusedLead, setFocusedLead] = useState(null);
     const focusId = searchParams.get('focus');
+    // ?new=1 opens the add-lead form, for links from Ask CloseFlow.
+    const addAsked = searchParams.get('new') === '1' && !isReadOnlyRole();
+    const closeAdd = () => {
+        setAddLeadOpen(false);
+        if (addAsked) setSearchParams((prev) => { prev.delete('new'); return prev; }, { replace: true });
+    };
 
     // ?highlight=<lead_id> — ring the lead for 3 seconds after arriving from
     // another page (Missed Leads), so the row you came for is obvious in a
@@ -494,9 +500,9 @@ const LeadList = () => {
             </div>
 
             <AddNewLead
-                open={addLeadOpen}
-                onClose={() => setAddLeadOpen(false)}
-                onCreated={() => { setAddLeadOpen(false); setReloadKey((k) => k + 1); setToast({ severity: 'success', text: 'Lead created' }); }}
+                open={addLeadOpen || addAsked}
+                onClose={closeAdd}
+                onCreated={() => { closeAdd(); setReloadKey((k) => k + 1); setToast({ severity: 'success', text: 'Lead created' }); }}
             />
             {/* Deep-link edit dialog opened from a notification click (?focus=<id>) */}
             <AddNewLead

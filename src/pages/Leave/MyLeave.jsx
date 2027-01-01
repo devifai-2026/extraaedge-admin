@@ -3,6 +3,7 @@
 // Three things on one screen, because they are one decision: what have I got
 // left, what happens if I apply, and what did I already ask for.
 import { useEffect, useState, useCallback, useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Box, Snackbar, Alert, Dialog, DialogTitle, DialogContent, DialogActions, MenuItem, Select, TextField, FormControlLabel, Checkbox } from '@mui/material';
 import EventAvailableIcon from '@mui/icons-material/EventAvailableOutlined';
 import { leaveApi } from '../../lib/endpoints';
@@ -43,7 +44,11 @@ export default function MyLeave() {
   const [chain, setChain] = useState(null);
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState(null);
-  const [open, setOpen] = useState(false);
+  // ?new=1 opens the form, for links from Ask CloseFlow.
+  const [params, setParams] = useSearchParams();
+  const [shown, setOpen] = useState(false);
+  const open = shown || params.get('new') === '1';
+  const close = () => { setOpen(false); if (params.has('new')) setParams((p) => { p.delete('new'); return p; }, { replace: true }); };
   const [form, setForm] = useState({ leave_type_id: '', from_date: '', to_date: '', half_day: '', reason: '' });
   const [saving, setSaving] = useState(false);
 
@@ -78,7 +83,7 @@ export default function MyLeave() {
         ...(form.half_day ? { half_day: form.half_day } : {}),
         reason: form.reason.trim(),
       });
-      setOpen(false);
+      close();
       setForm({ leave_type_id: '', from_date: '', to_date: '', half_day: '', reason: '' });
       setToast({ severity: 'success', text: 'Leave request submitted' });
       load();
@@ -173,7 +178,7 @@ export default function MyLeave() {
         </>
       )}
 
-      <Dialog open={open} onClose={() => setOpen(false)} fullWidth maxWidth="sm">
+      <Dialog open={open} onClose={close} fullWidth maxWidth="sm">
         <DialogTitle>Apply for leave</DialogTitle>
         <DialogContent>
           <Field label="Leave type" full>
@@ -236,7 +241,7 @@ export default function MyLeave() {
           )}
         </DialogContent>
         <DialogActions>
-          <Btn variant="ghost" onClick={() => setOpen(false)}>Cancel</Btn>
+          <Btn variant="ghost" onClick={close}>Cancel</Btn>
           <Btn disabled={saving || !form.leave_type_id || cost <= 0 || short || !form.reason.trim()} onClick={submit}>
             {saving ? 'Submitting…' : old ? 'Submit anyway' : 'Submit request'}
           </Btn>

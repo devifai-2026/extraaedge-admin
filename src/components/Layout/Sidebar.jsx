@@ -22,6 +22,8 @@ import Person4Icon from '@mui/icons-material/Person4';
 import AdjustIcon from '@mui/icons-material/Adjust';
 import AutoModeIcon from '@mui/icons-material/AutoMode';
 import SettingsSuggestIcon from '@mui/icons-material/SettingsSuggest';
+import { BotIcon } from '../Ask/Bot';
+import { openPanel, useAsk } from '../Ask/store';
 import ChatBubbleOutlineIcon from '@mui/icons-material/ChatBubbleOutlined';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
@@ -77,6 +79,8 @@ import { onNotification, onSocketEvent } from '../../lib/socket';
 const pinnedItems = [
   { id: 1, label: 'Analytics Dashboard', icon: DashboardIcon, path: '/dashboard', tab: 'dashboard' },
   { id: 2, label: 'Lead Manager', icon: PeopleAltIcon, path: '/leadlist', tab: 'leads' },
+  // The assistant. Hidden until it is switched on for the institute.
+  { id: 52, label: 'Ask CloseFlow', icon: BotIcon, action: 'ask' },
   // Staff chat. No `tab` — every staff member can chat, so it's unconditional.
   // `action: 'chat'` opens the global chat overlay (full-window on web) rather
   // than navigating; the badge mirrors the SAME server-authoritative unread the
@@ -439,6 +443,8 @@ function Sidebar({ collapsed = false, canToggle = true, onToggle }) {
   const handleMenuClick = (item) => {
     if (item.action === 'modal') {
       setTicketModalOpen(true);
+    } else if (item.action === 'ask') {
+      openPanel();
     } else if (item.action === 'chat') {
       // Open the global chat overlay (ChatProvider listens for this).
       try { window.dispatchEvent(new CustomEvent('ee:chat-open')); } catch { /* no-op */ }
@@ -465,7 +471,9 @@ function Sidebar({ collapsed = false, canToggle = true, onToggle }) {
   // `hideWhenTab` suppresses an item for anyone who ALSO holds that other key
   // — for one page reachable by two roles under different tab keys, where the
   // role holding both already has its own entry. Mirrors hideForRoles above.
+  const askOn = !!useAsk().config?.enabled;
   const tabOk = (item) => {
+    if (item.action === 'ask' && !askOn) return false;
     if (item.hideWhenTab && hasTab(item.hideWhenTab)) return false;
     return !item.tab || hasTab(item.tab);
   };
