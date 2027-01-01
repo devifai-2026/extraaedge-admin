@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { ask, say } from '../../lib/ask';
 import {
     Dialog,
     DialogTitle,
@@ -876,8 +877,7 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
                 // they don't think it failed.
                 if (stageResp?.data?.discount_pending) {
                     setSubmitError('');
-                    // eslint-disable-next-line no-alert
-                    window.alert(stageResp.data.message || 'Discount sent for manager approval — the lead will convert once approved.');
+                    say(stageResp.data.message || 'Discount sent for manager approval — the lead will convert once approved.');
                 }
                 onSaved?.();
             } else {
@@ -885,7 +885,7 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
                 if (bookDemo && created?.data?.id) {
                     await demosApi.book(created.data.id, demoBody(demo.values)).catch((e) => {
                         // The lead is saved by now, so say what is left to do.
-                        window.alert(`The lead was saved, but the demo was not booked: ${e.message} Book it from Demo Classes, under "To book".`);
+                        say(`The lead was saved, but the demo was not booked: ${e.message} Book it from Demo Classes, under "To book".`, true);
                     });
                 }
                 // Pass the created lead back so callers (e.g. the Unmatched
@@ -1062,7 +1062,7 @@ const AddNewLead = ({ open, onClose, leadData, onCreated, onSaved, viewOnly = fa
                     {addNew && (
                         <MenuItem
                             value={CREATE_SENTINEL}
-                            sx={{ borderTop: '1px solid #eee', mt: 0.5, color: '#E53935', fontWeight: 600 }}
+                            sx={{ borderTop: '1px solid #eee', mt: 0.5, color: 'var(--primary)', fontWeight: 600 }}
                         >
                             <AddCircleOutlineIcon fontSize="small" sx={{ mr: 1 }} />
                             Create new {label.toLowerCase()}
@@ -2116,21 +2116,21 @@ function CallRecordingsTab({ leadId }) {
             if (!url) throw new Error('No playback URL');
             setPlayUrls((prev) => ({ ...prev, [rec.id]: url }));
         } catch (e) {
-            alert(e?.message || 'Could not load recording');
+            say(e?.message || 'Could not load recording', true);
         } finally {
             setPlayLoadingId(null);
         }
     };
 
     const handleDelete = async (rec) => {
-        if (!confirm(`Delete recording "${rec.file_name || 'this file'}"? This can't be undone.`)) return;
+        if (!await ask({ title: `Delete the recording “${rec.file_name || 'this file'}”?`, text: 'This cannot be undone.', yes: 'Delete', danger: true })) return;
         try {
             if (rec.source === 'device') await deviceRecordingsApi.delete(rec.id);
             else await leadsApi.recordings.delete(leadId, rec.id);
             setPlayUrls((prev) => { const next = { ...prev }; delete next[rec.id]; return next; });
             await reload();
         } catch (e) {
-            alert(e?.message || 'Delete failed');
+            say(e?.message || 'Delete failed', true);
         }
     };
 
@@ -3012,7 +3012,7 @@ function AdmissionTimelineTab({ leadId }) {
             }
             pdf.save(`AdmissionForm_${safeName}.pdf`);
         } catch (err) {
-            window.alert(`Failed to generate PDF: ${err.message || err}`);
+            say(`Failed to generate PDF: ${err.message || err}`, true);
         } finally {
             document.body.removeChild(host);
             setGeneratingPdf(false);

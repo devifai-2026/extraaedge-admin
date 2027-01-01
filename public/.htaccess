@@ -1,0 +1,17 @@
+# Hostinger (Apache/LiteSpeed) serves files only, so a refresh or a shared link
+# such as /trainer/classes returned a 404. Send page routes to the app.
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /
+
+  # Real files and folders are served as they are.
+  RewriteCond %{REQUEST_FILENAME} -f [OR]
+  RewriteCond %{REQUEST_FILENAME} -d
+  RewriteRule ^ - [L]
+
+  # A missing asset or download must stay a 404. Answering with the page would
+  # make an old tab try to run HTML as JavaScript after a release.
+  RewriteRule ^(assets|downloads)/ - [R=404,L]
+
+  RewriteRule ^ index.html [L]
+</IfModule>

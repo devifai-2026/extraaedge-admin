@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Bar, Btn, DataTable, Empty, Loaded, Page, Panel, Select, Seg, Tag } from '../../components/TrainerKit';
-import { fmtDate, fmtWhen, pct, timetable, useLoad } from '../../components/TrainerKit/util';
+import { fmtDate, fmtWhen, pct, timetable, useCourse, useLoad } from '../../components/TrainerKit/util';
 import { crmApi } from '../../lib/trainerCrmApi';
 import { auth } from '../../lib/api';
 import BatchWizard from './BatchWizard';
@@ -10,15 +10,16 @@ export default function Batches() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const q = useLoad(() => crmApi.batches());
-  const [show, setShow] = useState('active');
-  const [course, setCourse] = useState('');
+  const [show, setShow] = useState(params.get('course') && params.get('new') !== '1' ? 'all' : 'active');
+  const courses = [...new Map((q.data || []).map((b) => [b.program_id, { value: b.program_id, label: b.program_name }])).values()];
+  const linked = params.get('course');
+  const [course, setCourse] = useCourse(courses, { linked });
   const mayCreate = auth.getUser()?.role !== 'trainer';
   const adding = params.get('new') === '1';
   const add = () => setParams({ new: '1' });
   return (
     <Page title="Batches" sub="Every batch, its pace and its next class" actions={mayCreate && <Btn kind="primary" onClick={add}>New batch</Btn>}>
       <Panel><Loaded q={q} rows={8}>{(all) => {
-        const courses = [...new Map(all.map((b) => [b.program_id, { value: b.program_id, label: b.program_name }])).values()];
         const rows = all.filter((b) => (show === 'all' || (show === 'active') === (b.status === 'active')) && (!course || b.program_id === course));
         return (
           <DataTable rows={rows} search={(b) => `${b.name} ${b.program_name} ${b.trainer_name || ''}`} onRow={(b) => navigate(`/trainer/batches/${b.id}`)} exportName="batches" minWidth={980}
@@ -37,7 +38,7 @@ export default function Batches() {
             ]} />
         );
       }}</Loaded></Panel>
-      {adding && mayCreate && <BatchWizard courseId={course || params.get('course') || ''} onClose={() => setParams({})} onDone={q.reload} />}
+      {adding && mayCreate && <BatchWizard courseId={linked || course} onClose={() => setParams({})} onDone={q.reload} />}
     </Page>
   );
 }

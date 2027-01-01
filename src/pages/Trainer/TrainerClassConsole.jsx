@@ -208,7 +208,7 @@ export default function TrainerClassConsole({ cls, onClose }) {
 
             <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
               <TextField size="small" type="number" label="Visible (min)" value={q.visible_minutes} onChange={(e) => setQ((s) => ({ ...s, visible_minutes: e.target.value }))} sx={{ width: 130 }} inputProps={{ min: 1, max: 120 }} />
-              <Button size="small" variant="contained" onClick={fire} sx={{ textTransform: 'none', bgcolor: '#E53935', ml: 'auto' }}>Fire question</Button>
+              <Button size="small" variant="contained" onClick={fire} sx={{ textTransform: 'none', bgcolor: 'var(--primary)', ml: 'auto' }}>Fire question</Button>
             </Box>
           </Box>
         </Section>

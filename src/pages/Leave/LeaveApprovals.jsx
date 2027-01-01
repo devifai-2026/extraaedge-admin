@@ -15,6 +15,7 @@ const d = (v) => (v ? String(v).slice(0, 10).split('-').reverse().join('/') : '�
 export default function LeaveApprovals() {
   const [queue, setQueue] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState('');
   const [toast, setToast] = useState(null);
   const [target, setTarget] = useState(null);     // row being decided
   const [approve, setApprove] = useState(true);
@@ -26,8 +27,8 @@ export default function LeaveApprovals() {
   const load = useCallback(() => {
     setLoading(true);
     leaveApi.pendingQueue()
-      .then((r) => setQueue(r?.data || []))
-      .catch((e) => setToast({ severity: 'error', text: e.message }))
+      .then((r) => { setQueue(r?.data || []); setFailed(''); })
+      .catch((e) => setFailed(e.message))
       .finally(() => setLoading(false));
   }, []);
   useEffect(() => { load(); }, [load]);
@@ -62,7 +63,12 @@ export default function LeaveApprovals() {
       <PageHeader title="Leave Approvals" subtitle="Requests waiting on your decision." icon={FactCheckIcon} />
 
       {loading ? <Card><Skeleton h={16} w="40%" /><div style={{ height: 8 }} /><Skeleton h={12} w="70%" /></Card>
-        : queue.length === 0 ? <Card><EmptyState icon="✅" title="Nothing waiting on you" text="Leave requests that need your approval will appear here." /></Card>
+        : failed ? (
+          <Card>
+            <EmptyState icon="⚠️" title="Couldn't load leave requests" text={failed} />
+            <div style={{ textAlign: 'center', paddingBottom: 12 }}><Btn variant="ghost" onClick={load}>Try again</Btn></div>
+          </Card>
+        ) : queue.length === 0 ? <Card><EmptyState icon="✅" title="Nothing waiting on you" text="Leave requests that need your approval will appear here." /></Card>
           : (
             <Card pad={0}>
               <div style={{ overflowX: 'auto' }}>

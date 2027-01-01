@@ -1,5 +1,6 @@
 // Communications → Template Settings
 import { useEffect, useState } from 'react';
+import { ask, say } from '../../lib/ask';
 import { Tab, Tabs, Button, Chip, CircularProgress } from '@mui/material';
 import { emailApi, smsApi, whatsappApi } from '../../lib/endpoints';
 import Breadcrumb from './Breadcrumb';
@@ -50,12 +51,12 @@ function TemplatesList({ apiObj, kind }) {
   }, [kind, reloadKey]);
 
   const onDelete = async (id) => {
-    if (!confirm('Delete template?')) return;
-    try { await apiObj.delete(id); setReloadKey((v) => v + 1); } catch (e) { alert(e.message); }
+    if (!await ask({ title: 'Delete this template?', yes: 'Delete', danger: true })) return;
+    try { await apiObj.delete(id); setReloadKey((v) => v + 1); } catch (e) { say(e.message, true); }
   };
   const onToggle = async (id) => {
     if (!apiObj.toggle) return;
-    try { await apiObj.toggle(id); setReloadKey((v) => v + 1); } catch (e) { alert(e.message); }
+    try { await apiObj.toggle(id); setReloadKey((v) => v + 1); } catch (e) { say(e.message, true); }
   };
 
   if (loading) return <CircularProgress />;

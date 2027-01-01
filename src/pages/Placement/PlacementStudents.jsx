@@ -67,6 +67,9 @@ export default function PlacementStudents() {
       onChange={(e) => { if (/^\d{0,3}$/.test(e.target.value) && Number(e.target.value) <= 100) setFilter({ [key]: e.target.value }); }} />
   );
 
+  const leftOut = [[data?.left_out?.suspended, 'suspended'], [data?.left_out?.dropped, 'dropped or rejected']]
+    .filter(([n]) => n > 0).map(([n, why]) => `${n} ${why}`).join(' and ');
+
   return (
     <Box sx={{ p: 3, maxWidth: 1240, mx: 'auto' }}>
       <PageHeader title="Students" subtitle="Class progress, projects and placement eligibility, by course, batch and student." icon={PeopleIcon} />
@@ -85,6 +88,8 @@ export default function PlacementStudents() {
         </Box>
         <Typography sx={{ fontSize: 12, color: '#64748b', mt: 1.25 }}>
           Eligible = attendance of at least {filters.min_attendance || 75}%, all projects submitted and graded, and all modules completed.
+          Marks count tests, projects, capstone and interviews, not attendance.
+          {leftOut && ` ${leftOut} are not listed here, so Training shows more students.`}
         </Typography>
       </Card>
 

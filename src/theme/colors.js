@@ -12,9 +12,9 @@
 
 const DEFAULTS = {
   // Primary Colors — overridable via CSS vars (--primary, --primary-dark, --primary-light)
-  primary: '#E53935',
-  primaryDark: '#C62828',
-  primaryLight: '#FFEBEE',
+  primary: '#2F5D9B',
+  primaryDark: '#244A7D',
+  primaryLight: '#E8EFF8',
 
   // Base Colors
   black: '#000000',

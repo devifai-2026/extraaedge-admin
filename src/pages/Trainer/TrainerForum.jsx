@@ -80,14 +80,14 @@ export function ThreadCard({ t, api, canReply, onChange }) {
       </div>
       <div style={{ fontSize: 14, color: '#334155', whiteSpace: 'pre-wrap', marginTop: 4 }}>{t.body}</div>
       <div style={{ fontSize: 11.5, color: '#94a3b8', marginTop: 6 }}>{t.student_name} · {fmt(t.created_at)}</div>
-      <button onClick={toggle} style={{ marginTop: 8, border: 'none', background: 'none', color: '#E53935', fontWeight: 600, fontSize: 13, cursor: 'pointer', padding: 0 }}>
+      <button onClick={toggle} style={{ marginTop: 8, border: 'none', background: 'none', color: 'var(--primary)', fontWeight: 600, fontSize: 13, cursor: 'pointer', padding: 0 }}>
         {open ? 'Hide replies' : `${t.reply_count} ${t.reply_count === 1 ? 'reply' : 'replies'}`}
       </button>
       <Collapse in={open}>
         <div style={{ borderTop: '1px solid #eef0f5', margin: '10px 0' }} />
         {(replies || []).map((r) => (
           <div key={r.id} style={{ marginBottom: 8, fontSize: 13.5, color: '#334155' }}>
-            <b style={{ color: r.author_kind === 'user' ? '#E53935' : '#0f172a' }}>{r.author_name}{r.author_kind === 'user' ? ' (trainer)' : ''}:</b> {r.body}
+            <b style={{ color: r.author_kind === 'user' ? 'var(--primary)' : '#0f172a' }}>{r.author_name}{r.author_kind === 'user' ? ' (trainer)' : ''}:</b> {r.body}
           </div>
         ))}
         {(replies && replies.length === 0) && <div style={{ fontSize: 12.5, color: '#94a3b8', marginBottom: 8 }}>No replies yet — be the first to answer.</div>}

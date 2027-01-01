@@ -1,6 +1,7 @@
 // User Profiles management — matches the screenshots provided.
 // Two tabs: User Profiles (table + filter + add dialog) | Roles & Tabs (custom role editor).
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
+import { ask, say } from '../../lib/ask';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Tab, Tabs, Button, TextField, CircularProgress, Chip, Avatar, IconButton,
@@ -265,7 +266,7 @@ function UsersTab() {
     try {
       await usersApi.update(u.id, { is_active: !u.is_active });
       reload();
-    } catch (e) { alert(e.message); }
+    } catch (e) { say(e.message, true); }
   };
 
   const openResetPassword = (u) => {
@@ -286,10 +287,11 @@ function UsersTab() {
   // No audit trail (explicit product decision); see auth/service.sudoLoginAs.
   const loginAsUser = async (u) => {
     if (!u?.id) return;
-    const ok = window.confirm(
-      `Log in as "${u.name || u.email}"?\n\n`
-      + `Your own admin session in this tab will be replaced. To return, log out and sign in again with your admin credentials.`
-    );
+    const ok = await ask({
+      title: `Log in as “${u.name || u.email}”?`,
+      text: 'Your own session in this tab is replaced. To come back, log out and sign in again.',
+      yes: 'Log in',
+    });
     if (!ok) return;
     try {
       const r = await usersApi.sudoLogin(u.id);
@@ -306,7 +308,7 @@ function UsersTab() {
       // (sidebar, header avatar, dashboard role gates, etc.).
       window.location.href = '/dashboard';
     } catch (e) {
-      alert(e.message || 'Login-as failed');
+      say(e.message || 'Login-as failed', true);
     }
   };
 
@@ -316,13 +318,13 @@ function UsersTab() {
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-        <IconButton sx={{ color: '#E53935' }} title="Sort"><SwapVertIcon /></IconButton>
+        <IconButton sx={{ color: 'var(--primary)' }} title="Sort"><SwapVertIcon /></IconButton>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <IconButton sx={{ color: '#E53935' }} onClick={() => setFilterOpen(true)} title="Filter Users">
+          <IconButton sx={{ color: 'var(--primary)' }} onClick={() => setFilterOpen(true)} title="Filter Users">
             <FilterAltIcon />
           </IconButton>
           {canManage && (
-            <IconButton sx={{ color: '#E53935' }} onClick={() => setAddOpen(true)} title="Add new user">
+            <IconButton sx={{ color: 'var(--primary)' }} onClick={() => setAddOpen(true)} title="Add new user">
               <PersonAddIcon />
             </IconButton>
           )}
@@ -379,7 +381,7 @@ function UsersTab() {
                         checked={!!u.is_active}
                         onChange={() => canManage && toggleActive(u)}
                         disabled={!canManage}
-                        sx={{ '& .MuiSwitch-thumb': { backgroundColor: u.is_active ? '#E53935' : undefined } }}
+                        sx={{ '& .MuiSwitch-thumb': { backgroundColor: u.is_active ? 'var(--primary)' : undefined } }}
                       />
                     </span>
                   </Tooltip>
@@ -415,7 +417,7 @@ function UsersTab() {
                         size="small"
                         disabled={!canManage}
                         onClick={() => openResetPassword(u)}
-                        sx={{ color: '#E53935' }}
+                        sx={{ color: 'var(--primary)' }}
                       >
                         <LockOutlinedIcon fontSize="small" />
                       </IconButton>
@@ -547,7 +549,7 @@ function UsersTab() {
                 setDeleteUser(null);
                 reload();
               } catch (e) {
-                alert(e?.message || 'Delete failed');
+                say(e?.message || 'Delete failed', true);
               } finally {
                 setDeleting(false);
               }
@@ -880,7 +882,7 @@ function UserProfileDialog({ open, user, users, onClose, onSaved, onResetPasswor
             noOptionsText="No other active users in this tenant."
             renderOption={(props, opt, { selected }) => (
               <li {...props} key={opt.id}>
-                <Checkbox size="small" checked={selected} sx={{ mr: 1, p: 0.5, '&.Mui-checked': { color: '#E53935' } }} />
+                <Checkbox size="small" checked={selected} sx={{ mr: 1, p: 0.5, '&.Mui-checked': { color: 'var(--primary)' } }} />
                 <Box>
                   <div style={{ fontSize: 13 }}>{opt.name || opt.email}</div>
                   <div style={{ fontSize: 11, color: '#888' }}>{opt.email} · {String(opt.role || '').replace('_', ' ')}</div>
@@ -949,7 +951,7 @@ function UserProfileDialog({ open, user, users, onClose, onSaved, onResetPasswor
               checked={!!form.is_active}
               onChange={(e) => setForm({ ...form, is_active: e.target.checked })}
               disabled={!canManage}
-              sx={{ '& .MuiSwitch-thumb': { backgroundColor: form.is_active ? '#E53935' : undefined } }}
+              sx={{ '& .MuiSwitch-thumb': { backgroundColor: form.is_active ? 'var(--primary)' : undefined } }}
             />
           }
           label={form.is_active ? 'Active' : 'Inactive'}
@@ -958,7 +960,7 @@ function UserProfileDialog({ open, user, users, onClose, onSaved, onResetPasswor
 
         {canManage && (
           <div style={{ marginTop: 16 }}>
-            <Button startIcon={<LockOutlinedIcon />} onClick={onResetPassword} sx={{ color: '#E53935' }}>
+            <Button startIcon={<LockOutlinedIcon />} onClick={onResetPassword} sx={{ color: 'var(--primary)' }}>
               Reset password
             </Button>
           </div>
@@ -997,7 +999,7 @@ function ResetPasswordDialog({ open, user, onClose }) {
     setSaving(true);
     try {
       await usersApi.resetPassword(user.id, pw);
-      alert('Password updated.');
+      say('Password updated.');
       onClose();
     } catch (e) {
       setErr(e.message || 'Reset failed');
@@ -1019,7 +1021,7 @@ function ResetPasswordDialog({ open, user, onClose }) {
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={onClose}>Cancel</Button>
-        <Button variant="contained" onClick={submit} disabled={saving} sx={{ background: '#E53935' }}>
+        <Button variant="contained" onClick={submit} disabled={saving} sx={{ background: 'var(--primary)' }}>
           {saving ? 'Saving…' : 'Reset password'}
         </Button>
       </DialogActions>
@@ -1252,7 +1254,7 @@ function AddUserDialog({ open, users, onClose, onCreated, prefill = null }) {
             noOptionsText="No active users in this tenant yet."
             renderOption={(props, opt, { selected }) => (
               <li {...props} key={opt.id}>
-                <Checkbox size="small" checked={selected} sx={{ mr: 1, p: 0.5, '&.Mui-checked': { color: '#E53935' } }} />
+                <Checkbox size="small" checked={selected} sx={{ mr: 1, p: 0.5, '&.Mui-checked': { color: 'var(--primary)' } }} />
                 <Box>
                   <div style={{ fontSize: 13 }}>{opt.name || opt.email}</div>
                   <div style={{ fontSize: 11, color: '#888' }}>{opt.email} · {String(opt.role || '').replace('_', ' ')}</div>
@@ -1389,7 +1391,7 @@ function RolesTab() {
   });
 
   const save = async () => {
-    if (!editing.name.trim()) { alert('Name required'); return; }
+    if (!editing.name.trim()) { say('Name required', true); return; }
     try {
       const payload = {
         name: editing.name.trim(),
@@ -1417,7 +1419,7 @@ function RolesTab() {
           allowed_tabs: data?.allowed_tabs,
         });
       } catch { /* non-fatal; socket signal will catch it */ }
-    } catch (e) { alert(e.message); }
+    } catch (e) { say(e.message, true); }
   };
 
   if (loading) return <CircularProgress />;
@@ -1430,7 +1432,7 @@ function RolesTab() {
           <div style={{ fontSize: 13, color: '#666' }}>
             Define a role and choose which tabs it allows. Then assign it to users in the Users tab.
           </div>
-          <Button variant="contained" onClick={startNew} sx={{ background: '#E53935' }}>+ New Role</Button>
+          <Button variant="contained" onClick={startNew} sx={{ background: 'var(--primary)' }}>+ New Role</Button>
         </div>
       )}
 
@@ -1515,7 +1517,7 @@ function RolesTab() {
 
           <div style={{ marginTop: 12, display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
             <Button onClick={() => setEditing(null)}>Cancel</Button>
-            <Button variant="contained" onClick={save} sx={{ background: '#E53935' }}>{editing.id ? 'Save changes' : 'Create role'}</Button>
+            <Button variant="contained" onClick={save} sx={{ background: 'var(--primary)' }}>{editing.id ? 'Save changes' : 'Create role'}</Button>
           </div>
         </div>
       )}
@@ -1541,8 +1543,8 @@ function RolesTab() {
                     {canEdit && <Button size="small" onClick={() => startEdit(r)}>Edit tabs</Button>}
                     {canEdit && !r.is_system && (
                       <Button size="small" color="error" onClick={async () => {
-                        if (!confirm(`Delete role "${r.name}"?`)) return;
-                        try { await customRolesApi.delete(r.id); reload(); } catch (e) { alert(e.message); }
+                        if (!await ask({ title: `Delete the role “${r.name}”?`, yes: 'Delete', danger: true })) return;
+                        try { await customRolesApi.delete(r.id); reload(); } catch (e) { say(e.message, true); }
                       }}>Delete</Button>
                     )}
                   </td>

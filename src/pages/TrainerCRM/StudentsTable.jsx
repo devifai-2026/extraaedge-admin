@@ -1,9 +1,10 @@
 // The student list, used on the Students page and inside a batch.
 import { useMemo, useState } from 'react';
 import { Avatar, Btn, Check, DataTable, Drawer, Empty, Field, Note, Seg, Select, Tag } from '../../components/TrainerKit';
-import { plural, useAction, useLoad } from '../../components/TrainerKit/util';
+import { fmtDate, plural, useCourse, useAction, useLoad } from '../../components/TrainerKit/util';
 import { coursesApi } from '../../lib/endpoints';
 import { crmApi } from '../../lib/trainerCrmApi';
+import { seatsLeft, seatText, suggestBatch } from '../../lib/suggestBatch';
 import { BatchSelect, RiskTags } from './parts';
 import StudentDrawer from './StudentDrawer';
 
@@ -15,12 +16,17 @@ const MoveDrawer = ({ people, onClose, onDone }) => {
   const [busy, run] = useAction();
   const from = [...new Set(people.map((p) => p.batch_name).filter(Boolean))];
   const options = (batches.data || []).filter((b) => b.program_id === programs[0] && b.status === 'active' && !(people.length === 1 && b.id === people[0].batch_id));
+  const best = suggestBatch(options.filter((b) => !people.some((x) => x.batch_id === b.id)), people.length);
+  const chosen = options.find((b) => b.id === to);
+  const short = chosen && seatsLeft(chosen) !== null && seatsLeft(chosen) < people.length;
   const go = () => run(() => coursesApi.placeStudent(programs[0], { batch_id: to, student_ids: people.map((p) => p.id), share_recordings: share }), `${plural(people.length, 'student')} moved`).then((r) => { if (r) { onDone(); onClose(); } });
   return (
     <Drawer title={people.length === 1 ? people[0].name : `Move ${plural(people.length, 'student')}`} sub={people.length === 1 ? people[0].program_name : undefined} width={420} onClose={onClose} busy={busy} footer={<Btn kind="primary" disabled={!to || busy} onClick={go}>Move</Btn>}>
       {programs.length > 1 ? <Note tone="warn">These students are on different courses. Pick students from one course at a time.</Note> : (
         <div className="tk-form">
           <Field label="To batch"><BatchSelect value={to} onChange={setTo} loading={batches.loading} rows={options} /></Field>
+          {best && !to && <Note><span className="tk-grow">Suggested: <b>{best.name}</b>, {[best.start_date && `starts ${fmtDate(best.start_date)}`, seatText(best), plural(best.student_count, 'student')].filter(Boolean).join(', ')}</span><Btn size="sm" onClick={() => setTo(best.id)}>Use it</Btn></Note>}
+          {short && <Note tone="warn">{chosen.name} has {chosen.capacity} seats and {plural(chosen.student_count, 'student')} already. You can still add them.</Note>}
           {batches.data && !options.length && <Note tone="warn">This course has no other active batch. Create one from Batches first.</Note>}
           {from.length > 0 && options.length > 0 && <Note tone="warn">They leave {from.join(', ')}. A student is in one batch at a time.</Note>}
           <Check label="Give them the batch's earlier recordings" checked={share} onChange={(e) => setShare(e.target.checked)} />
@@ -30,14 +36,19 @@ const MoveDrawer = ({ people, onClose, onDone }) => {
   );
 };
 
-export default function StudentsTable({ rows, reload, inBatch, first = 'all', mayMove = true }) {
+export default function StudentsTable({ rows, reload, inBatch, first = 'all', linked, mayMove = true, openId, onClosed }) {
   const [show, setShow] = useState(first);
-  const [course, setCourse] = useState('');
   const [batch, setBatch] = useState('');
   const [picked, setPicked] = useState(new Set());
-  const [open, setOpen] = useState(null);
+  const [clicked, setOpen] = useState(null);
+  // `openId`: a student opened from the search box.
+  const open = clicked || rows.find((r) => r.id === openId) || null;
+  const close = () => { setOpen(null); if (openId) onClosed?.(); };
   const [moving, setMoving] = useState(null);
   const pick = (key, name) => [...new Map(rows.filter((r) => r[key]).map((r) => [r[key], { value: r[key], label: r[name] }])).values()].sort((a, b) => a.label.localeCompare(b.label));
+  const courses = inBatch ? [] : pick('program_id', 'program_name');
+  // Opened from a count (at risk, no batch) or for one student: all courses, so the list matches.
+  const [course, setCourse] = useCourse(courses, { linked, fresh: first !== 'all' || !!openId });
   const list = useMemo(() => rows.filter((r) => (show === 'all' || (show === 'risk' ? r.risk.length > 0 && r.batch_id : show === 'none' ? !r.batch_id && r.status === 'active' : r.status !== 'active')) && (!course || r.program_id === course) && (!batch || r.batch_id === batch)), [rows, show, course, batch]);
   const inCourse = useMemo(() => {
     const out = new Map();
@@ -52,7 +63,7 @@ export default function StudentsTable({ rows, reload, inBatch, first = 'all', ma
         filters={(
           <>
             <Seg label="Show" value={show} onChange={filter(setShow)} items={[{ key: 'all', label: `All ${rows.length}` }, { key: 'risk', label: `At risk ${n((r) => r.risk.length > 0 && r.batch_id)}` }, ...(inBatch ? [] : [{ key: 'none', label: `No batch ${n((r) => !r.batch_id && r.status === 'active')}` }]), { key: 'left', label: `Not active ${n((r) => r.status !== 'active')}` }]} />
-            {!inBatch && <Select aria-label="Course" value={course} blank="All courses" options={pick('program_id', 'program_name')} onChange={(e) => { filter(setCourse)(e.target.value); setBatch(''); }} />}
+            {!inBatch && <Select aria-label="Course" value={course} blank="All courses" options={courses} onChange={(e) => { filter(setCourse)(e.target.value); setBatch(''); }} />}
             {!inBatch && <span style={{ width: 220 }}><BatchSelect label="Batch" value={batch} blank="All batches" rows={inCourse} onChange={filter(setBatch)} /></span>}
           </>
         )}
@@ -66,7 +77,7 @@ export default function StudentsTable({ rows, reload, inBatch, first = 'all', ma
           { key: 'pending_count', label: 'To hand in', align: 'r' },
           { key: 'risk', label: 'Needs attention', value: (r) => r.risk.map((x) => x.text).join(', '), render: (r) => (r.status !== 'active' ? <Tag>{String(r.status).replace(/_/g, ' ')}</Tag> : r.risk.length && r.batch_id ? <RiskTags risk={r.risk} /> : <span className="tk-faint">On track</span>) },
         ]} />
-      {open && <StudentDrawer student={open} onClose={() => setOpen(null)} onMove={mayMove && open.status === 'active' ? () => { setMoving([open]); setOpen(null); } : undefined} />}
+      {open && <StudentDrawer student={open} onClose={close} onMove={mayMove && open.status === 'active' ? () => { setMoving([open]); close(); } : undefined} />}
       {moving && <MoveDrawer people={moving} onClose={() => setMoving(null)} onDone={() => { setPicked(new Set()); reload(); }} />}
     </>
   );

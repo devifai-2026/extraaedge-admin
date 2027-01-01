@@ -98,7 +98,7 @@ export default function TrainerRecordings() {
           </TextField>
           <input ref={fileRef} type="file" accept="video/*" hidden onChange={onPick} />
           <Button variant="contained" startIcon={busy ? <CircularProgress size={16} color="inherit" /> : <UploadFileIcon />} disabled={busy || !classId}
-            onClick={() => fileRef.current?.click()} sx={{ textTransform: 'none', bgcolor: '#E53935', '&:hover': { bgcolor: '#c62828' } }}>
+            onClick={() => fileRef.current?.click()} sx={{ textTransform: 'none', bgcolor: 'var(--primary)', '&:hover': { bgcolor: 'var(--primary-dark)' } }}>
             {busy ? `Uploading… ${pct}%` : 'Upload recording'}
           </Button>
         </Box>

@@ -11,6 +11,7 @@
 // it is submitted. Locking a student out of their materials and tests over a
 // survey is a worse outcome than a slightly lower response rate.
 import { useEffect, useState, useCallback } from 'react';
+import { say } from '../../lib/ask';
 import { studentApi } from '../../lib/studentApi';
 import { ACCENT } from '../../lib/lmsUi';
 
@@ -83,7 +84,7 @@ export default function FeedbackHost() {
       });
       load(); // there may be another one queued behind this
     } catch (e) {
-      window.alert(e?.message || 'Could not submit — try again.'); // eslint-disable-line no-alert
+      say(e?.message || 'Could not submit — try again.', true);
     } finally { setBusy(false); }
   };
 

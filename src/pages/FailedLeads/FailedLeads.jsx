@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback, useMemo } from "react";
+import { say } from '../../lib/ask';
 import DeleteIcon from "@mui/icons-material/Delete";
 import DeleteSweepIcon from "@mui/icons-material/DeleteSweep";
 import IconButton from "@mui/material/IconButton";
@@ -122,7 +123,7 @@ function FailedLeads() {
       setDeleteRow(null);
       await load();
     } catch (e) {
-      alert(e?.message || "Delete failed");
+      say(e?.message || "Delete failed", true);
       setDeleteRow(null);
     }
   };
@@ -161,12 +162,12 @@ function FailedLeads() {
       const r = await fn(ids);
       const { deleted = 0, requested = ids.length } = r?.data || {};
       if (deleted < requested) {
-        alert(`Deleted ${deleted} of ${requested}. ${requested - deleted} row${requested - deleted === 1 ? '' : 's'} belonged to other users and were skipped.`);
+        say(`Deleted ${deleted} of ${requested}. ${requested - deleted} row${requested - deleted === 1 ? '' : 's'} belonged to other users and were skipped.`, true);
       }
       setBulkConfirmOpen(false);
       await load();
     } catch (e) {
-      alert(e?.message || "Bulk delete failed");
+      say(e?.message || "Bulk delete failed", true);
     } finally {
       setBulkDeleting(false);
     }
@@ -403,7 +404,7 @@ function ValidationFailuresTable({ rows, onDelete, selected, onToggleRow, onTogg
             <td style={{ whiteSpace: "nowrap" }}>
               <Tooltip title="Delete row from failed list">
                 <IconButton size="small" onClick={() => onDelete(row)}>
-                  <DeleteIcon sx={{ color: colors.primary }} />
+                  <DeleteIcon sx={{ color: colors.error }} />
                 </IconButton>
               </Tooltip>
             </td>
@@ -504,7 +505,7 @@ function DuplicatesTable({ rows, onDelete, selected, onToggleRow, onToggleAll, a
             <td style={{ whiteSpace: "nowrap", textAlign: "right" }}>
               <Tooltip title="Delete this duplicate record">
                 <IconButton size="small" onClick={() => onDelete?.(row)}>
-                  <DeleteIcon sx={{ color: colors.primary }} />
+                  <DeleteIcon sx={{ color: colors.error }} />
                 </IconButton>
               </Tooltip>
             </td>

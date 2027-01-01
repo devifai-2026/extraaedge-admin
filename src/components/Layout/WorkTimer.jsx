@@ -9,12 +9,14 @@
 //   "stopped today" gate flips back on for the new calendar day.
 
 import { useEffect, useState, useCallback } from 'react';
+import { ask, say } from '../../lib/ask';
 import { Tooltip, IconButton, Button, Dialog, DialogTitle, DialogContent, DialogActions } from '@mui/material';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import PauseIcon from '@mui/icons-material/Pause';
 import StopIcon from '@mui/icons-material/Stop';
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
 import { workSessionsApi, auth, authApi } from '../../lib/endpoints';
+import { onWorkSession, workSessionChanged } from '../../lib/workSession';
 import { useGenuineActivity } from '../../hooks/useGenuineActivity';
 
 const IDLE_LIMIT_SECONDS = 15 * 60; // 15 minutes
@@ -39,7 +41,10 @@ const msUntilMidnight = () => {
 export default function WorkTimer() {
   const user = auth.getUser();
   const [state, setState] = useState({ session: null, stoppedToday: false, canStart: true, loading: true });
-  const [activeSeconds, setActiveSeconds] = useState(0);
+  // Worked seconds as the server counted them, and when we were told. The clock
+  // is worked out from these, never counted up, so a slowed tab cannot lose time.
+  const [clock, setClock] = useState({ seconds: 0, at: 0 });
+  const [now, setNow] = useState(0);
   const [busy, setBusy] = useState(false);
   const [restartConfirm, setRestartConfirm] = useState(false);
   const { consumeGenuine, msSinceLastActivity } = useGenuineActivity();
@@ -57,14 +62,19 @@ export default function WorkTimer() {
         canStart: !!data.can_start,
         loading: false,
       });
-      if (data.session?.active_seconds != null) setActiveSeconds(data.session.active_seconds);
-      else if (!data.session) setActiveSeconds(0);
+      const at = Date.now();
+      setClock({ seconds: data.session?.active_seconds ?? 0, at });
+      setNow(at);
     } catch {
       setState((s) => ({ ...s, loading: false }));
     }
   }, []);
 
-  useEffect(() => { if (!isSuperAdmin) reload(); }, [isSuperAdmin, reload]);
+  useEffect(() => {
+    if (isSuperAdmin) return undefined;
+    reload();
+    return onWorkSession(reload);
+  }, [isSuperAdmin, reload]);
 
   // Tick loop: idle check, heartbeat, local seconds counter. Idle is judged
   // on real mouse/keyboard/touch activity (useGenuineActivity), not "any API
@@ -82,9 +92,7 @@ export default function WorkTimer() {
         window.location.href = '/?reason=idle';
         return;
       }
-      if (state.session?.status === 'active') {
-        setActiveSeconds((v) => v + 1);
-      }
+      if (state.session?.status === 'active') setNow(now);
       if (state.session && (now - lastHeartbeat) >= HEARTBEAT_EVERY_MS) {
         lastHeartbeat = now;
         try { await workSessionsApi.heartbeat(consumeGenuine()); } catch { /* ignore */ }
@@ -117,34 +125,34 @@ export default function WorkTimer() {
 
   const onStart = async () => {
     setBusy(true);
-    try { await workSessionsApi.start(); await reload(); }
-    catch (e) { alert(e.message); }
+    try { await workSessionsApi.start(); workSessionChanged(); }
+    catch (e) { say(e.message, true); }
     finally { setBusy(false); }
   };
   const onPause = async () => {
     setBusy(true);
-    try { await workSessionsApi.pause(); await reload(); }
-    catch (e) { alert(e.message); }
+    try { await workSessionsApi.pause(); workSessionChanged(); }
+    catch (e) { say(e.message, true); }
     finally { setBusy(false); }
   };
   const onResume = async () => {
     setBusy(true);
-    try { await workSessionsApi.resume(); await reload(); }
-    catch (e) { alert(e.message); }
+    try { await workSessionsApi.resume(); workSessionChanged(); }
+    catch (e) { say(e.message, true); }
     finally { setBusy(false); }
   };
   const onStop = async () => {
-    if (!confirm('Stop session? You can use "Restart Day" to start again, but it will be flagged as a manual restart.')) return;
+    if (!await ask({ title: 'Stop your work session?', text: 'You can use “Restart Day” to start again, but it is marked as a manual restart.', yes: 'Stop', danger: true })) return;
     setBusy(true);
-    try { await workSessionsApi.stop(); await reload(); }
-    catch (e) { alert(e.message); }
+    try { await workSessionsApi.stop(); workSessionChanged(); }
+    catch (e) { say(e.message, true); }
     finally { setBusy(false); }
   };
   const onRestartDay = async () => {
     setRestartConfirm(false);
     setBusy(true);
-    try { await workSessionsApi.restartDay(); await reload(); }
-    catch (e) { alert(e.message || 'Failed to restart day'); }
+    try { await workSessionsApi.restartDay(); workSessionChanged(); }
+    catch (e) { say(e.message || 'Failed to restart day', true); }
     finally { setBusy(false); }
   };
 
@@ -155,13 +163,13 @@ export default function WorkTimer() {
     <>
       <div id="work-timer-anchor" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 8px', borderLeft: '1px solid #eee', borderRight: '1px solid #eee' }}>
         <span style={{ fontFamily: 'monospace', fontSize: 14, fontWeight: 700, color: colorByStatus, minWidth: 78 }}>
-          {fmt(activeSeconds)}
+          {fmt(clock.seconds + (status === 'active' ? Math.max(0, Math.floor((now - clock.at) / 1000)) : 0))}
         </span>
 
         {/* Fresh day, no session yet */}
         {!state.session && state.canStart && (
           <Tooltip title="Start work session">
-            <span><IconButton size="small" onClick={onStart} disabled={busy} sx={{ color: '#16a34a' }}><PlayArrowIcon /></IconButton></span>
+            <span><IconButton size="small" aria-label="Start work timer" onClick={onStart} disabled={busy} sx={{ color: '#16a34a' }}><PlayArrowIcon /></IconButton></span>
           </Tooltip>
         )}
 
@@ -189,15 +197,15 @@ export default function WorkTimer() {
 
         {status === 'active' && (
           <>
-            <Tooltip title="Pause"><span><IconButton size="small" onClick={onPause} disabled={busy} sx={{ color: '#f59e0b' }}><PauseIcon /></IconButton></span></Tooltip>
-            <Tooltip title="Stop (you can restart day with a flag if needed)"><span><IconButton size="small" onClick={onStop} disabled={busy} sx={{ color: '#dc2626' }}><StopIcon /></IconButton></span></Tooltip>
+            <Tooltip title="Pause"><span><IconButton size="small" aria-label="Pause work timer" onClick={onPause} disabled={busy} sx={{ color: '#f59e0b' }}><PauseIcon /></IconButton></span></Tooltip>
+            <Tooltip title="Stop (you can restart day with a flag if needed)"><span><IconButton size="small" aria-label="Stop work timer" onClick={onStop} disabled={busy} sx={{ color: '#dc2626' }}><StopIcon /></IconButton></span></Tooltip>
           </>
         )}
 
         {status === 'paused' && (
           <>
-            <Tooltip title="Resume"><span><IconButton size="small" onClick={onResume} disabled={busy} sx={{ color: '#16a34a' }}><PlayArrowIcon /></IconButton></span></Tooltip>
-            <Tooltip title="Stop"><span><IconButton size="small" onClick={onStop} disabled={busy} sx={{ color: '#dc2626' }}><StopIcon /></IconButton></span></Tooltip>
+            <Tooltip title="Resume"><span><IconButton size="small" aria-label="Resume work timer" onClick={onResume} disabled={busy} sx={{ color: '#16a34a' }}><PlayArrowIcon /></IconButton></span></Tooltip>
+            <Tooltip title="Stop"><span><IconButton size="small" aria-label="Stop work timer" onClick={onStop} disabled={busy} sx={{ color: '#dc2626' }}><StopIcon /></IconButton></span></Tooltip>
           </>
         )}
       </div>

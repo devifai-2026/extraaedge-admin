@@ -110,7 +110,7 @@ export default function DropdownsHub() {
         <Group
           title="Additional Fields"
           action={canAdd && (
-            <Button size="small" startIcon={<AddIcon />} onClick={() => setAddOpen(true)} sx={{ color: '#E53935' }}>
+            <Button size="small" startIcon={<AddIcon />} onClick={() => setAddOpen(true)} sx={{ color: 'var(--primary)' }}>
               New additional field
             </Button>
           )}
@@ -275,7 +275,7 @@ function NewCustomFieldDialog({ open, onClose, onCreated }) {
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>Cancel</Button>
-        <Button variant="contained" onClick={submit} disabled={saving} sx={{ background: '#E53935' }}>
+        <Button variant="contained" onClick={submit} disabled={saving} sx={{ background: 'var(--primary)' }}>
           {saving ? 'Creating…' : 'Create'}
         </Button>
       </DialogActions>
@@ -326,7 +326,7 @@ function EditCustomFieldDialog({ field, onClose, onSaved }) {
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>Cancel</Button>
-        <Button variant="contained" onClick={submit} disabled={saving} sx={{ background: '#E53935' }}>
+        <Button variant="contained" onClick={submit} disabled={saving} sx={{ background: 'var(--primary)' }}>
           {saving ? 'Saving…' : 'Save'}
         </Button>
       </DialogActions>

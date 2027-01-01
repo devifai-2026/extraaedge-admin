@@ -14,6 +14,7 @@
 // schedule + existing receipts so it can pre-fill amounts and gate
 // already-paid slots.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ask } from '../../lib/ask';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   Button, TextField, MenuItem, Select, FormControl, CircularProgress, Alert,
@@ -299,7 +300,7 @@ const AdmissionDetail = () => {
                 startIcon={<SchoolIcon />}
                 onClick={confirmCourse}
                 disabled={confirming}
-                sx={{ textTransform: 'none', bgcolor: '#E53935', '&:hover': { bgcolor: '#c62828' } }}
+                sx={{ textTransform: 'none', bgcolor: 'var(--primary)', '&:hover': { bgcolor: 'var(--primary-dark)' } }}
               >
                 {confirming ? 'Confirming…' : 'Confirm course'}
               </Button>
@@ -698,7 +699,7 @@ const AdmissionDetail = () => {
                     )}
                     <Tooltip title="Delete">
                       <IconButton size="small" onClick={async () => {
-                        if (!window.confirm('Delete this receipt?')) return;
+                        if (!await ask({ title: 'Delete this receipt?', yes: 'Delete', danger: true })) return;
                         await admissionsApi.deleteReceipt(r.id);
                         reload();
                       }} sx={{ color: '#dc2626' }}>

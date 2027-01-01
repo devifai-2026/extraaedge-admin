@@ -740,7 +740,7 @@ export default function ConfigureFeeOffer({ open, leadId, onClose, onSaved }) {
                         startIcon={<AutoFixHighIcon fontSize="small" />}
                         onClick={distributeEvenly}
                         disabled={!cf}
-                        sx={{ textTransform: 'none', color: '#E53935' }}
+                        sx={{ textTransform: 'none', color: 'var(--primary)' }}
                       >
                         Distribute evenly
                       </Button>
@@ -839,7 +839,7 @@ export default function ConfigureFeeOffer({ open, leadId, onClose, onSaved }) {
           variant="contained"
           onClick={save}
           disabled={saving || loading || !form}
-          sx={{ background: '#E53935', '&:hover': { background: '#C62828' } }}
+          sx={{ background: 'var(--primary)', '&:hover': { background: 'var(--primary-dark)' } }}
         >
           {saving ? 'Saving…' : (hadOffer ? 'Save changes' : 'Save offer')}
         </Button>

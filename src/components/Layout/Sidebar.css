@@ -41,8 +41,13 @@
   position: relative;
 }
 
-.menu-item:hover {
+.menu-item:not(.active):hover {
   background-color: var(--hover-grey) !important;
+}
+
+.menu-item:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
 }
 
 .menu-item.active {

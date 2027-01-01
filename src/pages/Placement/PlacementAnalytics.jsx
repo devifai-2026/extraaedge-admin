@@ -57,7 +57,7 @@ export default function PlacementAnalytics() {
                   <Badge tone={kindTone(f.kind)}>{f.name}</Badge>
                 </div>
                 <div style={{ flex: 1, background: '#f1f5f9', borderRadius: 8, overflow: 'hidden', height: 26, position: 'relative' }}>
-                  <div style={{ width: `${(f.count / maxFunnel) * 100}%`, height: '100%', background: 'color-mix(in srgb, var(--lms-accent,#E53935) 70%, transparent)', minWidth: f.count ? 4 : 0 }} />
+                  <div style={{ width: `${(f.count / maxFunnel) * 100}%`, height: '100%', background: 'color-mix(in srgb, var(--lms-accent,#2F5D9B) 70%, transparent)', minWidth: f.count ? 4 : 0 }} />
                 </div>
                 <div style={{ width: 40, textAlign: 'right', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{f.count}</div>
               </div>

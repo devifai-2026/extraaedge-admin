@@ -4,6 +4,7 @@ import {
   MenuItem, TextField, Typography,
 } from '@mui/material';
 import { admissionsApi } from '../../lib/endpoints';
+import { seatText, suggestBatch } from '../../lib/suggestBatch';
 import { fmtDate } from './utils';
 
 // Mount only while open.
@@ -19,6 +20,8 @@ export default function AddToBatchDialog({ row, onClose, onDone }) {
       .then((r) => setBatches(r?.data || []))
       .catch((e) => setError(e?.message || 'Could not load batches'));
   }, [row.admission_id]);
+
+  const best = suggestBatch(batches || []);
 
   const submit = async () => {
     setBusy(true);
@@ -49,7 +52,7 @@ export default function AddToBatchDialog({ row, onClose, onDone }) {
             >
               {(batches || []).map((b) => (
                 <MenuItem key={b.id} value={b.id}>
-                  {b.name}{b.start_date ? ` · starts ${fmtDate(b.start_date)}` : ''} · {b.student_count} students
+                  {b.name}{b.start_date ? ` · starts ${fmtDate(b.start_date)}` : ''} · {seatText(b) || `${b.student_count} students`}{b.id === best?.id ? ' (suggested)' : ''}
                 </MenuItem>
               ))}
             </TextField>

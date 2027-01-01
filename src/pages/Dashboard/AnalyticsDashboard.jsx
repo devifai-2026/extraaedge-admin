@@ -509,7 +509,7 @@ export default function AnalyticsDashboard() {
           label={isCounsellor ? 'My leads' : isManager ? 'Team leads' : 'Total leads'}
           value={summary?.total_leads ?? '—'}
           hint={summary ? `${summary.converted} enrolled · ${summary.conversion_rate_pct}% conversion` : ''}
-          accent="#E53935"
+          accent="var(--primary)"
         />
         <Kpi
           label="New leads · 7d"
@@ -568,7 +568,7 @@ export default function AnalyticsDashboard() {
               <Kpi
                 label="Follow-ups overdue"
                 value={summary.followups_overdue}
-                accent="#E53935"
+                accent="var(--primary)"
               />
             )}
             <Kpi
@@ -642,7 +642,7 @@ export default function AnalyticsDashboard() {
               <XAxis dataKey="day" tick={{ fontSize: 12 }} />
               <YAxis tick={{ fontSize: 12 }} allowDecimals={false} />
               <RTooltip />
-              <Line type="monotone" dataKey="leads" stroke="#E53935" strokeWidth={2} dot={{ r: 3 }} />
+              <Line type="monotone" dataKey="leads" stroke="var(--primary)" strokeWidth={2} dot={{ r: 3 }} />
             </LineChart>
           </ResponsiveContainer>
         </ChartCard>

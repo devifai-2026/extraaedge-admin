@@ -19,6 +19,10 @@ const ROLE_LABEL = {
   admin: 'the administrator',
 };
 
+// Older than this and it is more likely a wrong date than late paperwork.
+const OLD_AFTER_DAYS = 7;
+const daysAgo = (day) => Math.floor((Date.now() - new Date(`${day}T00:00:00`).getTime()) / 86400000);
+
 const toneFor = (s) => (s === 'approved' ? 'success' : s === 'declined' ? 'danger' : s === 'cancelled' ? 'neutral' : 'info');
 const d = (v) => (v ? String(v).slice(0, 10).split('-').reverse().join('/') : '—');
 
@@ -60,7 +64,9 @@ export default function MyLeave() {
   const selectedType = types.find((t) => t.id === form.leave_type_id);
   const cost = useMemo(() => spanDays(form.from_date, form.to_date, form.half_day), [form]);
   const bal = balances.find((b) => b.leave_type_id === form.leave_type_id);
-  const short = bal && cost > Number(bal.available_days);
+  // The server refuses paid leave beyond the balance, so the form does too.
+  const short = !!bal && !!selectedType?.is_paid && Number(bal.annual_quota_days) > 0 && cost > Number(bal.available_days);
+  const old = form.from_date && daysAgo(form.from_date) > OLD_AFTER_DAYS;
 
   const submit = async () => {
     setSaving(true);
@@ -70,7 +76,7 @@ export default function MyLeave() {
         from_date: form.from_date,
         to_date: form.to_date,
         ...(form.half_day ? { half_day: form.half_day } : {}),
-        ...(form.reason ? { reason: form.reason } : {}),
+        reason: form.reason.trim(),
       });
       setOpen(false);
       setForm({ leave_type_id: '', from_date: '', to_date: '', half_day: '', reason: '' });
@@ -205,8 +211,8 @@ export default function MyLeave() {
             </Field>
           )}
 
-          <Field label="Reason" full>
-            <TextField size="small" fullWidth multiline minRows={2} value={form.reason}
+          <Field label="Reason (required)" full>
+            <TextField size="small" fullWidth required multiline minRows={2} value={form.reason}
               onChange={(e) => setForm((f) => ({ ...f, reason: e.target.value }))} />
           </Field>
 
@@ -214,7 +220,13 @@ export default function MyLeave() {
             <div style={{ marginTop: 8, fontSize: 13, color: short ? '#b91c1c' : '#475569' }}>
               This request costs <strong>{cost}</strong> day{cost === 1 ? '' : 's'}
               {bal ? ` · ${Number(bal.available_days)} available` : ''}
-              {short ? ' — more than your balance. It may be approved as loss of pay.' : ''}
+              {short ? '. That is more than you have. Shorten it, or choose an unpaid leave type.' : ''}
+              {cost > 1 && <div style={{ color: '#64748b' }}>Every day from start to end counts, weekends too.</div>}
+            </div>
+          )}
+          {old && (
+            <div style={{ marginTop: 8, fontSize: 13, color: '#92400e' }}>
+              This leave starts {daysAgo(form.from_date)} days ago. Check the date before you submit.
             </div>
           )}
           {form.from_date && form.to_date && cost === 0 && (
@@ -225,8 +237,8 @@ export default function MyLeave() {
         </DialogContent>
         <DialogActions>
           <Btn variant="ghost" onClick={() => setOpen(false)}>Cancel</Btn>
-          <Btn disabled={saving || !form.leave_type_id || cost <= 0} onClick={submit}>
-            {saving ? 'Submitting…' : 'Submit request'}
+          <Btn disabled={saving || !form.leave_type_id || cost <= 0 || short || !form.reason.trim()} onClick={submit}>
+            {saving ? 'Submitting…' : old ? 'Submit anyway' : 'Submit request'}
           </Btn>
         </DialogActions>
       </Dialog>

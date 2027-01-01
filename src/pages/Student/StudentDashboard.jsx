@@ -32,7 +32,7 @@ export default function StudentDashboard() {
   }, []);
   const markAll = async () => { try { await studentApi.markAllNotifRead(); loadNotifs(); } catch { /* ignore */ } };
 
-  const accent = studentAuth.getTenant()?.brand_primary_color || 'var(--lms-accent, #E53935)';
+  const accent = studentAuth.getTenant()?.brand_primary_color || 'var(--lms-accent, #2F5D9B)';
 
   if (err) return <div style={{ marginTop: 24, ...alertErr }}>{err}</div>;
   if (!d) return <div style={{ padding: '80px 0', textAlign: 'center', color: '#94a3b8' }}>Loading your dashboard…</div>;

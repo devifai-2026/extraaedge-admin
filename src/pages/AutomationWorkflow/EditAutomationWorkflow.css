@@ -42,7 +42,7 @@
 }
 
 .edit-label .req {
-  color: var(--primary, #e53935);
+  color: var(--primary, #2F5D9B);
   margin-left: 2px;
 }
 
@@ -75,7 +75,7 @@
 }
 
 .edit-step-card.active {
-  border: 2px solid var(--primary, #e53935);
+  border: 2px solid var(--primary, #2F5D9B);
 }
 
 .edit-step-header {
@@ -112,7 +112,7 @@
 }
 
 .edit-step-count {
-  background: var(--primary, #e53935);
+  background: var(--primary, #2F5D9B);
   color: #fff;
   font-size: 11px;
   font-weight: 600;
@@ -203,7 +203,7 @@
 
 .edit-subgroup-btn {
   text-transform: none !important;
-  color: var(--primary, #e53935) !important;
+  color: var(--primary, #2F5D9B) !important;
   font-weight: 500 !important;
   margin-top: 14px !important;
   padding-left: 0 !important;
@@ -216,7 +216,7 @@
 
 .edit-new-condition-btn {
   text-transform: none !important;
-  background-color: var(--primary, #e53935) !important;
+  background-color: var(--primary, #2F5D9B) !important;
   color: #fff !important;
   border-radius: 4px !important;
   padding: 8px 18px !important;
@@ -224,7 +224,7 @@
 }
 
 .edit-new-condition-btn:hover {
-  background-color: var(--primary-dark, #c62828) !important;
+  background-color: var(--primary-dark, #244A7D) !important;
 }
 
 .edit-automation-footer {
@@ -246,11 +246,11 @@
 .edit-save-btn {
   text-transform: none !important;
   border-radius: 6px !important;
-  background-color: var(--primary, #e53935) !important;
+  background-color: var(--primary, #2F5D9B) !important;
   color: #fff !important;
   min-width: 96px !important;
 }
 
 .edit-save-btn:hover {
-  background-color: var(--primary-dark, #c62828) !important;
+  background-color: var(--primary-dark, #244A7D) !important;
 }

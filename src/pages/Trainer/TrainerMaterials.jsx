@@ -119,13 +119,13 @@ export default function TrainerMaterials() {
               {kind === 'link' ? (
                 <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
                   <TextField size="small" label="Link URL" placeholder="https://…" value={form.url} onChange={(e) => setForm((s) => ({ ...s, url: e.target.value }))} sx={{ flex: 1, minWidth: 240 }} />
-                  <Button variant="contained" onClick={addLink} disabled={busy} sx={{ textTransform: 'none', bgcolor: '#E53935' }}>Add link</Button>
+                  <Button variant="contained" onClick={addLink} disabled={busy} sx={{ textTransform: 'none', bgcolor: 'var(--primary)' }}>Add link</Button>
                 </Box>
               ) : (
                 <Box>
                   <input ref={fileRef} type="file" hidden onChange={onPickFile} />
                   <Button variant="contained" startIcon={busy ? <CircularProgress size={16} color="inherit" /> : <UploadFileIcon />} disabled={busy}
-                    onClick={() => fileRef.current?.click()} sx={{ textTransform: 'none', bgcolor: '#E53935', '&:hover': { bgcolor: '#c62828' } }}>
+                    onClick={() => fileRef.current?.click()} sx={{ textTransform: 'none', bgcolor: 'var(--primary)', '&:hover': { bgcolor: 'var(--primary-dark)' } }}>
                     {busy ? `Uploading… ${pct}%` : 'Choose file & upload'}
                   </Button>
                   {busy && <LinearProgress variant="determinate" value={pct} sx={{ mt: 1.5, borderRadius: 1 }} />}

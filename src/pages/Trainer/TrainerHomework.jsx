@@ -32,7 +32,7 @@ export default function TrainerHomework() {
         right={(
           <>
             <CoursePicker allowAll={false} width={240} />
-            {programId && <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreateOpen(true)} sx={{ textTransform: 'none', bgcolor: '#E53935' }}>New homework</Button>}
+            {programId && <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreateOpen(true)} sx={{ textTransform: 'none', bgcolor: 'var(--primary)' }}>New homework</Button>}
           </>
         )}
       />
@@ -105,7 +105,7 @@ function CreateDialog({ programId, onClose, onDone, onError }) {
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose} sx={{ textTransform: 'none' }}>Cancel</Button>
-        <Button variant="contained" onClick={submit} disabled={busy} sx={{ textTransform: 'none', bgcolor: '#E53935' }}>Create</Button>
+        <Button variant="contained" onClick={submit} disabled={busy} sx={{ textTransform: 'none', bgcolor: 'var(--primary)' }}>Create</Button>
       </DialogActions>
     </Dialog>
   );

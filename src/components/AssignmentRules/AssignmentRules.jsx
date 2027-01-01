@@ -11,6 +11,7 @@
 //   specific_user     — every lead matching the condition goes to one named user.
 //   team_round_robin  — round-robin within a single team.
 import { useEffect, useMemo, useState } from 'react';
+import { ask, say } from '../../lib/ask';
 import {
   Box, Typography, Button, Chip, IconButton, Switch, Tooltip,
   Dialog, DialogTitle, DialogContent, DialogActions, TextField, MenuItem,
@@ -59,7 +60,7 @@ const STRATEGY_INFO = {
     short: 'Always the same person',
     description: 'Every matching lead goes to exactly one user. Pair with a condition (e.g. high lead_score, or VIP source) to send hot leads to your best closer.',
     example: 'Source = "Referral" + program "Premium" → always Cara (senior counsellor).',
-    color: '#E53935',
+    color: 'var(--primary)',
   },
   team_round_robin: {
     label: 'Team Round Robin',
@@ -211,12 +212,12 @@ export default function AssignmentRules() {
 
   const onToggle = async (r) => {
     try { await assignmentRulesApi.update(r.id, { is_active: !r.is_active }); reload(); }
-    catch (e) { alert(e.message || 'Toggle failed'); }
+    catch (e) { say(e.message || 'Toggle failed', true); }
   };
   const onDelete = async (r) => {
-    if (!window.confirm(`Delete rule "${r.name}"?`)) return;
+    if (!await ask({ title: `Delete the rule “${r.name}”?`, yes: 'Delete', danger: true })) return;
     try { await assignmentRulesApi.delete(r.id); reload(); }
-    catch (e) { alert(e.message || 'Delete failed'); }
+    catch (e) { say(e.message || 'Delete failed', true); }
   };
 
   return (
@@ -243,7 +244,7 @@ export default function AssignmentRules() {
             variant="contained"
             startIcon={<AddIcon />}
             onClick={() => setEditing(blankRule())}
-            sx={{ background: '#E53935' }}
+            sx={{ background: 'var(--primary)' }}
           >
             New Rule
           </Button>
@@ -504,7 +505,7 @@ function RuleEditor({ open, rule, users, onClose, onSaved }) {
         </DialogContent>
         <DialogActions>
           <Button onClick={onClose} disabled={saving}>Cancel</Button>
-          <Button type="submit" variant="contained" disabled={saving} sx={{ background: '#E53935' }}>
+          <Button type="submit" variant="contained" disabled={saving} sx={{ background: 'var(--primary)' }}>
             {saving ? 'Saving…' : (isEdit ? 'Save changes' : 'Create rule')}
           </Button>
         </DialogActions>

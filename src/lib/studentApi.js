@@ -3,6 +3,7 @@
 // be confused with a staff one. Student requests carry the student JWT +
 // x-tenant-slug (the student token is not a staff access token, so the staff
 // tenant-from-JWT path doesn't apply on unauthenticated routes).
+import { errorText } from './errorText';
 import { API_BASE } from './api';
 
 const S = {
@@ -54,7 +55,7 @@ const doFetch = async (path, init = {}) => {
   let data = null;
   if (text) { try { data = JSON.parse(text); } catch { data = text; } }
   if (!res.ok) {
-    const msg = data?.error?.message || data?.message || res.statusText || 'Request failed';
+    const msg = errorText(data, res.statusText);
     throw new StudentApiError(msg, res.status, data);
   }
   return data;

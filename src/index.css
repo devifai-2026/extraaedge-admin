@@ -1,8 +1,8 @@
 :root {
   /* Global Color Theme - Keep in sync with theme/colors.js */
-  --primary: #E53935;
-  --primary-dark: #C62828;
-  --primary-light: #FFEBEE;
+  --primary: #2F5D9B;
+  --primary-dark: #244A7D;
+  --primary-light: #E8EFF8;
 
   --black: #000000;
   --white: #FFFFFF;
@@ -17,7 +17,7 @@
 
   --text-dark: #000000;
   --text-light: #FFFFFF;
-  --text-muted: #757575;
+  --text-muted: #5f6368;
   --text-secondary: #666666;
 
   --success: #2E7D32;
@@ -117,12 +117,12 @@ code {
    row settles exactly where it already was. outline (not border) keeps it from
    resizing the card or table row. Global because more than one page uses it. */
 @keyframes lead-highlight-flash {
-  0%   { outline-color: rgba(198, 40, 40, 0.95); background-color: rgba(198, 40, 40, 0.10); }
-  70%  { outline-color: rgba(198, 40, 40, 0.85); background-color: rgba(198, 40, 40, 0.06); }
-  100% { outline-color: rgba(198, 40, 40, 0);    background-color: transparent; }
+  0%   { outline-color: color-mix(in srgb, var(--primary) 95%, transparent); background-color: color-mix(in srgb, var(--primary) 10%, transparent); }
+  70%  { outline-color: color-mix(in srgb, var(--primary) 85%, transparent); background-color: color-mix(in srgb, var(--primary) 6%, transparent); }
+  100% { outline-color: color-mix(in srgb, var(--primary) 0%, transparent);    background-color: transparent; }
 }
 .lead-highlight-flash {
-  outline: 2px solid rgba(198, 40, 40, 0.95);
+  outline: 2px solid color-mix(in srgb, var(--primary) 95%, transparent);
   outline-offset: -2px;
   border-radius: 8px;
   animation: lead-highlight-flash 3s ease-out forwards;

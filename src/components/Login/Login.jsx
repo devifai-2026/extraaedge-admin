@@ -9,9 +9,9 @@ import cfLogo from '../../assets/brand/cf_logo.png'
 
 function Login() {
   const [currentSlide, setCurrentSlide] = useState(0)
-  const [email, setEmail] = useState('admin@demo.local')
-  const [password, setPassword] = useState('ChangeMe123!')
-  const [tenantSlug, setTenantSlug] = useState('demo')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [tenantSlug, setTenantSlug] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   // Passwordless sign-in state. `passwordUi` is answered by the server per
@@ -228,7 +228,9 @@ function Login() {
                 id="tenant_slug"
                 value={tenantSlug}
                 onChange={(e) => setTenantSlug(e.target.value)}
-                placeholder="demo"
+                placeholder="your-institute"
+                autoCapitalize="none"
+                required
                 style={{ borderColor: colors.borderGrey, backgroundColor: colors.inputGrey, color: colors.textDark }}
               />
             </div>
@@ -338,36 +340,6 @@ function Login() {
                 : (passwordUi ? 'Login' : stage === 'otp' ? 'Verify & Login' : 'Send OTP on WhatsApp')}
             </button>
           </form>
-
-          {/* Pre-filled demo credentials. Rendered only on the demo tenant —
-              it was previously on every institute's login page, publishing
-              working logins to anyone who opened the site. */}
-          {passwordUi && (
-          <div style={{ marginTop: 16, padding: 12, background: '#fffbe6', border: '1px solid #fde68a', borderRadius: 6, fontSize: 12, color: '#78350f' }}>
-            <div style={{ fontWeight: 600, marginBottom: 6 }}>Demo credentials — tenant: <code>demo</code></div>
-            <div style={{ display: 'grid', gap: 4 }}>
-              <button type="button" onClick={() => { setEmail('admin@demo.local'); setPassword('ChangeMe123!'); setTenantSlug('demo'); }}
-                style={{ background: '#fff', border: '1px solid #fde68a', borderRadius: 4, padding: 6, textAlign: 'left', cursor: 'pointer', color: '#78350f' }}>
-                <b>Super Admin:</b> admin@demo.local
-              </button>
-              <button type="button" onClick={() => { setEmail('manager@demo.local'); setPassword('ChangeMe123!'); setTenantSlug('demo'); }}
-                style={{ background: '#fff', border: '1px solid #fde68a', borderRadius: 4, padding: 6, textAlign: 'left', cursor: 'pointer', color: '#78350f' }}>
-                <b>Sales Manager:</b> manager@demo.local
-              </button>
-              <button type="button" onClick={() => { setEmail('counsellor@demo.local'); setPassword('ChangeMe123!'); setTenantSlug('demo'); }}
-                style={{ background: '#fff', border: '1px solid #fde68a', borderRadius: 4, padding: 6, textAlign: 'left', cursor: 'pointer', color: '#78350f' }}>
-                <b>Counsellor:</b> counsellor@demo.local
-              </button>
-              <button type="button" onClick={() => { setEmail('accounts@demo.local'); setPassword('ChangeMe123!'); setTenantSlug('demo'); }}
-                style={{ background: '#fff', border: '1px solid #fde68a', borderRadius: 4, padding: 6, textAlign: 'left', cursor: 'pointer', color: '#78350f' }}>
-                <b>Accounts:</b> accounts@demo.local
-              </button>
-            </div>
-            <div style={{ marginTop: 6, fontSize: 11 }}>All passwords: <code>ChangeMe123!</code> · Click a role above to autofill.</div>
-            <div style={{ marginTop: 4, fontSize: 11 }}>Student portal: <a href="/student/login" style={{ color: '#2563eb', wordBreak: 'break-all' }}>{`${window.location.origin}/student/login`}</a></div>
-            <div style={{ marginTop: 4, fontSize: 11 }}>Product Owner: <a href="http://localhost:5174" style={{ color: '#2563eb' }}>localhost:5174</a></div>
-          </div>
-          )}
         </div>
       </div>
     </div>

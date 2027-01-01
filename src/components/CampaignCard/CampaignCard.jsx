@@ -371,7 +371,7 @@ const BulkCampaignCard = ({ item, onChanged, canManage = false, canDelete = fals
           <Button
             variant="contained"
             onClick={handleDelete}
-            sx={{ textTransform: "none", backgroundColor: colors.error, "&:hover": { backgroundColor: colors.primaryDark } }}
+            sx={{ textTransform: "none", backgroundColor: colors.error, "&:hover": { backgroundColor: "#8E1C1C" } }}
           >
             Delete
           </Button>

@@ -64,15 +64,16 @@ function FeedbackPopup() {
 
         <div style={S.stars}>
           {[1, 2, 3, 4, 5].map((n) => (
-            <span
+            <button
               key={n}
-              role="button"
+              type="button"
+              aria-pressed={rating === n}
               aria-label={`${n} star${n > 1 ? 's' : ''}`}
               onMouseEnter={() => setHover(n)}
               onMouseLeave={() => setHover(0)}
               onClick={() => { setRating(n); setError(''); }}
               style={{ ...S.star, color: (hover || rating) >= n ? '#F5B301' : '#D0D5DD' }}
-            >★</span>
+            >★</button>
           ))}
         </div>
 
@@ -115,7 +116,7 @@ const S = {
   title: { margin: '0 0 6px', fontSize: 20, fontWeight: 700, color: '#101828', textAlign: 'center' },
   subtitle: { margin: '0 0 18px', fontSize: 14, color: '#667085', textAlign: 'center' },
   stars: { display: 'flex', gap: 8, justifyContent: 'center', marginBottom: 18 },
-  star: { fontSize: 38, cursor: 'pointer', transition: 'color .12s', userSelect: 'none' },
+  star: { border: 0, background: 'none', padding: 0, lineHeight: 1.1, fontSize: 38, cursor: 'pointer', transition: 'color .12s', userSelect: 'none' },
   textarea: {
     width: '100%', boxSizing: 'border-box', borderRadius: 10, border: '1px solid #D0D5DD',
     padding: '10px 12px', fontSize: 14, resize: 'vertical', outline: 'none', fontFamily: 'inherit',

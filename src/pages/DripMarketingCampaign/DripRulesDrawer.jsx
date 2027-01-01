@@ -1,4 +1,5 @@
 import React from "react";
+import { ask } from '../../lib/ask';
 import {
     Drawer,
     IconButton,
@@ -92,7 +93,7 @@ export default function DripRulesDrawer({
     );
 
     const handleDeleteStep = async (rule) => {
-        if (!window.confirm(`Delete step ${rule.step_order}?`)) return;
+        if (!await ask({ title: `Delete step ${rule.step_order}?`, yes: 'Delete', danger: true })) return;
         try {
             await campaignsDripApi.deleteRule(dripId, rule.id);
             onToast?.("Step deleted");

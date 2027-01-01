@@ -68,7 +68,7 @@ export default function SudoLanding() {
             <button
               onClick={() => navigate('/', { replace: true })}
               style={{
-                background: '#E53935', color: '#fff', border: 'none',
+                background: 'var(--primary)', color: '#fff', border: 'none',
                 padding: '9px 16px', borderRadius: 6, cursor: 'pointer', fontSize: 14,
               }}
             >

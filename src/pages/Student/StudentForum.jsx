@@ -74,6 +74,6 @@ export default function StudentForum() {
 
 const inp = { width: '100%', boxSizing: 'border-box', padding: '10px 12px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: 14, marginBottom: 8, fontFamily: 'inherit' };
 const chip = { border: '1px solid #cbd5e1', background: '#f8fafc', borderRadius: 999, padding: '4px 12px', fontSize: 12, cursor: 'pointer', color: '#475569' };
-const chipOn = { background: '#E53935', color: '#fff', borderColor: '#E53935' };
-const btn = { background: '#E53935', color: '#fff', border: 'none', borderRadius: 8, padding: '9px 18px', fontSize: 14, fontWeight: 600, cursor: 'pointer' };
+const chipOn = { background: 'var(--lms-accent, #2F5D9B)', color: '#fff', borderColor: 'var(--lms-accent, #2F5D9B)' };
+const btn = { background: 'var(--lms-accent, #2F5D9B)', color: '#fff', border: 'none', borderRadius: 8, padding: '9px 18px', fontSize: 14, fontWeight: 600, cursor: 'pointer' };
 const toastBox = { position: 'fixed', bottom: 20, left: '50%', transform: 'translateX(-50%)', background: '#0f172a', color: '#fff', padding: '10px 18px', borderRadius: 8, fontSize: 13, cursor: 'pointer', zIndex: 50 };

@@ -28,7 +28,7 @@ export default function StudentRecordings() {
             {rows.map((r) => (
               <Card key={r.id} pad={16}>
                 <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
-                  <span style={{ width: 42, height: 42, borderRadius: 11, background: 'color-mix(in srgb, var(--lms-accent,#E53935) 12%, transparent)', color: 'var(--lms-accent,#E53935)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><PlayIcon /></span>
+                  <span style={{ width: 42, height: 42, borderRadius: 11, background: 'color-mix(in srgb, var(--lms-accent,#2F5D9B) 12%, transparent)', color: 'var(--lms-accent,#2F5D9B)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><PlayIcon /></span>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontWeight: 700, color: '#0f172a', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.class_title}</div>
                     <div style={{ fontSize: 12, color: '#94a3b8', marginBottom: 10 }}>{r.module_name ? `${r.module_name} · ` : ''}{fmt(r.starts_at)}</div>

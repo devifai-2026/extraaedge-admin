@@ -1,6 +1,6 @@
 // One class: start it, teach it, take the register, and wrap it up.
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Btn, Check, DataTable, Drawer, Empty, Loaded, More, Note, Page, Panel, Seg, Tag } from '../../components/TrainerKit';
 import { classState, fmtAgo, fmtDay, fmtTime, plural, toast, uploadFile, useAction, useLoad } from '../../components/TrainerKit/util';
 import { auth } from '../../lib/api';
@@ -66,6 +66,7 @@ function Recordings({ cls, rows, reload, mayAdd }) {
 export default function ClassPage() {
   const { classId } = useParams();
   const navigate = useNavigate();
+  const cameFrom = useLocation().state?.back;
   const [params, setParams] = useSearchParams();
   const q = useLoad(() => crmApi.klass(classId), [classId]);
   const asked = useLoad(() => classesApi.questionAnalytics(classId), [classId]);
@@ -93,11 +94,11 @@ export default function ClassPage() {
   const here = d.attendance.filter((s) => s.status === 'present').length;
   const mark = (s, status) => run(() => classesApi.editAttendance(c.id, { student_id: s.student_id, status })).then((r) => r && reload());
   const mayChange = pending || ['super_admin', 'head_trainer'].includes(role);
-  const cancel = () => ask({ title: `Cancel ${c.title}?`, text: d.batches.length > 1 ? `It is cancelled for ${d.batches.map((b) => b.batch_name).join(' and ')}. Students are told.` : 'Students are told and it leaves the calendar.', yes: 'Cancel class', danger: true, run: () => run(() => classesApi.remove(c.id), 'Class cancelled').then((r) => r && navigate(`/trainer/batches/${c.batch_id}?tab=schedule`)) });
+  const cancel = () => ask({ title: `Cancel ${c.title}?`, text: d.batches.length > 1 ? `It is cancelled for ${d.batches.map((b) => b.batch_name).join(' and ')}. Students are told the reason.` : 'Students are told the reason and it leaves the calendar.', reason: 'Reason', yes: 'Cancel class', danger: true, run: (reason) => run(() => classesApi.cancel(c.id, reason), 'Class cancelled').then((r) => r && navigate(cameFrom?.to || `/trainer/batches/${c.batch_id}?tab=schedule`)) });
   const shared = d.batches.length > 1;
   const early = pending && !viewer && !c.started_at;
   const apart = (b) => ask({ title: `Take ${b.batch_name} out?`, text: `${b.batch_name} keeps this class on its own calendar as a separate class.`, yes: 'Take out', run: () => run(() => crmApi.removeClassBatch(c.id, b.batch_id), `${b.batch_name} is separate now`).then((r) => r && reload()) });
-  const close = () => { setOpen(null); if (params.get('wrap')) setParams({}, { replace: true }); };
+  const close = () => { setOpen(null); if (params.get('wrap')) setParams({}, { replace: true, state: cameFrom && { back: cameFrom } }); };
   const cols = [
     { key: 'name', label: 'Student', render: (s) => <><b>{s.name}</b>{s.reason && <div className="tk-mute tk-small">{s.reason}</div>}</> },
     ...(shared ? [{ key: 'batch_name', label: 'Batch' }] : []),
@@ -108,7 +109,7 @@ export default function ClassPage() {
   ];
   const shown = answer && (asked.data || []).find((x) => x.id === answer);
   return (
-    <Page back={{ to: `/trainer/batches/${c.batch_id}`, label: c.batch_name }} title={<>{c.title} <Tag tone={tone}>{state}</Tag></>}
+    <Page back={cameFrom || { to: `/trainer/batches/${c.batch_id}`, label: c.batch_name }} title={<>{c.title} <Tag tone={tone}>{state}</Tag></>}
       sub={[`${fmtDay(c.starts_at)}, ${fmtTime(c.starts_at)} to ${fmtTime(c.ends_at)}`, c.program_name, c.module_name, c.trainer_name || 'No trainer', c.mode === 'offline' ? 'In person' : 'Online'].filter(Boolean).join(' · ')}
       actions={(
         <>

@@ -151,7 +151,7 @@ export default function StudentLayout() {
 
   if (!studentAuth.isAuthed()) return <Navigate to="/student/login" replace />;
   const student = studentAuth.getStudent();
-  const accent = tenant?.brand_primary_color || '#E53935';
+  const accent = tenant?.brand_primary_color || '#2F5D9B';
   const logo = tenant?.logo_url ? resolveAssetUrl(tenant.logo_url) : null;
   const logout = () => { disconnectStudentSocket(); studentAuth.clear(); navigate('/student/login', { replace: true }); };
 

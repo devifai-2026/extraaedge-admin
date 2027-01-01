@@ -10,6 +10,9 @@ import { ClassLine, ClassTag, DoubtDrawer, DoubtsDrawer, RiskTags, StartButton }
 import ScheduleDrawer from './ScheduleDrawer';
 import StudentDrawer from './StudentDrawer';
 
+// Back from a class opened here returns here.
+const HOME = { back: { to: '/trainer/home', label: 'Home' } };
+
 const NextClass = ({ c, reload, onSchedule }) => (!c ? (
   <div className="tk-next"><div className="tk-grow"><h2>No upcoming class</h2><div className="m">Schedule one, or create a batch to fill the calendar.</div></div><Btn kind="primary" onClick={onSchedule}>Schedule class</Btn></div>
 ) : (
@@ -20,7 +23,7 @@ const NextClass = ({ c, reload, onSchedule }) => (!c ? (
       <div className="m">{[c.batch_name, c.program_name, plural(c.student_count, 'student'), c.trainer_name || 'No trainer'].join(' · ')}</div>
     </div>
     {c.mode === 'online' && !c.meeting_url && <Link to={`/trainer/batches/${c.batch_id}?edit=1`} className="m">Add the meeting link</Link>}
-    <Link className="tk-btn" to={`/trainer/class/${c.id}`}>Open class</Link>
+    <Link className="tk-btn" to={`/trainer/class/${c.id}`} state={HOME}>Open class</Link>
     <StartButton cls={c} onDone={reload} />
   </div>
 ));
@@ -33,7 +36,7 @@ const Todo = ({ d, onDoubt, onExtend, navigate }) => {
     <Panel title="To do" count={n} hot>
       {!n ? <Empty title="All caught up" text="Nothing is waiting for you." /> : (
         <ul className="tk-list tk-scroll">
-          {d.wrap_up.map((c) => <Item key={c.id} title={c.title} sub={`${c.batch_name}, ${fmtWhen(c.starts_at)}`} action={view ? 'Open' : 'Wrap up'} onClick={() => navigate(`/trainer/class/${c.id}${view ? '' : '?wrap=1'}`)} />)}
+          {d.wrap_up.map((c) => <Item key={c.id} title={c.title} sub={`${c.batch_name}, ${fmtWhen(c.starts_at)}`} action={view ? 'Open' : 'Wrap up'} onClick={() => navigate(`/trainer/class/${c.id}${view ? '' : '?wrap=1'}`, { state: HOME })} />)}
           {d.overdue_modules.map((m) => <Item key={`${m.batch_id}${m.module_id}`} title={`${m.module_name || m.name} is ${plural(m.days_late, 'day')} late`} sub={`${m.batch_name}, was due ${fmtDate(m.end_date)}`} action="Extend" onClick={() => onExtend(m)} />)}
           {d.marking.map((m) => <Item key={m.id} title={m.title} sub={`${m.to_mark} to mark, waiting since ${fmtAgo(m.waiting_since)}`} action={view ? 'Open' : 'Mark'} onClick={() => navigate(`/trainer/assignments/${m.kind}/${m.id}`)} />)}
           {d.doubts.map((t) => <Item key={t.id} title={t.title} sub={`Doubt from ${t.student_name}, ${fmtAgo(t.created_at)}`} action={view ? 'Open' : 'Reply'} onClick={() => onDoubt(t)} />)}

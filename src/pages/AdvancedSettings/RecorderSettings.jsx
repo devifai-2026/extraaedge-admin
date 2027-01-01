@@ -88,7 +88,7 @@ export default function RecorderSettings() {
               <Button
                 variant="contained" disableElevation disabled={busy} onClick={save}
                 startIcon={busy ? <CircularProgress size={16} color="inherit" /> : null}
-                sx={{ bgcolor: '#E53935', '&:hover': { bgcolor: '#c62828' }, textTransform: 'none' }}
+                sx={{ bgcolor: 'var(--primary)', '&:hover': { bgcolor: 'var(--primary-dark)' }, textTransform: 'none' }}
               >
                 {busy ? 'Saving…' : 'Save recorder settings'}
               </Button>

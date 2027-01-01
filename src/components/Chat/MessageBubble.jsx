@@ -1,10 +1,17 @@
 import { useEffect, useState } from 'react';
 import Avatar from './Avatar';
 import LeadChip from './LeadChip';
+import RecordCard from './RecordCard';
 import { messageMediaUrl, fmtTime } from './chatMedia';
-import { IconEdit, IconTrash, IconReply } from './icons';
+import { REACTIONS, fmtSize, lineFor } from './kinds';
+import { say } from '../../lib/ask';
+import useEscape from '../../lib/useEscape';
+import { IconEdit, IconTrash, IconReply, IconForward, IconFile, IconSmile, IconTick, IconTicks } from './icons';
 
 const WINDOW_MS = 60 * 60 * 1000;
+const TICK = { sent: ['Sent', IconTick], delivered: ['Delivered', IconTicks], read: ['Read', IconTicks] };
+const isLate = (at) => Date.now() - new Date(at).getTime() > WINDOW_MS;
+const LATE = 'You can do this for 1 hour after sending';
 
 // Render @mentions (e.g. "@Abhijeet Salgar") bold. Names may contain spaces, so
 // we match "@" + 1–3 capitalised words. Everything else is plain text.
@@ -29,31 +36,39 @@ const isEmojiOnly = (b) => {
 // One message. `mine` toggles side + color. In a group, the sender's avatar sits
 // in the left gutter and the name shows once per run (on the first bubble). The
 // tail (rounded-corner notch), trailing time and "Seen by" row appear only on
-// the LAST bubble of a run (`tailEnd`). Edit/delete appear on hover, and ONLY
-// within the 1-hour window for my own messages — the same rule the server
-// enforces. A deleted message renders as a neutral placeholder; nothing reveals
+// the LAST bubble of a run (`tailEnd`). The actions appear on hover, on keyboard
+// focus and on tap. Edit/delete are for my own messages and switch off after an
+// hour — the same rule the server enforces — but stay in view, saying why. A deleted message renders as a neutral placeholder; nothing reveals
 // the row still exists.
-export default function MessageBubble({ msg, mine, grouped, tailEnd = true, showSender, onEdit, onDelete, onReply, onJumpTo, onLeadNavigate, readOnly }) {
+export default function MessageBubble({ msg, mine, grouped, tailEnd = true, showSender, onEdit, onDelete, onReply, onJumpTo, onLeadNavigate, onReact, onForward, myId, tick, readOnly }) {
   const [mediaUrl, setMediaUrl] = useState(null);
   const [lightbox, setLightbox] = useState(false);
+  const [picking, setPicking] = useState(false);
+  useEscape(() => setLightbox(false), lightbox);
+  useEscape(() => setPicking(false), picking);
 
   useEffect(() => {
     let alive = true;
     // In the read-only peek the viewer isn't a conversation member, so the
     // members-only media endpoint would 403 — don't attempt it there.
-    if (!readOnly && (msg.kind === 'image' || msg.kind === 'voice') && !msg.deleted) {
+    if (!readOnly && ['image', 'voice', 'video'].includes(msg.kind) && !msg.deleted) {
       messageMediaUrl(msg.id).then((u) => { if (alive) setMediaUrl(u); });
     }
     return () => { alive = false; };
   }, [msg.id, msg.kind, msg.deleted, readOnly]);
 
-  const editable = !readOnly && mine && !msg.deleted && msg.kind === 'text'
-    && (Date.now() - new Date(msg.created_at).getTime() <= WINDOW_MS);
-  const deletable = !readOnly && mine && !msg.deleted
-    && (Date.now() - new Date(msg.created_at).getTime() <= WINDOW_MS);
-
   const deleted = msg.deleted || msg.kind === 'deleted';
-  const replyable = !readOnly && !deleted && typeof onReply === 'function';
+  const acts = !readOnly && !deleted && typeof onReply === 'function';
+  const late = isLate(msg.created_at);
+  const groups = [...new Set((msg.reactions ?? []).map((r) => r.emoji))].map((emoji) => ({ emoji, by: msg.reactions.filter((r) => r.emoji === emoji) }));
+  const [tickLabel, TickIcon] = TICK[tick] ?? [];
+  // Asked for on click: a link works for an hour only.
+  const openFile = async () => {
+    const url = await messageMediaUrl(msg.id);
+    if (!url) { say('The file could not be opened. Try again.', true); return; }
+    const a = Object.assign(document.createElement('a'), { href: url, target: '_blank', rel: 'noopener' });
+    a.click();
+  };
   const emojiOnly = !deleted && msg.kind === 'text' && isEmojiOnly(msg.body) && !msg.reply_to;
   // Name shows only in groups (a DM's sender is obvious from the header).
   const showName = showSender && !mine && !grouped;
@@ -69,7 +84,7 @@ export default function MessageBubble({ msg, mine, grouped, tailEnd = true, show
   ].filter(Boolean).join(' ');
 
   return (
-    <div className={rowClass} data-mid={msg.id}>
+    <div className={rowClass} data-mid={msg.id} onMouseLeave={() => setPicking(false)}>
       {!mine && (
         <div className="chat-msg-gutter">
           {showAvatar ? <Avatar name={msg.sender_name} r2Key={msg.sender_avatar_r2_key} size="sm" /> : null}
@@ -81,7 +96,8 @@ export default function MessageBubble({ msg, mine, grouped, tailEnd = true, show
         {deleted ? (
           <div className="chat-bubble is-deleted">This message was deleted</div>
         ) : (
-          <div className={`chat-bubble ${msg.kind === 'text' ? '' : 'has-block'} ${emojiOnly ? 'emoji-only' : ''}`}>
+          <div className={`chat-bubble ${msg.kind === 'text' ? '' : 'has-block'} ${emojiOnly ? 'emoji-only' : ''}`} tabIndex={acts ? 0 : undefined}>
+            {msg.forwarded && <span className="chat-forwarded"><IconForward />Forwarded</span>}
             {msg.reply_to && (
               <button
                 type="button"
@@ -102,21 +118,47 @@ export default function MessageBubble({ msg, mine, grouped, tailEnd = true, show
                 {mediaUrl ? <audio controls src={mediaUrl} preload="metadata" /> : <span style={{ opacity: .6 }}>{readOnly ? '🎤 Voice message' : 'Loading voice…'}</span>}
               </div>
             )}
+            {msg.kind === 'video' && (mediaUrl
+              ? <video className="chat-img" controls preload="metadata" src={mediaUrl} aria-label={msg.media_meta?.name || 'Video'} />
+              : <span style={{ opacity: .6 }}>{readOnly ? lineFor(msg) : 'Loading video…'}</span>)}
+            {msg.kind === 'file' && (
+              <button type="button" className="chat-file" onClick={openFile} disabled={readOnly} title={readOnly ? undefined : 'Open this file'}>
+                <IconFile />
+                <span><b>{msg.media_meta?.name || 'File'}</b><small>{[(msg.media_meta?.name || '').split('.').slice(1).pop()?.toUpperCase(), fmtSize(msg.media_meta?.size)].filter(Boolean).join(' · ')}</small></span>
+              </button>
+            )}
+            {['student', 'batch', 'class'].includes(msg.kind) && <RecordCard msg={msg} readOnly={readOnly} />}
             {msg.kind === 'lead' && <LeadChip leadId={msg.shared_lead_id} onNavigate={onLeadNavigate} />}
             {!emojiOnly && (
               <span className="chat-bubble-meta">
                 {msg.edited_at && <span className="chat-edited">edited ·</span>}
                 <span>{fmtTime(msg.created_at)}</span>
+                {TickIcon && <span className={`chat-tick is-${tick}`} role="img" aria-label={tickLabel} title={tickLabel}><TickIcon /></span>}
               </span>
             )}
           </div>
         )}
 
-        {(replyable || editable || deletable) && (
+        {groups.length > 0 && (
+          <div className="chat-reactions">
+            {groups.map(({ emoji, by }) => (
+              <button key={emoji} type="button" className={by.some((r) => r.user_id === myId) ? 'is-mine' : ''} disabled={!acts} title={by.map((r) => r.name).join(', ')}
+                aria-label={`${emoji} ${by.map((r) => r.name).join(', ')}`} onClick={() => onReact(msg, emoji)}>{emoji}{by.length > 1 && <span>{by.length}</span>}</button>
+            ))}
+          </div>
+        )}
+
+        {acts && (
           <div className="chat-msg-actions">
-            {replyable && <button type="button" className="chat-mini-btn" title="Reply" onClick={() => onReply(msg)}><IconReply /></button>}
-            {editable && <button type="button" className="chat-mini-btn" title="Edit" onClick={() => onEdit(msg)}><IconEdit /></button>}
-            {deletable && <button type="button" className="chat-mini-btn" title="Delete" onClick={() => onDelete(msg)}><IconTrash /></button>}
+            {picking ? REACTIONS.map((emoji) => <button key={emoji} type="button" className="chat-mini-btn" aria-label={`React ${emoji}`} onClick={() => { setPicking(false); onReact(msg, emoji); }}>{emoji}</button>) : (
+              <>
+                <button type="button" className="chat-mini-btn" title="React" aria-label="React" onClick={() => setPicking(true)}><IconSmile /></button>
+                <button type="button" className="chat-mini-btn" title="Reply" aria-label="Reply" onClick={() => onReply(msg)}><IconReply /></button>
+                <button type="button" className="chat-mini-btn" title="Forward" aria-label="Forward" onClick={() => onForward(msg)}><IconForward /></button>
+                {mine && msg.kind === 'text' && <button type="button" className="chat-mini-btn" title={late ? LATE : 'Edit'} aria-label="Edit" aria-disabled={late} onClick={() => (isLate(msg.created_at) ? say(LATE, true) : onEdit(msg))}><IconEdit /></button>}
+                {mine && <button type="button" className="chat-mini-btn" title={late ? LATE : 'Delete'} aria-label="Delete" aria-disabled={late} onClick={() => (isLate(msg.created_at) ? say(LATE, true) : onDelete(msg))}><IconTrash /></button>}
+              </>
+            )}
           </div>
         )}
 

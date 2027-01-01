@@ -5,6 +5,7 @@
 // attendees are enrolled students, so it cannot express "interview Akanksha
 // for the Telecaller vacancy". This one can.
 import { useCallback, useEffect, useState } from 'react';
+import { ask } from '../../lib/ask';
 import {
   Box, Button, TextField, MenuItem, IconButton, Tooltip, Snackbar, Alert,
   Dialog, DialogTitle, DialogContent, DialogActions, CircularProgress, Autocomplete, Chip,
@@ -188,7 +189,7 @@ export default function HiringInterviews() {
   };
 
   const remove = async (row) => {
-    if (!window.confirm(`Delete the interview for ${row.candidate_name}?`)) return;
+    if (!await ask({ title: `Delete the interview for ${row.candidate_name}?`, yes: 'Delete', danger: true })) return;
     try {
       await hiringApi.deleteInterview(row.id);
       setToast({ severity: 'success', text: 'Interview deleted' });

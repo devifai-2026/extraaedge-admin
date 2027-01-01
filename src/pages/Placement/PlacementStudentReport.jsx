@@ -33,16 +33,16 @@ export default function PlacementStudentReport() {
     <Box sx={{ p: 3, maxWidth: 960, mx: 'auto' }}>
       <Button startIcon={<ArrowBackIcon />} onClick={() => navigate(-1)} sx={{ textTransform: 'none', mb: 1, color: '#64748b' }}>Back</Button>
       <PageHeader title={student.name} subtitle={`${student.email}${student.program_name ? ` · ${student.program_name}` : ''}`} icon={PersonIcon}
-        right={student.cv_url ? <a href={student.cv_url} target="_blank" rel="noreferrer" style={{ background: '#E53935', color: '#fff', textDecoration: 'none', borderRadius: 8, padding: '8px 14px', fontSize: 13, fontWeight: 700 }}>View CV</a> : null}
+        right={student.cv_url ? <a href={student.cv_url} target="_blank" rel="noreferrer" style={{ background: 'var(--primary)', color: '#fff', textDecoration: 'none', borderRadius: 8, padding: '8px 14px', fontSize: 13, fontWeight: 700 }}>View CV</a> : null}
       />
 
       {/* Scorecard */}
       <Card title="Scorecard" style={{ marginBottom: 16 }}>
         {!scorecard ? <EmptyState icon="📊" title="No scores yet" text="This student has no graded work yet." /> : (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 12 }}>
-            {[['Overall', sc.total], ['Attendance', sc.attendance_pct], ['Tests', sc.test_score], ['Projects', sc.project_score], ['Capstone', sc.capstone_score], ['Interview', sc.interview_score]].map(([label, v]) => (
+            {[['Marks', sc.marks_pct], ['Attendance', sc.attendance_pct], ['Tests', sc.test_score], ['Projects', sc.project_score], ['Capstone', sc.capstone_score], ['Interview', sc.interview_score]].map(([label, v]) => (
               <div key={label} style={{ textAlign: 'center', padding: 12, background: '#f8fafc', borderRadius: 10 }}>
-                <div style={{ fontSize: 24, fontWeight: 800, color: pctColor(v), letterSpacing: -0.5 }}>{v == null ? '—' : `${v}`}</div>
+                <div style={{ fontSize: 24, fontWeight: 800, color: pctColor(v), letterSpacing: -0.5 }}>{v == null ? '—' : `${v}%`}</div>
                 <div style={{ fontSize: 11, fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: 0.4, marginTop: 2 }}>{label}</div>
               </div>
             ))}

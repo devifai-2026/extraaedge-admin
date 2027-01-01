@@ -9,6 +9,7 @@
 //      pick a connected ad account + audience filter builder), and a
 //      "Sync to Facebook" action per audience.
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { ask } from '../../lib/ask';
 import {
   Button, IconButton, CircularProgress, Dialog, DialogTitle, DialogContent,
   DialogActions, TextField, Tooltip, MenuItem, Alert, Chip, Autocomplete,
@@ -472,7 +473,7 @@ export default function Remarketing() {
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm("Delete this custom audience? This does not remove it from Facebook.")) return;
+    if (!await ask({ title: 'Delete this audience?', text: 'It stays on Facebook.', yes: 'Delete', danger: true })) return;
     try {
       await remarketingApi.deleteAudience(id);
       setToast("Audience deleted.");

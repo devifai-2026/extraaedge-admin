@@ -1,6 +1,7 @@
 // Shared API client for the tenant frontend.
 // Reads VITE_API_BASE_URL, attaches JWT, refreshes once on 401, surfaces clean errors.
 import { API_URL } from './config';
+import { errorText } from './errorText';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || API_URL;
 
@@ -241,21 +242,7 @@ const doFetch = async (path, init = {}, retried = false) => {
     try { data = JSON.parse(text); } catch { data = text; }
   }
   if (!res.ok) {
-    // For validation errors the server sends `error.details: [{path, message}]`.
-    // The bare "Validation failed" top-level message isn't useful — expand the
-    // first ~3 details into a single string so the UI shows what's actually wrong.
-    const baseMsg = data?.error?.message || data?.message || res.statusText || 'Request failed';
-    const details = data?.error?.details;
-    let msg = baseMsg;
-    if (Array.isArray(details) && details.length > 0) {
-      const lines = details.slice(0, 3).map((d) => {
-        const path = Array.isArray(d?.path) ? d.path.join('.') : (d?.path || '');
-        const m = d?.message || 'Invalid value';
-        return path ? `${path}: ${m}` : m;
-      });
-      const more = details.length > 3 ? ` (+${details.length - 3} more)` : '';
-      msg = `${baseMsg} — ${lines.join('; ')}${more}`;
-    }
+    const msg = errorText(data, res.statusText);
     // Broadcast so ClockInGate (mounted once in Layout) can react instantly
     // from anywhere in the app, not just the call site that happened to hit
     // this — a stale client shouldn't be able to dodge the gate just because

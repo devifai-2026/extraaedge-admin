@@ -21,3 +21,12 @@ export const IconLead = svg(<><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2
 export const IconCheck = svg(<path d="M20 6 9 17l-5-5" />);
 export const IconSmile = svg(<><circle cx="12" cy="12" r="10" /><path d="M8 14s1.5 2 4 2 4-2 4-2" /><path d="M9 9h.01" /><path d="M15 9h.01" /></>);
 export const IconReply = svg(<><path d="M9 17l-5-5 5-5" /><path d="M4 12h11a5 5 0 0 1 5 5v2" /></>);
+
+export const IconForward = svg(<><path d="m15 17 5-5-5-5" /><path d="M4 18v-2a4 4 0 0 1 4-4h12" /></>);
+export const IconFile = svg(<><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" /></>);
+export const IconMore = svg(<><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></>);
+export const IconPin = svg(<><path d="M12 17v5" /><path d="M5 17h14l-3-5V5h1V3H7v2h1v7z" /></>);
+export const IconMute = svg(<><path d="M13.7 21a2 2 0 0 1-3.4 0" /><path d="M18.6 13A17.9 17.9 0 0 1 18 8" /><path d="M6.3 6.3A6 6 0 0 0 6 8c0 7-3 9-3 9h14" /><path d="M18 8a6 6 0 0 0-9.3-5" /><path d="m1 1 22 22" /></>);
+export const IconArchive = svg(<><path d="M21 8v13H3V8" /><path d="M1 3h22v5H1z" /><path d="M10 12h4" /></>);
+export const IconTick = svg(<path d="M20 6 9 17l-5-5" />);
+export const IconTicks = svg(<><path d="M17 6 7 17l-4.5-4.5" /><path d="m22 7-9.5 10-1.5-1.5" /></>);

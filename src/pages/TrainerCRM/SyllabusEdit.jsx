@@ -6,7 +6,7 @@ import { CSS } from '@dnd-kit/utilities';
 import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
 import CloseIcon from '@mui/icons-material/Close';
 import { Area, Btn, Drawer, Empty, Field, IconBtn, Input, Select } from '../../components/TrainerKit';
-import { plural, useAction } from '../../components/TrainerKit/util';
+import { plural, useErrors, useAction } from '../../components/TrainerKit/util';
 import { coursesApi } from '../../lib/endpoints';
 import { crmApi } from '../../lib/trainerCrmApi';
 
@@ -25,13 +25,14 @@ export function ModuleForm({ course, module, onClose, onDone }) {
   const [busy, run] = useAction();
   const on = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const days = Number(f.days);
+  const [show, check] = useErrors({ name: !f.name.trim() && 'Enter a name.', days: !(Number.isInteger(days) && days >= 1 && days <= 730) && 'Enter a whole number from 1 to 730.' });
   const save = () => run(() => (module ? coursesApi.updateModule(course.id, module.id, { name: f.name.trim(), duration_days: days, description: f.description.trim() })
     : crmApi.addModules(course.id, [{ name: f.name.trim(), duration_days: days, description: f.description.trim() || null, topics: f.topics.split('\n').map((t) => ({ title: t.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').trim() })).filter((t) => t.title) }])), module ? 'Module saved' : 'Module added').then((r) => { if (r) { onDone(); onClose(); } });
   return (
-    <Drawer title={module ? 'Edit module' : 'Add module'} width={440} onClose={onClose} busy={busy} footer={<Btn kind="primary" disabled={busy || !f.name.trim() || !(days >= 1 && days <= 730)} onClick={save}>Save</Btn>}>
+    <Drawer title={module ? 'Edit module' : 'Add module'} width={440} onClose={onClose} busy={busy} footer={<Btn kind="primary" disabled={busy} onClick={check(save)}>Save</Btn>}>
       <div className="tk-form">
-        <Field label="Name"><Input value={f.name} onChange={on('name')} maxLength={160} autoFocus /></Field>
-        <Field label="Length in days" hint="Used to plan the dates of each new batch."><Input type="number" min={1} max={730} value={f.days} onChange={on('days')} /></Field>
+        <Field label="Name" need error={show.name}><Input value={f.name} onChange={on('name')} maxLength={160} autoFocus /></Field>
+        <Field label="Length in days" need error={show.days} hint="Used to plan the dates of each new batch."><Input type="number" min={1} max={730} value={f.days} onChange={on('days')} /></Field>
         {!module && <Field label="Topics" hint="One per line. You can paste a list."><Area rows={9} value={f.topics} onChange={on('topics')} /></Field>}
         <Field label="Description"><Area rows={2} value={f.description} onChange={on('description')} maxLength={2000} /></Field>
       </div>

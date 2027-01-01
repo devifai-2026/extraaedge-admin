@@ -1,9 +1,10 @@
 // Pieces shared by several Trainer CRM pages.
+import { seatText } from '../../lib/suggestBatch';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Autocomplete } from '@mui/material';
 import { Btn, Check, Drawer, Input, Loaded, Area, Tag, Empty } from '../../components/TrainerKit';
-import { canStart, classState, fmtAgo, fmtTime, isViewer, plural, useAction, useLoad, WEEK, DAYS } from '../../components/TrainerKit/util';
+import { canStart, classState, fmtAgo, fmtDate, fmtTime, isViewer, plural, useAction, useLoad, WEEK, DAYS } from '../../components/TrainerKit/util';
 import { classesApi, forumApi } from '../../lib/endpoints';
 import { crmApi } from '../../lib/trainerCrmApi';
 import { matchesWords } from '../../lib/matchesWords';
@@ -20,9 +21,11 @@ export const DayPicker = ({ value, onChange }) => (
 
 const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true });
 const batchText = (b) => `${b.name} ${b.program_name || ''} ${b.trainer_name || ''}`;
+// Batches can share a name, so the start date is part of what you read.
+const starts = (b) => (b.start_date ? `starts ${fmtDate(b.start_date)}` : '');
 const BatchLine = ({ b }) => (
   <span className="tk-batch">
-    <span className="tk-grow"><b>{b.name}</b><small>{[b.program_name, b.trainer_name].filter(Boolean).join(' · ')}</small></span>
+    <span className="tk-grow"><b>{b.name}</b><small>{[b.program_name, b.trainer_name, starts(b), seatText(b)].filter(Boolean).join(' · ')}</small></span>
     <span className={`tk-tag ${b.student_count ? 'info' : ''}`}>{plural(b.student_count ?? 0, 'student')}</span>
   </span>
 );
@@ -30,7 +33,7 @@ const BatchLine = ({ b }) => (
 // One batch, found by typing its name, course or trainer.
 export const BatchSelect = ({ rows, value, onChange, blank = 'Pick a batch', label, loading }) => (
   <Autocomplete className="tk-pick" size="small" options={[...rows].sort(byName)} value={rows.find((b) => b.id === value) || null} loading={loading} autoHighlight
-    onChange={(_, b) => onChange(b?.id || '')} getOptionLabel={(b) => `${b.name} (${plural(b.student_count ?? 0, 'student')})`} getOptionKey={(b) => b.id} isOptionEqualToValue={(a, b) => a.id === b.id}
+    onChange={(_, b) => onChange(b?.id || '')} getOptionLabel={(b) => `${b.name} (${[starts(b), plural(b.student_count ?? 0, 'student')].filter(Boolean).join(', ')})`} getOptionKey={(b) => b.id} isOptionEqualToValue={(a, b) => a.id === b.id}
     filterOptions={(list, { inputValue }) => list.filter((b) => matchesWords(batchText(b), inputValue))} noOptionsText="No batch found"
     slotProps={{ paper: { className: 'tk-pop' }, popper: { placement: 'bottom-start', sx: { minWidth: 'min(340px, 92vw)' } } }}
     renderOption={({ key, ...p }, b) => <li key={key} {...p}><BatchLine b={b} /></li>}

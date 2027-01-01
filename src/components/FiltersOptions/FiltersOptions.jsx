@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { ask, say } from '../../lib/ask';
 import { colors } from '../../theme/colors';
 import './FiltersOptions.css';
 import SwapVertIcon from "@mui/icons-material/SwapVert";
@@ -99,7 +100,7 @@ const FiltersOptions = ({ onRefresh, onDistributeSelected, selectedCount = 0, to
             // The endpoint strips page/limit and returns every matching row.
             await leadsApi.exportCsv(exportFilter || {});
         } catch (e) {
-            alert(e?.message || 'CSV export failed');
+            say(e?.message || 'CSV export failed', true);
         } finally {
             setExporting(false);
         }
@@ -120,9 +121,7 @@ const FiltersOptions = ({ onRefresh, onDistributeSelected, selectedCount = 0, to
     const handleAutoAssign = async () => {
         if (autoAssigning) return;
         if (unassignedCount > 0) {
-            const ok = window.confirm(
-                `Run auto-assignment on ${unassignedCount} unassigned lead${unassignedCount === 1 ? '' : 's'}?`,
-            );
+            const ok = await ask({ title: `Assign ${unassignedCount} unassigned lead${unassignedCount === 1 ? '' : 's'} now?`, yes: 'Assign' });
             if (!ok) return;
         }
         setAutoAssigning(true);
@@ -137,10 +136,10 @@ const FiltersOptions = ({ onRefresh, onDistributeSelected, selectedCount = 0, to
                 : d.found === 0
                     ? 'No unassigned leads to process.'
                     : `Found ${d.found} but assigned 0 — check that an active assignment rule exists.`;
-            alert(msg);
+            say(msg, !d.assigned && d.found !== 0);
             onRefresh?.();
         } catch (e) {
-            alert(e?.message || 'Auto-assign failed');
+            say(e?.message || 'Auto-assign failed', true);
         } finally {
             setAutoAssigning(false);
         }

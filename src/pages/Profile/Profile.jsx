@@ -17,13 +17,14 @@ const broadcastUserUpdate = () => {
   }
 };
 
-// Six curated presets + a Custom slot. The product-owner spec said preset
+// Curated presets + a Custom slot. The product-owner spec said preset
 // + custom hex; these are the presets — keep them tasteful and accessible
 // against the existing white background. The first entry IS the system
-// default (the existing brand red), kept here so users can "reset to default"
+// default, kept here so users can "reset to default"
 // by re-selecting it.
 const PRESETS = [
-  { id: "default",  label: "Default Red", primary: "#E53935", primaryDark: "#C62828", primaryLight: "#FFEBEE" },
+  { id: "default",  label: "Default Blue", primary: "#2F5D9B", primaryDark: "#244A7D", primaryLight: "#E8EFF8" },
+  { id: "red",      label: "Red",         primary: "#E53935", primaryDark: "#C62828", primaryLight: "#FFEBEE" },
   { id: "indigo",   label: "Indigo",      primary: "#3F51B5", primaryDark: "#283593", primaryLight: "#E8EAF6" },
   { id: "teal",     label: "Teal",        primary: "#00897B", primaryDark: "#00695C", primaryLight: "#E0F2F1" },
   { id: "emerald",  label: "Emerald",     primary: "#2E7D32", primaryDark: "#1B5E20", primaryLight: "#E8F5E9" },
@@ -32,6 +33,9 @@ const PRESETS = [
 ];
 
 const HEX_RE = /^#[0-9a-fA-F]{6}$/u;
+
+// "default" always means today's default colour, whatever was saved with it.
+const ownColour = (u, key) => (u.theme_preset && u.theme_preset !== 'default' ? u[key] : null);
 
 export default function Profile() {
   // Cached user blob primes the UI so it renders instantly; we then refetch
@@ -43,9 +47,9 @@ export default function Profile() {
   // and the hasChanges diff. Starts from cache, gets replaced after fetch.
   const [saved, setSaved] = useState({
     theme_preset: cached.theme_preset || "default",
-    theme_primary: cached.theme_primary || PRESETS[0].primary,
-    theme_primary_dark: cached.theme_primary_dark || PRESETS[0].primaryDark,
-    theme_primary_light: cached.theme_primary_light || PRESETS[0].primaryLight,
+    theme_primary: ownColour(cached, 'theme_primary') || PRESETS[0].primary,
+    theme_primary_dark: ownColour(cached, 'theme_primary_dark') || PRESETS[0].primaryDark,
+    theme_primary_light: ownColour(cached, 'theme_primary_light') || PRESETS[0].primaryLight,
   });
 
   // Editable working copy. Starts equal to `saved`; user edits diverge it.
@@ -80,9 +84,9 @@ export default function Profile() {
         if (!u) return;
         const live = {
           theme_preset: u.theme_preset || "default",
-          theme_primary: u.theme_primary || PRESETS[0].primary,
-          theme_primary_dark: u.theme_primary_dark || PRESETS[0].primaryDark,
-          theme_primary_light: u.theme_primary_light || PRESETS[0].primaryLight,
+          theme_primary: ownColour(u, 'theme_primary') || PRESETS[0].primary,
+          theme_primary_dark: ownColour(u, 'theme_primary_dark') || PRESETS[0].primaryDark,
+          theme_primary_light: ownColour(u, 'theme_primary_light') || PRESETS[0].primaryLight,
         };
         setSaved(live);
         setPreset(live.theme_preset);
@@ -114,7 +118,7 @@ export default function Profile() {
   const savedPresetLabel = useMemo(() => {
     if (saved.theme_preset === "custom") return "Custom";
     const match = PRESETS.find((p) => p.id === saved.theme_preset);
-    return match?.label || "Default Red";
+    return match?.label || "Default Blue";
   }, [saved.theme_preset]);
 
   const isCustom = preset === "custom";

@@ -2,17 +2,24 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { chatApi } from '../../lib/endpoints';
 import { uploadChatFile } from './upload';
 import Avatar from './Avatar';
+import useEscape from '../../lib/useEscape';
+import { getDraft, setDraft } from './drafts';
+import { ACCEPT, lineFor, readFile, sharesFor } from './kinds';
+import { say } from '../../lib/ask';
 import { IconSend, IconPaperclip, IconMic, IconLead, IconClose, IconEdit, IconSmile, IconReply } from './icons';
 
 // Lazy so the (sizeable) emoji dataset is only fetched when the picker opens.
 const EmojiPicker = lazy(() => import('emoji-picker-react'));
 
-// Text + @mention autocomplete + photo attach + voice record + share-lead.
+// Text + @mention autocomplete + files + voice record + share a lead or student.
 // Edit mode reuses the same box (the parent passes `editing`). Enter sends;
-// Shift+Enter is a newline.
-export default function Composer({ conversation, editing, replying, onCancelEdit, onCancelReply, onSent, onEdited, onShareLead }) {
-  const [text, setText] = useState('');
+// Shift+Enter is a newline. The parent keys this by conversation, so each chat
+// gets its own box; unsent text is kept in ./drafts.
+export default function Composer({ conversation, editing, replying, onCancelEdit, onCancelReply, onSent, onEdited, onShare }) {
+  const [text, setText] = useState(() => getDraft(conversation.id));
   const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState('');
+  const shares = sharesFor();
   const [mention, setMention] = useState(null); // { query, options, index, start }
   const [recording, setRecording] = useState(false);
   const [showEmoji, setShowEmoji] = useState(false);
@@ -21,20 +28,23 @@ export default function Composer({ conversation, editing, replying, onCancelEdit
   const recRef = useRef(null);
   const chunksRef = useRef([]);
 
+  // Every change by the user goes through here. Text being edited belongs to a
+  // sent message, so it never becomes the draft.
+  const write = (val) => { setText(val); if (!editing) setDraft(conversation.id, val); };
+
   useEffect(() => {
-    if (editing) { setText(editing.body || ''); taRef.current?.focus(); }
-  }, [editing]);
+    if (editing) { setText(editing.body || ''); taRef.current?.focus(); } else setText(getDraft(conversation.id));
+  }, [editing, conversation.id]);
+
+  // Leaving the chat drops a recording in progress and frees the microphone.
+  useEffect(() => () => {
+    const mr = recRef.current;
+    if (!mr || mr.state === 'inactive') return;
+    mr.onstop = () => mr.stream.getTracks().forEach((t) => t.stop());
+    mr.stop();
+  }, []);
 
   useEffect(() => { if (replying) taRef.current?.focus(); }, [replying]);
-
-  // A one-line snippet for the reply banner / preview.
-  const replySnippet = (m) => {
-    if (!m) return '';
-    if (m.kind === 'image') return '📷 Photo';
-    if (m.kind === 'voice') return '🎤 Voice message';
-    if (m.kind === 'lead') return '👤 Shared lead';
-    return (m.body || '').slice(0, 120);
-  };
 
   const resize = () => {
     const el = taRef.current; if (!el) return;
@@ -44,7 +54,7 @@ export default function Composer({ conversation, editing, replying, onCancelEdit
   // @mention: detect "@word" immediately left of the caret, fetch people.
   const onChange = (e) => {
     const val = e.target.value;
-    setText(val);
+    write(val);
     resize();
     const caret = e.target.selectionStart;
     const upto = val.slice(0, caret);
@@ -63,28 +73,30 @@ export default function Composer({ conversation, editing, replying, onCancelEdit
     const el = taRef.current;
     const caret = el ? el.selectionStart : text.length;
     const next = text.slice(0, caret) + emoji + text.slice(caret);
-    setText(next);
+    write(next);
     requestAnimationFrame(() => {
       if (el) { el.focus(); const pos = caret + emoji.length; el.setSelectionRange(pos, pos); }
       resize();
     });
   };
 
-  // Close the emoji popover on outside click / Escape.
+  useEscape(() => setShowEmoji(false), showEmoji);
+  useEscape(() => setMention(null), !!mention?.options.length);
+  useEscape(onCancelEdit, !!editing);
+
+  // Close the emoji popover on outside click.
   useEffect(() => {
     if (!showEmoji) return undefined;
     const onDoc = (e) => { if (!e.target.closest?.('.chat-emoji-pop') && !e.target.closest?.('.chat-emoji-btn')) setShowEmoji(false); };
-    const onEsc = (e) => { if (e.key === 'Escape') setShowEmoji(false); };
     document.addEventListener('mousedown', onDoc);
-    document.addEventListener('keydown', onEsc);
-    return () => { document.removeEventListener('mousedown', onDoc); document.removeEventListener('keydown', onEsc); };
+    return () => document.removeEventListener('mousedown', onDoc);
   }, [showEmoji]);
 
   const pickMention = (u) => {
     const before = text.slice(0, mention.start);
     const after = text.slice(taRef.current.selectionStart);
     const next = `${before}@${u.name} ${after}`;
-    setText(next);
+    write(next);
     setMention(null);
     requestAnimationFrame(() => { taRef.current?.focus(); resize(); });
   };
@@ -101,10 +113,12 @@ export default function Composer({ conversation, editing, replying, onCancelEdit
         const payload = { kind: 'text', body };
         if (replying?.id) payload.reply_to_id = replying.id;
         const res = await chatApi.send(conversation.id, payload);
+        if (getDraft(conversation.id).trim() === body) setDraft(conversation.id, '');
+        setText('');
         onSent(res?.data ?? res);
       }
-      setText(''); resize();
-    } finally { setBusy(false); }
+      requestAnimationFrame(resize);
+    } catch (e) { say(e.message || 'Not sent. Try again.', true); } finally { setBusy(false); }
   };
 
   const onKeyDown = (e) => {
@@ -112,7 +126,6 @@ export default function Composer({ conversation, editing, replying, onCancelEdit
       if (e.key === 'ArrowDown') { e.preventDefault(); setMention((m) => ({ ...m, index: (m.index + 1) % m.options.length })); return; }
       if (e.key === 'ArrowUp') { e.preventDefault(); setMention((m) => ({ ...m, index: (m.index - 1 + m.options.length) % m.options.length })); return; }
       if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); pickMention(mention.options[mention.index]); return; }
-      if (e.key === 'Escape') { setMention(null); return; }
     }
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
   };
@@ -121,13 +134,15 @@ export default function Composer({ conversation, editing, replying, onCancelEdit
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    if (!file.type.startsWith('image/')) { window.alert('Please choose an image'); return; }
+    const read = readFile(file);
+    if (read.error) { say(read.error, true); return; }
     setBusy(true);
+    setUploading(file.name);
     try {
-      const { r2_key, meta } = await uploadChatFile(file, 'chat_media');
-      const res = await chatApi.send(conversation.id, { kind: 'image', media_r2_key: r2_key, media_meta: meta });
+      const { r2_key, meta } = await uploadChatFile(read.file, 'chat_media');
+      const res = await chatApi.send(conversation.id, { kind: read.kind, media_r2_key: r2_key, media_meta: meta });
       onSent(res?.data ?? res);
-    } catch { window.alert('Image upload failed'); } finally { setBusy(false); }
+    } catch (err) { say(`${file.name} was not sent. ${err.message || 'Try again.'}`, true); } finally { setBusy(false); setUploading(''); }
   };
 
   const startRec = async () => {
@@ -145,10 +160,10 @@ export default function Composer({ conversation, editing, replying, onCancelEdit
           const { r2_key, meta } = await uploadChatFile(file, 'chat_voice');
           const res = await chatApi.send(conversation.id, { kind: 'voice', media_r2_key: r2_key, media_meta: meta });
           onSent(res?.data ?? res);
-        } catch { window.alert('Voice upload failed'); } finally { setBusy(false); }
+        } catch { say('The voice message was not sent. Try again.', true); } finally { setBusy(false); }
       };
       recRef.current = mr; mr.start(); setRecording(true);
-    } catch { window.alert('Microphone permission denied'); }
+    } catch { say('The microphone is blocked. Allow it in your browser settings, then try again.', true); }
   };
   const stopRec = () => { recRef.current?.stop(); setRecording(false); };
 
@@ -157,7 +172,7 @@ export default function Composer({ conversation, editing, replying, onCancelEdit
       {editing && (
         <div className="chat-edit-banner">
           <IconEdit style={{ width: 14, height: 14 }} /> Editing message
-          <button type="button" className="chat-mini-btn" onClick={() => { onCancelEdit(); setText(''); }} style={{ marginLeft: 'auto' }}><IconClose /></button>
+          <button type="button" className="chat-mini-btn" onClick={onCancelEdit} style={{ marginLeft: 'auto' }}><IconClose /></button>
         </div>
       )}
 
@@ -166,7 +181,7 @@ export default function Composer({ conversation, editing, replying, onCancelEdit
           <IconReply style={{ width: 15, height: 15, flex: '0 0 auto', color: 'var(--c-accent)' }} />
           <div className="chat-reply-banner-body">
             <div className="chat-reply-who">Replying to {replying.sender_name || (replying.sender_id ? 'message' : 'you')}</div>
-            <div className="chat-reply-snip">{replySnippet(replying)}</div>
+            <div className="chat-reply-snip">{lineFor(replying)}</div>
           </div>
           <button type="button" className="chat-mini-btn" onClick={onCancelReply} style={{ marginLeft: 'auto', flex: '0 0 auto' }}><IconClose /></button>
         </div>
@@ -185,6 +200,8 @@ export default function Composer({ conversation, editing, replying, onCancelEdit
         </div>
       )}
 
+      {uploading && <div className="chat-uploading" role="status">Sending {uploading}…</div>}
+
       {recording ? (
         <div className="chat-composer-row">
           <div className="chat-recording"><span className="chat-rec-dot" /> Recording… tap stop to send</div>
@@ -192,19 +209,20 @@ export default function Composer({ conversation, editing, replying, onCancelEdit
         </div>
       ) : (
         <div className="chat-composer-row">
-          <button type="button" className="chat-icon-btn chat-attach" title="Photo" disabled={busy} onClick={() => fileRef.current?.click()}><IconPaperclip /></button>
-          <button type="button" className="chat-icon-btn chat-attach" title="Share a lead" disabled={busy} onClick={onShareLead}><IconLead /></button>
-          <button type="button" className="chat-icon-btn chat-attach" title="Voice message" disabled={busy} onClick={startRec}><IconMic /></button>
-          <button type="button" className={`chat-icon-btn chat-attach chat-emoji-btn ${showEmoji ? 'active' : ''}`} title="Emoji" disabled={busy} onClick={() => setShowEmoji((v) => !v)}><IconSmile /></button>
+          <button type="button" className="chat-icon-btn chat-attach" title="Photo, video or file (up to 25 MB)" aria-label="Attach a photo, video or file" disabled={busy} onClick={() => fileRef.current?.click()}><IconPaperclip /></button>
+          {shares.length > 0 && <button type="button" className="chat-icon-btn chat-attach" title={shares[0] === 'leads' ? 'Share a lead' : 'Share a student'} aria-label={shares[0] === 'leads' ? 'Share a lead' : 'Share a student'} disabled={busy} onClick={onShare}><IconLead /></button>}
+          <button type="button" className="chat-icon-btn chat-attach" title="Voice message" aria-label="Record a voice message" disabled={busy} onClick={startRec}><IconMic /></button>
+          <button type="button" className={`chat-icon-btn chat-attach chat-emoji-btn ${showEmoji ? 'active' : ''}`} title="Emoji" aria-label="Emoji" disabled={busy} onClick={() => setShowEmoji((v) => !v)}><IconSmile /></button>
           <textarea
             ref={taRef}
             rows={1}
+            aria-label="Message"
             placeholder={editing ? 'Edit your message…' : 'Type a message…'}
             value={text}
             onChange={onChange}
             onKeyDown={onKeyDown}
           />
-          <button type="button" className="chat-send" disabled={busy || !text.trim()} onClick={send} title="Send"><IconSend /></button>
+          <button type="button" className="chat-send" disabled={busy || !text.trim()} onClick={send} title="Send" aria-label="Send"><IconSend /></button>
         </div>
       )}
 
@@ -224,7 +242,7 @@ export default function Composer({ conversation, editing, replying, onCancelEdit
         </div>
       )}
 
-      <input ref={fileRef} type="file" accept="image/*" hidden onChange={attach} />
+      <input ref={fileRef} type="file" accept={ACCEPT} hidden onChange={attach} />
     </div>
   );
 }

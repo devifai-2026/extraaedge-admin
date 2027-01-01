@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Bar, Btn, DataTable, Drawer, Empty, Field, Input, Loaded, More, Note, Page, Panel, Seg, Select, Stats, Tabs, Tag } from '../../components/TrainerKit';
-import { fmtDate, fmtDay, fmtTime, fmtWhen, isViewer, pct, plural, timetable, uploadFile, useAction, useLoad } from '../../components/TrainerKit/util';
+import { fmtDate, fmtDay, fmtTime, fmtWhen, isViewer, pct, plural, timetable, uploadFile, useErrors, useAction, useLoad } from '../../components/TrainerKit/util';
 import { coursesApi } from '../../lib/endpoints';
 import { joinBatch, leaveBatch, onSocketEvent } from '../../lib/socket';
 import { crmApi, staffPostsApi } from '../../lib/trainerCrmApi';
@@ -14,24 +14,26 @@ import Posts from './Posts';
 import ScheduleDrawer from './ScheduleDrawer';
 import StudentsTable from './StudentsTable';
 import { BatchSelect, ClassLine, ClassTag, DayPicker, RiskTags, StartButton } from './parts';
+import { seatsWrong } from '../../components/TrainerKit/util';
 import useConfirm from './useConfirm';
 
 const put = (f, onPct) => uploadFile(f, 'material', { onPct });
 
 function EditBatch({ batch: b, onClose, onDone }) {
-  const [f, setF] = useState({ meeting_url: b.meeting_url || '', days: b.class_days || [], start: b.class_start || '', end: b.class_end || '', trainer_id: b.trainer_id || '' });
+  const [f, setF] = useState({ meeting_url: b.meeting_url || '', days: b.class_days || [], start: b.class_start || '', end: b.class_end || '', trainer_id: b.trainer_id || '', capacity: b.capacity || '' });
   const [busy, run] = useAction();
   const on = (k) => (e) => setF({ ...f, [k]: e.target.value });
-  const bad = f.start && f.end && f.end <= f.start;
-  const save = () => run(() => crmApi.updateBatch(b.id, b.can_manage ? { meeting_url: f.meeting_url.trim() || null, days: f.days, start: f.start || null, end: f.end || null, trainer_id: f.trainer_id || null } : { meeting_url: f.meeting_url.trim() || null }), 'Saved').then((r) => { if (r) { onDone(); onClose(); } });
+  const [show, check] = useErrors({ capacity: seatsWrong(f.capacity), end: f.start && f.end && f.end <= f.start && 'The end time must be after the start time.' });
+  const save = () => run(() => crmApi.updateBatch(b.id, b.can_manage ? { meeting_url: f.meeting_url.trim() || null, days: f.days, start: f.start || null, end: f.end || null, trainer_id: f.trainer_id || null, capacity: Number(f.capacity) || null } : { meeting_url: f.meeting_url.trim() || null }), 'Saved').then((r) => { if (r) { onDone(); onClose(); } });
   return (
-    <Drawer title="Batch settings" sub={b.name} width={440} onClose={onClose} busy={busy} footer={<Btn kind="primary" disabled={busy || bad} onClick={save}>Save</Btn>}>
+    <Drawer title="Batch settings" sub={b.name} width={440} onClose={onClose} busy={busy} footer={<Btn kind="primary" disabled={busy} onClick={check(save)}>Save</Btn>}>
       <div className="tk-form">
         <Field label="Meeting link" hint="Every online class in this batch uses it."><Input type="url" placeholder="https://" value={f.meeting_url} onChange={on('meeting_url')} /></Field>
         {b.can_manage && <>
           <Field label="Main trainer"><Select value={f.trainer_id} onChange={on('trainer_id')} blank="Not decided" options={b.trainers.map((t) => ({ value: t.id, label: t.name }))} /></Field>
           <Field label="Usual days"><DayPicker value={f.days} onChange={(d) => setF({ ...f, days: d })} /></Field>
-          <div className="tk-2"><Field label="Starts"><Input type="time" value={f.start} onChange={on('start')} /></Field><Field label="Ends"><Input type="time" value={f.end} onChange={on('end')} /></Field></div>
+          <div className="tk-2"><Field label="Starts"><Input type="time" value={f.start} onChange={on('start')} /></Field><Field label="Ends" error={show.end}><Input type="time" value={f.end} onChange={on('end')} /></Field></div>
+          <Field label="Seats" hint="Leave empty for no limit." error={show.capacity}><Input type="number" min={1} max={1000} value={f.capacity} onChange={on('capacity')} /></Field>
           <Note>These fill in new classes. Classes already on the calendar do not move.</Note>
         </>}
       </div>
@@ -63,7 +65,7 @@ const Overview = ({ b, students, go, reload }) => {
   return (
     <div className="tk-stack">
       <Stats items={[
-        { label: 'Students', value: b.student_count, onClick: () => go('students') },
+        { label: 'Students', value: b.capacity ? `${b.student_count} of ${b.capacity}` : b.student_count, onClick: () => go('students') },
         { label: 'Classes held', value: `${b.classes_held} of ${b.classes_total}`, onClick: () => go('schedule') },
         { label: 'Attendance', value: b.attendance_pct == null ? 'None yet' : `${b.attendance_pct}%`, bad: b.attendance_pct != null && b.attendance_pct < 75 },
         { label: 'Topics covered', value: `${b.topics_covered} of ${b.topics_total}`, onClick: () => go('syllabus') },
@@ -131,7 +133,7 @@ export default function Batch() {
   if (!b) return <Page title="Batch" back={{ to: '/trainer/batches', label: 'Batches' }}><Panel><Loaded q={q}>{() => null}</Loaded></Panel></Page>;
   const live = b.classes.find((c) => c.started_at && !c.ended_at && c.completion_status === 'pending') || b.classes.find((c) => c.id === b.next_class_id);
   const finish = () => ask({ title: `Finish ${b.name}?`, text: 'It moves to finished batches. Students keep their files and marks.', yes: 'Finish batch', run: () => run(() => coursesApi.completeBatch(b.program_id, b.id), 'Batch finished').then(reload) });
-  const remove = () => ask({ title: `Delete ${b.name}?`, text: 'Only an empty batch can be deleted.', yes: 'Delete', danger: true, run: () => run(() => coursesApi.deleteBatch(b.program_id, b.id), 'Batch deleted').then((r) => r && navigate('/trainer/batches')) });
+  const remove = () => ask({ title: `Delete ${b.name}?`, text: 'Nothing is in this batch yet. This cannot be undone.', yes: 'Delete', danger: true, run: () => run(() => coursesApi.deleteBatch(b.program_id, b.id), 'Batch deleted').then((r) => r && navigate('/trainer/batches')) });
   return (
     <Page back={{ to: '/trainer/batches', label: 'Batches' }} title={<>{b.name} {b.status !== 'active' && <Tag>Finished</Tag>}</>}
       sub={[b.program_name, b.trainer_name || 'No main trainer', timetable(b), b.next_class_at && `next ${fmtWhen(b.next_class_at)}`].filter(Boolean).join(' · ')}
@@ -141,7 +143,7 @@ export default function Batch() {
           {b.meeting_url && !live?.started_at && <Btn href={b.meeting_url}>Open meeting</Btn>}
           <Btn onClick={() => setOpen('schedule')}>Schedule</Btn>
           {live && <StartButton cls={live} onDone={reload} />}
-          <More items={[{ label: 'Batch settings', onClick: () => setOpen('edit') }, b.can_manage && b.status === 'active' && { label: 'Merge into another batch', onClick: () => setOpen('merge') }, b.can_manage && b.status === 'active' && { label: 'Finish batch', onClick: finish }, b.can_manage && { label: 'Delete batch', danger: true, onClick: remove }]} />
+          <More items={[{ label: 'Batch settings', onClick: () => setOpen('edit') }, b.can_manage && b.status === 'active' && { label: 'Merge into another batch', onClick: () => setOpen('merge') }, b.can_manage && b.status === 'active' && { label: 'Finish batch', onClick: finish }, b.can_manage && b.can_delete && { label: 'Delete batch', danger: true, onClick: remove }]} />
         </>
       )}
       tabs={<Tabs value={tab} onChange={go} label="Batch sections" items={[{ key: 'overview', label: 'Overview' }, { key: 'posts', label: 'Posts' }, { key: 'schedule', label: 'Schedule' }, { key: 'syllabus', label: 'Syllabus' }, { key: 'files', label: 'Files' }, { key: 'assignments', label: 'Assignments' }, { key: 'marks', label: 'Marks' }, { key: 'students', label: 'Students', count: b.student_count }]} />}>

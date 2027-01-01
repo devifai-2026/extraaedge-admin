@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ask } from '../../lib/ask';
 import { chatApi } from '../../lib/endpoints';
 import { useChat } from './ChatProvider';
 import Avatar from './Avatar';
@@ -23,10 +24,10 @@ export default function GroupInfoDrawer({ conversation, onClose, onChanged, onGo
     finally { setBusy(false); }
   };
   const promote = async (uid) => { await chatApi.promote(conversation.id, uid); onChanged(); };
-  const remove = async (uid) => { if (window.confirm('Remove this member?')) { await chatApi.removeMember(conversation.id, uid); onChanged(); } };
-  const leave = async () => { if (window.confirm('Leave this group?')) { await chatApi.leave(conversation.id); onGone(); } };
+  const remove = async (uid) => { if (await ask({ title: 'Remove this member?', yes: 'Remove', danger: true })) { await chatApi.removeMember(conversation.id, uid); onChanged(); } };
+  const leave = async () => { if (await ask({ title: 'Leave this group?', yes: 'Leave', danger: true })) { await chatApi.leave(conversation.id); onGone(); } };
   const disband = async () => {
-    if (window.confirm('Leave & exit will remove ALL members and close this group for everyone. Continue?')) {
+    if (await ask({ title: 'Close this group for everyone?', text: 'All members are removed and the group ends.', yes: 'Close group', danger: true })) {
       await chatApi.disband(conversation.id); onGone();
     }
   };

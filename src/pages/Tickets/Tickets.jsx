@@ -57,7 +57,7 @@ export default function Tickets() {
             onClick={() => setOpenModal(true)}
             variant="contained"
             size="small"
-            sx={{ background: '#E53935' }}
+            sx={{ background: 'var(--primary)' }}
           >
             New Ticket
           </Button>

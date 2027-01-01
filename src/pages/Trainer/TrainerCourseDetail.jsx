@@ -6,6 +6,7 @@
 // Write actions are gated to head_trainer/admin (canManage); trainers get a
 // read view + batch merge. The backend enforces the same rules.
 import { useEffect, useState, useCallback } from 'react';
+import { ask } from '../../lib/ask';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Box, Tabs, Tab, Button, TextField, Alert, Snackbar, Chip, LinearProgress,
@@ -195,7 +196,7 @@ function ModulesTab({ programId, notify, canManage }) {
     catch (e) { notify('error', e.message); }
   };
   const remove = async (id) => {
-    if (!window.confirm('Delete this module from the course? It is also removed from every batch.')) return;
+    if (!await ask({ title: 'Delete this module from the course?', text: 'It is also removed from every batch.', yes: 'Delete', danger: true })) return;
     try { await coursesApi.deleteModule(programId, id); load(); notify('success', 'Module removed'); } catch (e) { notify('error', e.message); }
   };
   const openMaterial = async (id) => {
@@ -213,7 +214,7 @@ function ModulesTab({ programId, notify, canManage }) {
       {canManage && (
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 14 }}>
           <Button variant="contained" startIcon={<AddIcon />} onClick={() => setAddOpen(true)}
-                  sx={{ textTransform: 'none', bgcolor: '#E53935', '&:hover': { bgcolor: '#c62828' } }}>
+                  sx={{ textTransform: 'none', bgcolor: 'var(--primary)', '&:hover': { bgcolor: 'var(--primary-dark)' } }}>
             Add module
           </Button>
         </div>
@@ -320,13 +321,13 @@ function ModulesTab({ programId, notify, canManage }) {
                     {canManage && (
                       <div style={{ marginBottom: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
                         <SubHead>Completion</SubHead>
-                        <Button size="small" onClick={() => setCompletionFor(m)} sx={{ textTransform: 'none', color: '#E53935' }}>Certify students →</Button>
+                        <Button size="small" onClick={() => setCompletionFor(m)} sx={{ textTransform: 'none', color: 'var(--primary)' }}>Certify students →</Button>
                       </div>
                     )}
                     <div style={{ marginBottom: 12 }}>
                       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <SubHead>Classes ({mClasses.length})</SubHead>
-                        {canManage && <Button size="small" startIcon={<AddIcon />} onClick={() => setScheduleFor(m)} sx={{ textTransform: 'none', color: '#E53935' }}>Schedule class</Button>}
+                        {canManage && <Button size="small" startIcon={<AddIcon />} onClick={() => setScheduleFor(m)} sx={{ textTransform: 'none', color: 'var(--primary)' }}>Schedule class</Button>}
                       </Box>
                       {mClasses.length === 0 ? <Muted>No classes scheduled in this module yet.</Muted> : (
                         <div style={{ display: 'grid', gap: 6, marginTop: 6 }}>
@@ -466,7 +467,7 @@ export function TrainersTab({ programId, notify, canManage }) {
             <MenuItem value="">—</MenuItem>
             {modules.map((m) => <MenuItem key={m.id} value={m.id}>{m.name}</MenuItem>)}
           </TextField>
-          <Button variant="contained" startIcon={<AddIcon />} onClick={add} sx={{ textTransform: 'none', bgcolor: '#E53935', '&:hover': { bgcolor: '#c62828' } }}>Add</Button>
+          <Button variant="contained" startIcon={<AddIcon />} onClick={add} sx={{ textTransform: 'none', bgcolor: 'var(--primary)', '&:hover': { bgcolor: 'var(--primary-dark)' } }}>Add</Button>
           <Button variant="outlined" onClick={() => setCreateOpen(true)} sx={{ textTransform: 'none' }}>+ New trainer</Button>
         </Box>
       )}
@@ -531,7 +532,7 @@ function BatchesTab({ programId, notify, canManage }) {
     catch (e) { notify('error', e.message); }
   };
   const complete = async (b) => {
-    if (!window.confirm(`Mark batch "${b.name}" as completed?`)) return;
+    if (!await ask({ title: `Mark the batch “${b.name}” as completed?`, yes: 'Mark completed' })) return;
     try { await coursesApi.completeBatch(programId, b.id); load(); notify('success', 'Batch marked completed'); }
     catch (e) { notify('error', e.message); }
   };
@@ -539,7 +540,7 @@ function BatchesTab({ programId, notify, canManage }) {
   // refuses with the blocking counts, so a batch that gained a student since
   // this list loaded still cannot be removed by accident.
   const remove = async (b) => {
-    if (!window.confirm(`Delete batch "${b.name}"? This cannot be undone from the UI.`)) return;
+    if (!await ask({ title: `Delete the batch “${b.name}”?`, text: 'This cannot be undone.', yes: 'Delete', danger: true })) return;
     try { await coursesApi.deleteBatch(programId, b.id); load(); notify('success', `Batch "${b.name}" deleted`); }
     catch (e) { notify('error', e.message); }
   };
@@ -561,7 +562,7 @@ function BatchesTab({ programId, notify, canManage }) {
             <Button size="small" startIcon={<MergeIcon />} variant="outlined" disabled={activeBatches.length < 2} onClick={() => setMergeDlg(true)} sx={{ textTransform: 'none' }}>Merge</Button>
             {canManage && (
               <Button size="small" variant="contained" startIcon={<AddIcon />} onClick={() => setBatchOpen(true)}
-                      sx={{ textTransform: 'none', bgcolor: '#E53935', '&:hover': { bgcolor: '#c62828' } }}>
+                      sx={{ textTransform: 'none', bgcolor: 'var(--primary)', '&:hover': { bgcolor: 'var(--primary-dark)' } }}>
                 New batch
               </Button>
             )}
@@ -645,7 +646,7 @@ function BatchesTab({ programId, notify, canManage }) {
                   {canManage && b.status !== 'completed' && <Button size="small" onClick={() => complete(b)} sx={{ textTransform: 'none' }}>Mark complete</Button>}
                   {/* Empty batches only — one with students, classes or capstones
                       holds attendance and payroll history worth keeping. */}
-                  {canManage && Number(b.student_count) === 0 && (
+                  {canManage && Number(b.student_count) === 0 && !Number(b.classes_planned) && (
                     <Tooltip title="Delete this empty batch">
                       <IconButton size="small" onClick={() => remove(b)} sx={{ ml: 0.5 }}>
                         <DeleteOutlineIcon fontSize="small" />
@@ -705,7 +706,7 @@ function AttendanceTab({ programId, notify }) {
       {rows.length === 0 ? <EmptyState icon="🟢" title="No attendance yet" text="Attendance appears here once classes have ended for this course's batches." /> : (
         <Table size="small">
           <TableHead><TableRow sx={{ background: '#fafbfc', '& th': { color: '#64748b', fontWeight: 700, fontSize: 12 } }}>
-            <TableCell>Student</TableCell><TableCell>Batch</TableCell><TableCell align="center">Present</TableCell><TableCell align="center">Absent</TableCell><TableCell align="center">Total</TableCell><TableCell style={{ width: 140 }}>Attendance</TableCell>
+            <TableCell>Student</TableCell><TableCell>Batch</TableCell><TableCell align="center">Present</TableCell><TableCell align="center">Absent</TableCell><TableCell align="center">Not marked</TableCell><TableCell align="center">Total</TableCell><TableCell style={{ width: 140 }}>Attendance</TableCell>
           </TableRow></TableHead>
           <TableBody>
             {rows.map((r) => (
@@ -714,6 +715,7 @@ function AttendanceTab({ programId, notify }) {
                 <TableCell sx={{ color: '#64748b' }}>{r.batch_name || '—'}</TableCell>
                 <TableCell align="center" sx={{ color: '#15803d', fontWeight: 700 }}>{r.present}</TableCell>
                 <TableCell align="center" sx={{ color: '#b91c1c' }}>{r.absent}</TableCell>
+                <TableCell align="center">{r.not_marked ?? '—'}</TableCell>
                 <TableCell align="center">{r.total}</TableCell>
                 <TableCell>
                   {r.pct == null ? <span style={{ color: '#94a3b8', fontSize: 12 }}>—</span> : (
@@ -744,7 +746,7 @@ export function CapstoneTab({ programId, notify, canManage }) {
   if (loading) return <CircularProgress />;
   return (
     <div>
-      {canManage && <div style={{ marginBottom: 12 }}><Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreateOpen(true)} sx={{ textTransform: 'none', bgcolor: '#E53935', '&:hover': { bgcolor: '#c62828' } }}>New capstone</Button></div>}
+      {canManage && <div style={{ marginBottom: 12 }}><Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreateOpen(true)} sx={{ textTransform: 'none', bgcolor: 'var(--primary)', '&:hover': { bgcolor: 'var(--primary-dark)' } }}>New capstone</Button></div>}
       {rows.length === 0 ? (
         <Card><EmptyState icon="🚀" title="No capstone yet" text={canManage ? 'Add a capstone brief — students submit a live link + GitHub for you to grade.' : 'No capstone has been set for this course yet.'} /></Card>
       ) : (
@@ -799,7 +801,7 @@ function CreateCapstoneDialog({ programId, onClose, onDone, onError }) {
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose} sx={{ textTransform: 'none' }}>Cancel</Button>
-        <Button variant="contained" onClick={submit} disabled={busy} sx={{ textTransform: 'none', bgcolor: '#E53935' }}>Create</Button>
+        <Button variant="contained" onClick={submit} disabled={busy} sx={{ textTransform: 'none', bgcolor: 'var(--primary)' }}>Create</Button>
       </DialogActions>
     </Dialog>
   );
@@ -890,7 +892,7 @@ function CreateTrainerDialog({ programId, modules, onClose, onDone, onError }) {
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose} sx={{ textTransform: 'none' }}>Cancel</Button>
-        <Button variant="contained" onClick={submit} disabled={busy} sx={{ textTransform: 'none', bgcolor: '#E53935' }}>Create & add</Button>
+        <Button variant="contained" onClick={submit} disabled={busy} sx={{ textTransform: 'none', bgcolor: 'var(--primary)' }}>Create & add</Button>
       </DialogActions>
     </Dialog>
   );
@@ -960,7 +962,7 @@ function ScheduleClassDialog({ programId, moduleId, moduleName, batches, trainer
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose} sx={{ textTransform: 'none' }}>Cancel</Button>
-        <Button variant="contained" onClick={submit} disabled={busy || batches.length === 0} sx={{ textTransform: 'none', bgcolor: '#E53935' }}>Schedule</Button>
+        <Button variant="contained" onClick={submit} disabled={busy || batches.length === 0} sx={{ textTransform: 'none', bgcolor: 'var(--primary)' }}>Schedule</Button>
       </DialogActions>
     </Dialog>
   );
@@ -992,7 +994,7 @@ function PlaceDialog({ programId, students, batches, onClose, onDone, onError })
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose} sx={{ textTransform: 'none' }}>Cancel</Button>
-        <Button variant="contained" onClick={submit} disabled={busy || !batchId} sx={{ textTransform: 'none', bgcolor: '#E53935' }}>Place</Button>
+        <Button variant="contained" onClick={submit} disabled={busy || !batchId} sx={{ textTransform: 'none', bgcolor: 'var(--primary)' }}>Place</Button>
       </DialogActions>
     </Dialog>
   );
@@ -1024,7 +1026,7 @@ function MergeDialog({ programId, batches, onClose, onDone, onError }) {
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose} sx={{ textTransform: 'none' }}>Cancel</Button>
-        <Button variant="contained" onClick={submit} disabled={busy} sx={{ textTransform: 'none', bgcolor: '#E53935' }}>Merge</Button>
+        <Button variant="contained" onClick={submit} disabled={busy} sx={{ textTransform: 'none', bgcolor: 'var(--primary)' }}>Merge</Button>
       </DialogActions>
     </Dialog>
   );

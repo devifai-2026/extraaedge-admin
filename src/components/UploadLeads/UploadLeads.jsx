@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
+import { say } from '../../lib/ask';
 import {
     Dialog,
     DialogContent,
@@ -195,7 +196,7 @@ const UploadLeads = ({ open, onClose, onUploaded }) => {
         try {
             await bulkApi.downloadTemplate({ format });
         } catch (e) {
-            alert(e?.message || "Could not download template");
+            say(e?.message || "Could not download template", true);
         }
     };
 

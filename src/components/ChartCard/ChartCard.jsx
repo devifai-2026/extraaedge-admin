@@ -8,6 +8,7 @@
 // Children render the chart body. `csvRows` is optional — pass a [{...}] array
 // to enable CSV download for tabular cards.
 import { useEffect, useRef, useState } from 'react';
+import { say } from '../../lib/ask';
 import { Box, IconButton, Tooltip, CircularProgress } from '@mui/material';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import DownloadIcon from '@mui/icons-material/Download';
@@ -75,7 +76,7 @@ const downloadAsPng = async (node, filename) => {
     return;
   }
   // Fallback: alert if we can't easily render
-  alert('Nothing to download in this card.');
+  say('Nothing to download in this card.', true);
 };
 
 export default function ChartCard({
@@ -123,7 +124,7 @@ export default function ChartCard({
       }
     } catch (e) {
       console.error(e);
-      alert('Download failed: ' + (e?.message || e));
+      say('Download failed: ' + (e?.message || e), true);
     } finally {
       setDownloading(false);
     }
@@ -156,7 +157,7 @@ export default function ChartCard({
           {onRefresh && (
             <Tooltip title="Refresh">
               <IconButton size="small" onClick={onRefresh}>
-                <RefreshIcon fontSize="small" sx={{ color: '#E53935' }} />
+                <RefreshIcon fontSize="small" sx={{ color: 'var(--primary)' }} />
               </IconButton>
             </Tooltip>
           )}

@@ -27,10 +27,11 @@ export default function LeaderboardTable({ rows, highlightStudentId }) {
       <TableBody>
         {rows.map((r, i) => {
           const isMe = r.student_id === highlightStudentId;
-          const bg = isMe ? '#fff7ed' : (i < 3 ? PODIUM[i] : undefined);
+          const medal = i < 3 && Number(r.total) > 0;
+          const bg = isMe ? '#fff7ed' : (medal ? PODIUM[i] : undefined);
           return (
-            <TableRow key={r.student_id} sx={{ background: bg, '& td': i < 3 ? { fontWeight: 600 } : undefined }}>
-              <TableCell sx={{ fontSize: i < 3 ? 16 : 13 }}>{i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : i + 1}</TableCell>
+            <TableRow key={r.student_id} sx={{ background: bg, '& td': medal ? { fontWeight: 600 } : undefined }}>
+              <TableCell sx={{ fontSize: medal ? 16 : 13 }}>{medal ? ['🥇', '🥈', '🥉'][i] : i + 1}</TableCell>
               <TableCell>{r.name}{isMe ? <Chip size="small" label="You" color="warning" sx={{ ml: 1, height: 20 }} /> : null}</TableCell>
               <TableCell align="right">{sub(r.test_score)}</TableCell>
               <TableCell align="right">{sub(r.project_score)}</TableCell>

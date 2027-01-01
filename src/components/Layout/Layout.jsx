@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useMediaQuery } from '@mui/material';
 import Header from './Header';
 import UnendedClassPrompt from '../../pages/Trainer/UnendedClassPrompt';
 import OverdueModulePrompt from '../../pages/Trainer/OverdueModulePrompt';
@@ -93,7 +94,12 @@ function Layout({ children }) {
     return () => { cancelled = true; if (timer) clearTimeout(timer); };
   }, []);
 
-  const collapsed = forcedCollapse || userCollapsed;
+  // On a phone the open menu covers the page, so it starts closed and closes
+  // again after a choice. The saved preference is for wide screens only.
+  const phone = useMediaQuery('(max-width: 768px)');
+  const [menuAt, setMenuAt] = useState(null); // the page the phone menu was opened on
+  const phoneOpen = phone && menuAt === location.key;
+  const collapsed = phone ? !phoneOpen : forcedCollapse || userCollapsed;
   const trainerCrm = useTrainerCrm().enabled;
   const trainerFull = location.pathname === '/demo-classes' || (trainerCrm && location.pathname.startsWith('/trainer/'));
 
@@ -105,7 +111,7 @@ function Layout({ children }) {
     //
     // Sourced from the same CSS var the rest of the admin theme uses, so the
     // tenant's theme picker now drives lmsUi too instead of only MUI.
-    <div className="layout-wrapper" style={{ '--lms-accent': 'var(--primary, #E53935)' }}>
+    <div className="layout-wrapper" style={{ '--lms-accent': 'var(--primary, #2F5D9B)' }}>
       <LmsStyles />
       {/* Identity watermark over every authenticated staff page AND every
           modal. Self-gating: renders nothing for super_admin, the trainer
@@ -128,10 +134,10 @@ function Layout({ children }) {
       <div className="layout-container">
         <Sidebar
           collapsed={collapsed}
-          canToggle={!forcedCollapse}
-          onToggle={() => setUserCollapsed((v) => !v)}
+          canToggle={phone || !forcedCollapse}
+          onToggle={() => (phone ? setMenuAt(phoneOpen ? null : location.key) : setUserCollapsed((v) => !v))}
         />
-        <main className={`layout-content ${collapsed ? 'sidebar-collapsed' : ''} ${trainerFull ? 'trainer-full' : ''}`}>
+        <main onClickCapture={phoneOpen ? (e) => { e.preventDefault(); e.stopPropagation(); setMenuAt(null); } : undefined} className={`layout-content ${collapsed ? 'sidebar-collapsed' : ''} ${trainerFull ? 'trainer-full' : ''}`}>
           {/* One course selection shared by every trainer page. Mounted here
               rather than around the trainer routes because those are
               interleaved with other modules in App.jsx; the provider is inert

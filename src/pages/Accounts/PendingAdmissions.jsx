@@ -468,7 +468,7 @@ const PendingRow = ({ row, onChanged, navigate, onView, busyView, onCopyLink, on
                   variant="contained"
                   startIcon={<TuneIcon />}
                   onClick={() => onConfigureOffer?.(row.lead_id)}
-                  sx={{ textTransform: 'none', bgcolor: '#E53935' }}
+                  sx={{ textTransform: 'none', bgcolor: 'var(--primary)' }}
                 >
                   Configure offer
                 </Button>

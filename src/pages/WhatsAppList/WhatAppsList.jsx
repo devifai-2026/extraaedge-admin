@@ -3,6 +3,7 @@
 // Chats are keyed by phone; each shows a "Lead" badge when it matches a CRM lead.
 // Incoming messages arrive via the Meta webhook and appear here (socket + 6s poll).
 import React, { useState, useEffect, useCallback, useRef } from "react";
+import { ask, say } from '../../lib/ask';
 import {
   IconButton, Button, CircularProgress, Dialog, DialogTitle, DialogContent,
   DialogActions, TextField, Tooltip, MenuItem, Alert,
@@ -310,13 +311,13 @@ export default function WhatsAppList() {
       // Refresh the active thread's header (now linked to the new lead).
       if (activePhone) loadMessages(activePhone);
     } catch (e) {
-      alert(e?.message || "Could not create lead");
+      say(e?.message || "Could not create lead", true);
     } finally { setCreatingLead(false); }
   };
 
   const deleteChatHistory = async () => {
     if (!activePhone) return;
-    if (!window.confirm("Delete this entire chat history? All messages and the conversation will be permanently removed. The linked lead (if any) is NOT deleted.")) return;
+    if (!await ask({ title: 'Delete this whole chat?', text: 'Every message is removed for good. The linked lead, if there is one, stays.', yes: 'Delete', danger: true })) return;
     try {
       await whatsappApi.inbox.deleteChat(activePhone);
       setActivePhone(null);
@@ -324,7 +325,7 @@ export default function WhatsAppList() {
       setDraftConvo(null);
       await loadConversations();
     } catch (e) {
-      alert(e?.message || "Could not delete chat");
+      say(e?.message || "Could not delete chat", true);
     }
   };
 
@@ -337,7 +338,7 @@ export default function WhatsAppList() {
       await loadMessages(activePhone);
       loadConversations({ background: true });
       return true;
-    } catch (e) { alert(e.message || "Failed to send"); return false; }
+    } catch (e) { say(e.message || "Failed to send", true); return false; }
     finally { setSending(false); }
   };
 

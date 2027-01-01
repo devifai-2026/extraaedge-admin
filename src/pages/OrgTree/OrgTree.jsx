@@ -397,7 +397,7 @@ export default function OrgTree() {
             <Box sx={{ mt: 3 }}>
               <button
                 onClick={() => navigate(`/users/${selectedNode.id}`)}
-                style={{ background: '#E53935', color: '#fff', border: 'none', padding: '10px 14px', borderRadius: 6, cursor: 'pointer', fontWeight: 600, width: '100%' }}
+                style={{ background: 'var(--primary)', color: '#fff', border: 'none', padding: '10px 14px', borderRadius: 6, cursor: 'pointer', fontWeight: 600, width: '100%' }}
               >
                 Open user profile
               </button>

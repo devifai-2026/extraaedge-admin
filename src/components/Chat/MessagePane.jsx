@@ -4,8 +4,14 @@ import { onSocketEvent } from '../../lib/socket';
 import { useChat } from './ChatProvider';
 import MessageBubble from './MessageBubble';
 import Composer from './Composer';
+import ChatSearch from './ChatSearch';
+import ForwardDialog from './ForwardDialog';
+import { tickFor } from './kinds';
+import { ask, say } from '../../lib/ask';
 import { fmtDay } from './chatMedia';
 
+const PAGE = 50;
+const later = (a, b) => (!a || (b && new Date(b) > new Date(a)) ? b : a);
 const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
 
 // The open conversation: history + live updates + the composer. Owns the
@@ -13,23 +19,61 @@ const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateStrin
 // tab is visible, it marks everything read up to the newest message, which makes
 // the server recompute + emit the exact unread (handled in ChatProvider). No
 // local count math happens here.
-export default function MessagePane({ conversation, readOnly = false, onShareLead }) {
+export default function MessagePane({ conversation, readOnly = false, onShare, searching = false, onSearchClose }) {
   const { me } = useChat();
   const convId = conversation.id;
   const [messages, setMessages] = useState(null);
   const [editing, setEditing] = useState(null); // message being edited
   const [replying, setReplying] = useState(null); // message being replied to
+  const [forwarding, setForwarding] = useState(null);
+  const [more, setMore] = useState(false); // older messages are still on the server
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  // What each member has received and read since this chat was opened.
+  const [marks, setMarks] = useState({});
+  const members = conversation.members.map((m) => ({
+    ...m, delivered_at: later(m.delivered_at, marks[m.user_id]?.delivered_at), last_read_at: later(m.last_read_at, marks[m.user_id]?.last_read_at),
+  }));
+  const membersRef = useRef(members);
+  useEffect(() => { membersRef.current = members; });
   const scrollRef = useRef(null);
   const atBottomRef = useRef(true);
 
   // Scroll to a message by id and flash it (used by the quoted-reply header).
-  const jumpTo = useCallback((id) => {
+  const flash = (id) => {
     const el = scrollRef.current?.querySelector(`[data-mid="${id}"]`);
-    if (!el) return;
+    if (!el) return false;
     el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     el.classList.add('chat-msg-flash');
     setTimeout(() => el.classList.remove('chat-msg-flash'), 1400);
-  }, []);
+    return true;
+  };
+  // Older pages are fetched until the message is there, or there are none left.
+  const jumpTo = async (id) => {
+    if (flash(id)) return;
+    setLoadingOlder(true);
+    try {
+      let all = messages;
+      for (let left = more; left && !all.some((m) => m.id === id);) {
+        const page = (await chatApi.messages(convId, { before: all[0].created_at, limit: 100 })).data;
+        all = [...page, ...all];
+        left = page.length === 100;
+        setMore(left);
+      }
+      setMessages((prev) => [...all, ...prev.filter((m) => !all.some((x) => x.id === m.id))]);
+      requestAnimationFrame(() => { if (!flash(id)) say('That message is no longer available.', true); });
+    } catch (e) { say(e.message, true); } finally { setLoadingOlder(false); }
+  };
+  const showOlder = async () => {
+    setLoadingOlder(true);
+    try {
+      const page = (await chatApi.messages(convId, { before: messages[0].created_at, limit: PAGE })).data;
+      const el = scrollRef.current;
+      const fromBottom = el.scrollHeight - el.scrollTop;
+      setMore(page.length === PAGE);
+      setMessages((prev) => [...page, ...prev]);
+      requestAnimationFrame(() => { el.scrollTop = el.scrollHeight - fromBottom; }); // stay on the same message
+    } catch (e) { say(e.message, true); } finally { setLoadingOlder(false); }
+  };
 
   const scrollToBottom = () => {
     const el = scrollRef.current;
@@ -46,9 +90,10 @@ export default function MessagePane({ conversation, readOnly = false, onShareLea
   useEffect(() => {
     let alive = true;
     setMessages(null);
-    chatApi.messages(convId, { limit: 50 }).then((res) => {
+    chatApi.messages(convId, { limit: PAGE }).then((res) => {
       if (!alive) return;
       setMessages(res?.data ?? res ?? []);
+      setMore(res?.data?.length === PAGE);
       requestAnimationFrame(scrollToBottom);
       markReadNow();
     }).catch(() => { if (alive) setMessages([]); });
@@ -73,15 +118,22 @@ export default function MessagePane({ conversation, readOnly = false, onShareLea
     });
     const offRcpt = onSocketEvent('chat:receipt', (p) => {
       if (p.conversation_id !== convId || p.user_id === me?.id) return;
-      // Someone read; refresh my own messages' receipts lazily by re-pulling the
-      // tail. Cheap + exact (never a guess).
-      chatApi.messages(convId, { limit: 50 }).then((res) => {
-        setMessages((res?.data ?? res) || []);
-      }).catch(() => {});
+      // They have read everything up to read_at, so my messages by then are seen.
+      const who = membersRef.current.find((m) => m.user_id === p.user_id);
+      setMarks((all) => ({ ...all, [p.user_id]: { ...all[p.user_id], last_read_at: p.read_at } }));
+      if (!who) return;
+      setMessages((prev) => prev?.map((m) => (m.sender_id !== me?.id || m.deleted || new Date(m.created_at) > new Date(p.read_at) || m.receipts?.some((r) => r.user_id === p.user_id) ? m
+        : { ...m, receipts: [...(m.receipts ?? []), { user_id: who.user_id, name: who.name, avatar_r2_key: who.avatar_r2_key, read_at: p.read_at }] })) ?? prev);
+    });
+    const offDelivered = onSocketEvent('chat:delivered', (p) => {
+      if (p.conversation_id === convId) setMarks((all) => ({ ...all, [p.user_id]: { ...all[p.user_id], delivered_at: p.delivered_at } }));
+    });
+    const offReact = onSocketEvent('chat:reaction', (p) => {
+      if (p.conversation_id === convId) setMessages((prev) => prev?.map((x) => (x.id === p.message_id ? { ...x, reactions: p.reactions } : x)) ?? prev);
     });
     const onVis = () => { if (document.visibilityState === 'visible') markReadNow(); };
     document.addEventListener('visibilitychange', onVis);
-    return () => { offMsg(); offEdit(); offDel(); offRcpt(); document.removeEventListener('visibilitychange', onVis); };
+    return () => { offMsg(); offEdit(); offDel(); offRcpt(); offDelivered(); offReact(); document.removeEventListener('visibilitychange', onVis); };
   }, [convId, me?.id, markReadNow]);
 
   const onScroll = () => {
@@ -97,11 +149,17 @@ export default function MessagePane({ conversation, readOnly = false, onShareLea
   };
 
   const doEdit = (m) => setEditing(m);
-  const doDelete = (m) => {
-    if (!window.confirm('Delete this message? This cannot be undone.')) return;
+  const doReact = (m, emoji) => {
+    const mine = m.reactions?.find((r) => r.user_id === me?.id)?.emoji;
+    chatApi.react(m.id, mine === emoji ? null : emoji)
+      .then((r) => setMessages((prev) => prev?.map((x) => (x.id === m.id ? { ...x, reactions: r.data } : x)) ?? prev))
+      .catch((e) => say(e.message, true));
+  };
+  const doDelete = async (m) => {
+    if (!await ask({ title: 'Delete this message?', text: 'It is removed for everyone in this chat. This cannot be undone.', yes: 'Delete', danger: true })) return;
     chatApi.deleteMessage(m.id).then(() => {
       setMessages((prev) => prev?.map((x) => (x.id === m.id ? { ...x, kind: 'deleted', deleted: true, body: null } : x)) ?? prev);
-    }).catch(() => {});
+    }).catch((e) => say(e.message, true));
   };
 
   const rows = [];
@@ -113,7 +171,7 @@ export default function MessagePane({ conversation, readOnly = false, onShareLea
     const next = messages[i + 1];
     const runs = (a, b) => a && b && a.sender_id === b.sender_id && sameDay(a.created_at, b.created_at)
       && Math.abs(new Date(b.created_at) - new Date(a.created_at)) < 4 * 60 * 1000
-      && a.kind !== 'lead' && b.kind !== 'lead';
+      && ![a.kind, b.kind].some((k) => ['lead', 'student', 'batch', 'class'].includes(k));
     const grouped = runs(prev, m); // continues a run started above
     const tailEnd = !runs(m, next); // last bubble of its run → carries tail + seen
     rows.push({ type: 'msg', id: m.id, m, grouped, tailEnd });
@@ -126,6 +184,7 @@ export default function MessagePane({ conversation, readOnly = false, onShareLea
         {messages !== null && messages.length === 0 && (
           <div className="chat-empty">{readOnly ? 'No messages in this conversation.' : 'No messages yet. Say hi 👋'}</div>
         )}
+        {more && <button type="button" className="chat-older" disabled={loadingOlder} onClick={showOlder}>{loadingOlder ? 'Loading…' : 'Show older messages'}</button>}
         {rows.map((r) => (r.type === 'day'
           ? <div key={r.id} className="chat-day">{fmtDay(r.at)}</div>
           : (
@@ -140,6 +199,10 @@ export default function MessagePane({ conversation, readOnly = false, onShareLea
               onDelete={doDelete}
               onReply={setReplying}
               onJumpTo={jumpTo}
+              onReact={doReact}
+              onForward={setForwarding}
+              myId={me?.id}
+              tick={r.m.sender_id === me?.id && !r.m.deleted ? tickFor(r.m, members, me?.id) : null}
               readOnly={readOnly}
             />
           )))}
@@ -153,9 +216,11 @@ export default function MessagePane({ conversation, readOnly = false, onShareLea
           onCancelReply={() => setReplying(null)}
           onSent={(m) => { setReplying(null); handleSent(m); }}
           onEdited={(m) => { setEditing(null); setMessages((prev) => prev?.map((x) => (x.id === m.id ? { ...x, ...m } : x)) ?? prev); }}
-          onShareLead={onShareLead}
+          onShare={onShare}
         />
       )}
+      {searching && <ChatSearch conversation={conversation} onClose={onSearchClose} onPick={(id) => { onSearchClose(); jumpTo(id); }} />}
+      {forwarding && <ForwardDialog msg={forwarding} onClose={() => setForwarding(null)} />}
     </>
   );
 }

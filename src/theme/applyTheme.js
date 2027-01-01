@@ -31,6 +31,8 @@ export const applyTheme = ({ primary, primary_dark, primary_light } = {}) => {
 // The server stores theme_primary etc.; we map them to the CSS-var names.
 export const applyThemeFromUser = (user) => {
   if (!user) return;
+  // "default" follows the app's own colour: it used to be saved as red.
+  if (!user.theme_preset || user.theme_preset === 'default') { clearTheme(); return; }
   applyTheme({
     primary: user.theme_primary,
     primary_dark: user.theme_primary_dark,

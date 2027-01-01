@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useChat } from './ChatProvider';
 import ChatShell from './ChatShell';
 import ChatLauncher from './ChatLauncher';
+import useEscape from '../../lib/useEscape';
 import './Chat.css';
 
 const useIsMobile = () => {
@@ -24,12 +25,7 @@ export default function ChatOverlay() {
   const { enabled, open, expanded, closeChat } = useChat();
   const isMobile = useIsMobile();
 
-  useEffect(() => {
-    if (!open) return undefined;
-    const onKey = (e) => { if (e.key === 'Escape') closeChat(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, closeChat]);
+  useEscape(closeChat, open);
 
   if (!enabled) return null;
 

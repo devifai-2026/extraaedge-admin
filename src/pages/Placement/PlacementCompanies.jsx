@@ -1,6 +1,7 @@
 // Placement Companies — hiring-partner directory: add a company (with optional
 // logo), bulk-import via CSV/paste, edit/delete.
 import { useEffect, useState, useRef } from 'react';
+import { ask } from '../../lib/ask';
 import { Box, MenuItem, TextField, Button, Snackbar, Alert, Dialog, DialogTitle, DialogContent, DialogActions, IconButton, CircularProgress } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
@@ -30,7 +31,7 @@ export default function PlacementCompanies() {
   const load = () => { setLoading(true); placementApi.listCompanies().then((r) => setRows(r?.data || [])).catch((e) => setToast({ severity: 'error', text: e.message })).finally(() => setLoading(false)); };
   useEffect(() => { load(); }, []);
 
-  const remove = async (c) => { if (!window.confirm(`Delete ${c.name}?`)) return; try { await placementApi.deleteCompany(c.id); load(); } catch (e) { setToast({ severity: 'error', text: e.message }); } };
+  const remove = async (c) => { if (!await ask({ title: `Delete ${c.name}?`, yes: 'Delete', danger: true })) return; try { await placementApi.deleteCompany(c.id); load(); } catch (e) { setToast({ severity: 'error', text: e.message }); } };
 
   return (
     <Box sx={{ p: 3, maxWidth: 1000, mx: 'auto' }}>
@@ -38,7 +39,7 @@ export default function PlacementCompanies() {
         right={(
           <>
             <Button variant="outlined" onClick={() => setBulkOpen(true)} sx={{ textTransform: 'none' }}>Bulk import</Button>
-            <Button variant="contained" startIcon={<AddIcon />} onClick={() => setAddOpen(true)} sx={{ textTransform: 'none', bgcolor: '#E53935' }}>Add company</Button>
+            <Button variant="contained" startIcon={<AddIcon />} onClick={() => setAddOpen(true)} sx={{ textTransform: 'none', bgcolor: 'var(--primary)' }}>Add company</Button>
           </>
         )}
       />
@@ -111,7 +112,7 @@ function AddCompanyDialog({ onClose, onDone, onError }) {
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose} sx={{ textTransform: 'none' }}>Cancel</Button>
-        <Button variant="contained" onClick={submit} disabled={busy} sx={{ textTransform: 'none', bgcolor: '#E53935' }}>{busy ? <CircularProgress size={18} /> : 'Add'}</Button>
+        <Button variant="contained" onClick={submit} disabled={busy} sx={{ textTransform: 'none', bgcolor: 'var(--primary)' }}>{busy ? <CircularProgress size={18} /> : 'Add'}</Button>
       </DialogActions>
     </Dialog>
   );
@@ -197,7 +198,7 @@ function BulkDialog({ onClose, onDone, onError }) {
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose} sx={{ textTransform: 'none' }}>Cancel</Button>
-        <Button variant="contained" onClick={submit} disabled={busy || !preview.length} sx={{ textTransform: 'none', bgcolor: '#E53935' }}>Import {preview.length || ''}</Button>
+        <Button variant="contained" onClick={submit} disabled={busy || !preview.length} sx={{ textTransform: 'none', bgcolor: 'var(--primary)' }}>Import {preview.length || ''}</Button>
       </DialogActions>
     </Dialog>
   );

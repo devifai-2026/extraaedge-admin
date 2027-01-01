@@ -1,6 +1,7 @@
 // Trainer Mock Tests — create an MCQ test (title + questions with a correct
 // answer + marks), list tests, and view auto-scored results.
 import { useEffect, useState, useCallback } from 'react';
+import { ask } from '../../lib/ask';
 import {
   Box, Typography, Paper, MenuItem, TextField, Button, Alert, Snackbar, IconButton,
   Table, TableHead, TableRow, TableCell, TableBody, Dialog, DialogTitle, DialogContent, DialogActions, Radio,
@@ -36,8 +37,7 @@ export default function TrainerTests() {
     catch (e) { setToast({ severity: 'error', text: e.message }); } finally { setBusyId(''); }
   };
   const removeTest = async (t) => {
-    // eslint-disable-next-line no-alert
-    if (!window.confirm(`Delete "${t.title}"? This can't be undone.`)) return;
+    if (!await ask({ title: `Delete “${t.title}”?`, text: 'This cannot be undone.', yes: 'Delete', danger: true })) return;
     setBusyId(t.id);
     try { await assessmentsApi.deleteTest(t.id); load(); setToast({ severity: 'success', text: 'Test deleted' }); }
     catch (e) { setToast({ severity: 'error', text: e.message }); } finally { setBusyId(''); }
@@ -52,7 +52,7 @@ export default function TrainerTests() {
         right={(
           <>
             <CoursePicker allowAll={false} width={240} />
-            {programId && <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreateOpen(true)} sx={{ textTransform: 'none', bgcolor: '#E53935' }}>New test</Button>}
+            {programId && <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreateOpen(true)} sx={{ textTransform: 'none', bgcolor: 'var(--primary)' }}>New test</Button>}
           </>
         )}
       />
@@ -179,7 +179,7 @@ function CreateTestDialog({ programId, test, onClose, onDone, onError }) {
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose} sx={{ textTransform: 'none' }}>Cancel</Button>
-        <Button variant="contained" onClick={submit} disabled={busy} sx={{ textTransform: 'none', bgcolor: '#E53935' }}>{editing ? 'Save' : 'Create'}</Button>
+        <Button variant="contained" onClick={submit} disabled={busy} sx={{ textTransform: 'none', bgcolor: 'var(--primary)' }}>{editing ? 'Save' : 'Create'}</Button>
       </DialogActions>
     </Dialog>
   );

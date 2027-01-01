@@ -5,6 +5,7 @@
 // All three write the same table, so a hand-added candidate and an imported
 // one are indistinguishable afterwards.
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ask } from '../../lib/ask';
 import {
   Box, Button, TextField, MenuItem, Chip, IconButton, Tooltip, Snackbar, Alert,
   Dialog, DialogTitle, DialogContent, DialogActions, CircularProgress, Pagination,
@@ -161,7 +162,7 @@ export default function HiringCandidates() {
   };
 
   const remove = async (row) => {
-    if (!window.confirm(`Remove ${row.name} from the candidate pool?`)) return;
+    if (!await ask({ title: `Remove ${row.name} from the candidate pool?`, yes: 'Remove', danger: true })) return;
     try {
       await hiringApi.deleteCandidate(row.id);
       setToast({ severity: 'success', text: 'Candidate removed' });

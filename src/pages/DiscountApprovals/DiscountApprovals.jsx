@@ -106,7 +106,7 @@ export default function DiscountApprovals() {
     <Box sx={{ p: 3, maxWidth: 1000, mx: 'auto' }}>
       {/* Header */}
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 0.5 }}>
-        <LocalOfferOutlinedIcon sx={{ color: '#E53935' }} />
+        <LocalOfferOutlinedIcon sx={{ color: 'var(--primary)' }} />
         <Typography variant="h6" sx={{ flex: 1 }}>Discount Approvals</Typography>
         <Tooltip title="Refresh">
           <IconButton size="small" onClick={() => { setLoading(true); load(); }}><RefreshIcon /></IconButton>

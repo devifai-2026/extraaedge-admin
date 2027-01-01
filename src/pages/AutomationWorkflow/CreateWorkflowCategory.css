@@ -44,7 +44,7 @@
 }
 
 .workflow-category-card:hover {
-  border-color: var(--primary, #E53935);
+  border-color: var(--primary, #2F5D9B);
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
 }
 

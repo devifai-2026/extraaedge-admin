@@ -130,3 +130,28 @@ export const uploadFile = async (file, purpose, { onPct, presign } = {}) => {
   if (!presign) await uploadsApi.confirm({ purpose, r2_key: key, visibility: 'private' });
   return { r2_key: key, name: file.name, type, size: file.size };
 };
+
+// The course picked on one Trainer page is offered on the next one. `options`
+// is what this page can show: a course that is not in it counts as no choice.
+// A link that names a course (?course=) wins, and `fresh` starts with all.
+const COURSE = 'tk-course';
+export const useCourse = (options, { linked, fresh } = {}) => {
+  const [picked, setPicked] = useState(() => { try { return linked || (fresh ? '' : sessionStorage.getItem(COURSE)) || ''; } catch { return linked || ''; } });
+  const set = (id) => { setPicked(id); try { sessionStorage.setItem(COURSE, id); } catch { /* private window */ } };
+  return [options?.some((o) => o.value === picked) ? picked : '', set];
+};
+
+// errors: { field: what is wrong, or nothing }. They show once someone tries to
+// save, then the first wrong box gets the cursor: a greyed-out button never says why.
+//   const [show, check] = useErrors({ name: !f.name && 'Enter a name.' });
+//   <Field error={show.name}> … <Btn onClick={check(save)}>
+export const useErrors = (errors) => {
+  const [tried, setTried] = useState(false);
+  const check = (save) => () => {
+    if (!Object.values(errors).some(Boolean)) { setTried(false); save(); return; }
+    setTried(true);
+    requestAnimationFrame(() => document.querySelector('.tk-form [aria-invalid=true]')?.focus());
+  };
+  return [tried ? errors : {}, check];
+};
+export const seatsWrong = (v) => v !== '' && !(Number.isInteger(Number(v)) && v >= 1 && v <= 1000) && 'Enter a whole number from 1 to 1000, or leave it empty.';

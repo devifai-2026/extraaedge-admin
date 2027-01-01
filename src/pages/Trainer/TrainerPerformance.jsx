@@ -22,11 +22,11 @@ import { trainerPerformanceApi, lmsFeedbackApi, coursesApi, usersApi } from '../
 
 const STATUS_TONE = {
   on_time: 'success', late: 'warning', overdue: 'danger',
-  running: 'info', unscheduled: 'neutral',
+  running: 'info', coming: 'neutral', unscheduled: 'neutral',
 };
 const STATUS_LABEL = {
   on_time: 'On time', late: 'Late', overdue: 'Overdue',
-  running: 'Running', unscheduled: 'No dates',
+  running: 'Running', coming: 'Not started', unscheduled: 'No dates',
 };
 
 // "3 weeks" / "4 weeks 2 days" — the duration the module was planned for.

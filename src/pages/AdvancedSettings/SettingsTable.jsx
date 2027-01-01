@@ -103,7 +103,7 @@ export default function SettingsTable({
                 size="small"
                 checked={activeOnly}
                 onChange={(e) => setActiveOnly(e.target.checked)}
-                sx={{ '& .Mui-checked': { color: '#E53935' } }}
+                sx={{ '& .Mui-checked': { color: 'var(--primary)' } }}
               />
             }
             label={<span style={{ fontSize: 13 }}>Active only</span>}
@@ -114,7 +114,7 @@ export default function SettingsTable({
           <IconButton
             onClick={() => setShowFilters((v) => !v)}
             sx={{
-              color: showFilters || activeFilterCount > 0 ? '#E53935' : '#666',
+              color: showFilters || activeFilterCount > 0 ? 'var(--primary)' : '#666',
               background: showFilters ? '#fdecea' : 'transparent',
             }}
           >
@@ -129,7 +129,7 @@ export default function SettingsTable({
           </Tooltip>
         )}
         {onAdd && (
-          <IconButton onClick={onAdd} sx={{ color: '#E53935' }} title="Add new">
+          <IconButton onClick={onAdd} sx={{ color: 'var(--primary)' }} title="Add new">
             <PlaylistAddIcon />
           </IconButton>
         )}

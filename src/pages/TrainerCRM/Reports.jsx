@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Bar, DataTable, Empty, Loaded, Page, Panel, Select, Stats, Tabs, Tag } from '../../components/TrainerKit';
-import { fmtAgo, fmtDate, istDay, pct, plural, useLoad } from '../../components/TrainerKit/util';
+import { fmtAgo, fmtDate, pct, plural, useCourse, useLoad } from '../../components/TrainerKit/util';
 import { assessmentsApi, coursesApi, lmsFeedbackApi, trainerPerformanceApi } from '../../lib/endpoints';
+import { hasTab } from '../../lib/rbac';
 import { crmApi } from '../../lib/trainerCrmApi';
+import LmsAnalytics from '../LMS/LmsAnalytics';
 
 const STATUS = { on_time: ['good', 'On time'], late: ['warn', 'Finished late'], overdue: ['bad', 'Overdue'], running: ['info', 'Running'], coming: ['', 'Not started'], unscheduled: ['', 'No dates'] };
 const share = (v, low) => (v == null ? <span className="tk-faint">None yet</span> : <Tag tone={v < low ? 'bad' : 'good'}>{v}%</Tag>);
@@ -20,19 +22,17 @@ const Trainers = ({ rows }) => (
     { key: 'avg_rating', label: 'Student rating', align: 'r', render: (t) => (t.avg_rating == null ? '—' : `${t.avg_rating} of 5`) },
   ]} />
 );
-const Modules = ({ rows: all }) => {
-  const today = istDay();
-  const rows = all.map((r) => (r.status === 'running' && r.start_date && istDay(r.start_date) > today ? { ...r, status: 'coming' } : r));
+const Modules = ({ rows }) => {
   const [show, setShow] = useState('');
   return (
     <DataTable rows={show ? rows.filter((r) => (show === 'ext' ? r.extension_count > 0 : r.status === show)) : rows} idOf={(r) => `${r.module_id}:${r.batch_id}:${r.trainer_id}`} search={(r) => `${r.module_name} ${r.course_name} ${r.batch_name || ''} ${r.trainer_name || ''}`} exportName="modules" minWidth={980}
       filters={<Select aria-label="Status" value={show} onChange={(e) => setShow(e.target.value)} blank="Every status" options={[...Object.entries(STATUS).map(([value, [, label]]) => ({ value, label })), { value: 'ext', label: 'Extended' }]} />}
       empty={<Empty title="No modules here" />} columns={[
         { key: 'module_name', label: 'Module', render: (r) => <><b>{r.module_name}</b><div className="tk-mute tk-small">{r.course_name}</div></> },
-        { key: 'batch_name', label: 'Batch', render: (r) => r.batch_name || 'All batches' }, { key: 'trainer_name', label: 'Trainer', render: (r) => r.trainer_name || <span className="tk-faint">None</span> },
+        { key: 'batch_name', label: 'Batch', render: (r) => r.batch_name || 'All batches' }, { key: 'trainer_name', label: 'Trainer', render: (r) => (r.trainer_name ? <>{r.trainer_name}{r.is_owner === false && <div className="tk-mute tk-small">Stand-in</div>}</> : <span className="tk-faint">None</span>) },
         { key: 'start_date', label: 'Start', render: (r) => fmtDate(r.start_date) }, { key: 'end_date', label: 'End', render: (r) => fmtDate(r.end_date) },
         { key: 'classes_completed', label: 'Classes', align: 'r', render: (r) => `${r.classes_completed} of ${r.classes_planned}` },
-        { key: 'status', label: 'Status', value: (r) => STATUS[r.status][1], render: (r) => <><Tag tone={STATUS[r.status][0]}>{STATUS[r.status][1]}</Tag>{r.days_late > 0 && <div className="tk-small" style={{ color: '#a9221a' }}>{plural(r.days_late, 'day')} late</div>}</> },
+        { key: 'status', label: 'Status', value: (r) => STATUS[r.status][1], render: (r) => <><Tag tone={STATUS[r.status][0]}>{STATUS[r.status][1]}</Tag>{r.days_late > 0 && <div className="tk-small" style={{ color: '#a9221a' }}>{plural(r.days_late, 'day')} late</div>}{r.ready_to_close && <div className="tk-mute tk-small">All classes held. Close this module in the batch syllabus.</div>}</> },
         { key: 'extension_count', label: 'Extended', value: (r) => (r.extension_count ? `${r.extension_count}: ${r.extension_reasons.join('; ')}` : ''), render: (r) => (r.extension_count ? <span className="tk-small">{plural(r.extension_count, 'time')}: {r.extension_reasons.join('; ')}</span> : '—') },
       ]} />
   );
@@ -50,13 +50,14 @@ const BatchRows = ({ rows }) => {
 
 function Ranking() {
   const courses = useLoad(() => coursesApi.list());
-  const [pick, setPick] = useState('');
+  const options = (courses.data || []).map((c) => ({ value: c.id, label: c.name }));
+  const [pick, setPick] = useCourse(options);
   const id = pick || courses.data?.[0]?.id || '';
   const q = useLoad(() => (id ? assessmentsApi.leaderboard(id) : Promise.resolve({ data: courses.data ? [] : null })), [id, !!courses.data]);
   return (
     <>
-      <div className="tk-tools"><Select aria-label="Course" value={id} onChange={(e) => setPick(e.target.value)} options={(courses.data || []).map((c) => ({ value: c.id, label: c.name }))} /><span className="tk-mute">Scores are out of 100</span></div>
-      <Loaded q={q}>{(rows) => <DataTable rows={rows.map((r, i) => ({ ...r, rank: i + 1 }))} idOf={(r) => r.student_id} exportName={rows.length ? 'leaderboard' : undefined} minWidth={720} empty={<Empty title="No scores yet" text="Scores appear once students attend, take tests and hand in projects." />} columns={[
+      <div className="tk-tools"><Select aria-label="Course" value={id} onChange={(e) => setPick(e.target.value)} options={options} /><span className="tk-mute">Scores are out of 100</span></div>
+      <Loaded q={q}>{(rows) => <DataTable rows={rows.map((r, i) => ({ ...r, rank: i + 1 }))} idOf={(r) => r.student_id} exportName={rows.length ? 'leaderboard' : undefined} name="leaderboard" pin="name" minWidth={720} empty={<Empty title="No scores yet" text="Scores appear once students attend, take tests and hand in projects." />} columns={[
         { key: 'rank', label: 'Rank', width: 70 }, { key: 'name', label: 'Student', render: (r) => <b>{r.name}</b> }, score('total', 'Total'), score('test_score', 'Tests'), score('project_score', 'Projects'), score('capstone_score', 'Capstone'), score('interview_score', 'Interview'), score('attendance_pct', 'Attendance'),
       ]} />}</Loaded>
     </>
@@ -70,20 +71,23 @@ export default function Reports() {
   const batches = useLoad(() => crmApi.batches());
   const marking = useLoad(() => crmApi.markingReport());
   const feedback = useLoad(() => lmsFeedbackApi.staffList({}));
+  const analytics = hasTab('lms.analytics');
   const tab = params.get('tab') || 'batches';
-  const t = summary.data || []; const sum = (k) => t.reduce((n, x) => n + (x[k] || 0), 0);
-  const judged = sum('on_time') + sum('late') + sum('overdue');
+  // One module can have a row per trainer: count it once in the totals.
+  const modules = [...new Map((report.data?.rows || []).filter((r) => r.is_owner !== false).map((r) => [`${r.module_id}:${r.batch_id}`, r.status])).values()];
+  const have = (s) => modules.filter((x) => x === s).length;
+  const judged = have('on_time') + have('late') + have('overdue');
   const m = marking.data || []; const marked = m.reduce((n, x) => n + x.marked, 0);
   const wait = m.reduce((n, x) => n + x.waiting, 0);
   const ratings = (feedback.data?.rows || []).filter((r) => r.rating);
   const go = (k) => setParams(k === 'batches' ? {} : { tab: k });
   return (
     <Page title="Reports" sub="How batches, trainers and marking are doing"
-      tabs={<Tabs value={tab} onChange={go} items={[{ key: 'batches', label: 'Batches' }, { key: 'trainers', label: 'Trainers' }, { key: 'modules', label: 'Modules' }, { key: 'marking', label: 'Marking' }, { key: 'feedback', label: 'Student feedback', count: feedback.data?.rows?.length }, { key: 'ranking', label: 'Leaderboard' }]} />}>
-      <div className="tk-stack">
+      tabs={<Tabs value={tab} onChange={go} items={[{ key: 'batches', label: 'Batches' }, { key: 'trainers', label: 'Trainers' }, { key: 'modules', label: 'Modules' }, { key: 'marking', label: 'Marking' }, { key: 'feedback', label: 'Student feedback', count: feedback.data?.rows?.length }, { key: 'ranking', label: 'Leaderboard' }, ...(analytics ? [{ key: 'analytics', label: 'Analytics' }] : [])]} />}>
+      {tab === 'analytics' && analytics ? <LmsAnalytics embedded /> : <div className="tk-stack">
         <Stats items={[
-          { label: 'Modules on time', value: judged ? `${pct(sum('on_time'), judged)}%` : 'None yet', bad: judged > 0 && pct(sum('on_time'), judged) < 70, onClick: () => go('modules') },
-          { label: 'Modules overdue', value: sum('overdue'), bad: sum('overdue') > 0, onClick: () => go('modules') },
+          { label: 'Modules on time', value: judged ? `${pct(have('on_time'), judged)}%` : 'None yet', bad: judged > 0 && pct(have('on_time'), judged) < 70, onClick: () => go('modules') },
+          { label: 'Modules overdue', value: have('overdue'), bad: have('overdue') > 0, onClick: () => go('modules') },
           { label: 'Classes held', value: (batches.data || []).reduce((n, b) => n + b.classes_held, 0), onClick: () => go('batches') },
           { label: 'Waiting for marks', value: wait, bad: wait > 0, onClick: () => go('marking') },
           { label: 'Average days to mark', value: marked ? Math.round((10 * m.reduce((n, x) => n + (x.avg_days || 0) * x.marked, 0)) / marked) / 10 : 'None yet', onClick: () => go('marking') },
@@ -103,7 +107,7 @@ export default function Reports() {
           ]} />}</Loaded>}
           {tab === 'ranking' && <Ranking />}
         </Panel>
-      </div>
+      </div>}
     </Page>
   );
 }

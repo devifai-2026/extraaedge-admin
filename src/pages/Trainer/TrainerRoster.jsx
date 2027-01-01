@@ -157,7 +157,7 @@ export default function TrainerRoster() {
                       <div style={{ fontSize: 10.5, fontWeight: 700, color: today ? INK : FAINT, textTransform: 'uppercase', letterSpacing: 0.5 }}>
                         {d.toLocaleDateString('en-IN', { weekday: 'short' })}
                       </div>
-                      <div style={{ fontSize: 13, fontWeight: today ? 800 : 600, color: today ? 'var(--lms-accent, #E53935)' : MUTE }}>
+                      <div style={{ fontSize: 13, fontWeight: today ? 800 : 600, color: today ? 'var(--lms-accent, #2F5D9B)' : MUTE }}>
                         {d.getDate()}
                       </div>
                     </div>
@@ -288,8 +288,8 @@ const Lane = ({ name, tone, days, classes, leaveFor, onPick, onOpen, teamView })
                 style={{
                   textAlign: 'left', width: '100%', cursor: 'pointer', fontFamily: 'inherit',
                   borderRadius: 7, padding: '5px 7px', fontSize: 11,
-                  border: c.has_clash || c.on_leave ? '2px solid #dc2626' : '1px solid color-mix(in srgb, var(--lms-accent, #E53935) 30%, transparent)',
-                  background: c.ended_at ? '#f1f5f9' : 'color-mix(in srgb, var(--lms-accent, #E53935) 8%, #fff)',
+                  border: c.has_clash || c.on_leave ? '2px solid #dc2626' : '1px solid color-mix(in srgb, var(--lms-accent, #2F5D9B) 30%, transparent)',
+                  background: c.ended_at ? '#f1f5f9' : 'color-mix(in srgb, var(--lms-accent, #2F5D9B) 8%, #fff)',
                   color: INK,
                 }}
               >

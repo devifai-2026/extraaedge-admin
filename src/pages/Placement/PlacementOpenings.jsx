@@ -2,6 +2,7 @@
 // preview the matched-student count, fire it to those students, and manage
 // open/closed state. Posters (student-facing marketing) can be attached.
 import { useEffect, useState, useRef } from 'react';
+import { ask } from '../../lib/ask';
 import { Box, MenuItem, TextField, Button, Snackbar, Alert, Dialog, DialogTitle, DialogContent, DialogActions, FormControlLabel, Checkbox, CircularProgress } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
@@ -44,7 +45,7 @@ export default function PlacementOpenings() {
                 <button key={v} onClick={() => setStatus(v)} style={{ border: 'none', background: status === v ? '#0f172a' : '#fff', color: status === v ? '#fff' : '#475569', padding: '7px 14px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', textTransform: 'capitalize' }}>{v}</button>
               ))}
             </Box>
-            <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreateOpen(true)} disabled={companies.length === 0} sx={{ textTransform: 'none', bgcolor: '#E53935' }}>New opening</Button>
+            <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreateOpen(true)} disabled={companies.length === 0} sx={{ textTransform: 'none', bgcolor: 'var(--primary)' }}>New opening</Button>
           </>
         )}
       />
@@ -85,8 +86,7 @@ function OpeningCard({ o, onFired, onStatus, onError, onToast, navigate }) {
     if (preview.count === 0) { onError('No students match this criteria yet — adjust the criteria.'); return; }
     const names = (preview.students || []).slice(0, 8).map((s) => s.name).join(', ');
     const more = preview.count > 8 ? ` and ${preview.count - 8} more` : '';
-    // eslint-disable-next-line no-alert
-    if (!window.confirm(`Fire "${o.title}" to ${preview.count} student${preview.count === 1 ? '' : 's'}?\n\n${names}${more}`)) return;
+    if (!await ask({ title: `Send “${o.title}” to ${preview.count} student${preview.count === 1 ? '' : 's'}?`, text: `${names}${more}`, yes: 'Send' })) return;
     setBusy(true);
     try { const r = await placementApi.fire(o.id); const d = r?.data ?? r; onToast(`Fired to ${d.fired} student${d.fired === 1 ? '' : 's'} (${d.matched} matched)`); setPreview(null); onFired(); } catch (e) { onError(e.message); } finally { setBusy(false); }
   };
@@ -212,7 +212,7 @@ function CreateOpeningDialog({ companies, onClose, onDone, onError }) {
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose} sx={{ textTransform: 'none' }}>Cancel</Button>
-        <Button variant="contained" onClick={submit} disabled={busy} sx={{ textTransform: 'none', bgcolor: '#E53935' }}>{busy ? <CircularProgress size={18} /> : 'Create'}</Button>
+        <Button variant="contained" onClick={submit} disabled={busy} sx={{ textTransform: 'none', bgcolor: 'var(--primary)' }}>{busy ? <CircularProgress size={18} /> : 'Create'}</Button>
       </DialogActions>
     </Dialog>
   );

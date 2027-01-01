@@ -60,7 +60,7 @@ export default function TrainerClasses() {
         <CoursePicker allowAll={false} width={240} />
         {programId && (
           <Button variant="contained" startIcon={<AddIcon />} disabled={batches.length === 0} onClick={() => setCreateOpen(true)}
-                  sx={{ textTransform: 'none', bgcolor: '#E53935', '&:hover': { bgcolor: '#c62828' } }}>Schedule class</Button>
+                  sx={{ textTransform: 'none', bgcolor: 'var(--primary)', '&:hover': { bgcolor: 'var(--primary-dark)' } }}>Schedule class</Button>
         )}
         {programId && (
           <Box sx={{ ml: 'auto', display: 'flex', border: '1px solid #e2e8f0', borderRadius: 2, overflow: 'hidden' }}>
@@ -237,7 +237,7 @@ function CreateClassDialog({ programId, batches, modules, trainers = [], onClose
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose} sx={{ textTransform: 'none' }}>Cancel</Button>
-        <Button variant="contained" onClick={submit} disabled={busy} sx={{ textTransform: 'none', bgcolor: '#E53935' }}>Schedule</Button>
+        <Button variant="contained" onClick={submit} disabled={busy} sx={{ textTransform: 'none', bgcolor: 'var(--primary)' }}>Schedule</Button>
       </DialogActions>
     </Dialog>
   );
@@ -274,7 +274,7 @@ function RescheduleDialog({ cls, trainers = [], onClose, onDone, onError }) {
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose} sx={{ textTransform: 'none' }}>Cancel</Button>
-        <Button variant="contained" onClick={submit} disabled={busy} sx={{ textTransform: 'none', bgcolor: '#E53935' }}>Save</Button>
+        <Button variant="contained" onClick={submit} disabled={busy} sx={{ textTransform: 'none', bgcolor: 'var(--primary)' }}>Save</Button>
       </DialogActions>
     </Dialog>
   );
@@ -296,7 +296,7 @@ function ClassCalendar({ classes, onOpen }) {
   for (let d = 1; d <= days; d += 1) cells.push(new Date(year, month, d));
   const todayKey = ymd(new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()));
   const shift = (n) => setCursor((c) => new Date(c.getFullYear(), c.getMonth() + n, 1));
-  const pill = (c) => (c.started_at && !c.ended_at ? '#dc2626' : c.ended_at ? '#94a3b8' : 'var(--lms-accent, #E53935)');
+  const pill = (c) => (c.started_at && !c.ended_at ? '#dc2626' : c.ended_at ? '#94a3b8' : 'var(--lms-accent, #2F5D9B)');
   return (
     <Card pad={16}>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1.5 }}>

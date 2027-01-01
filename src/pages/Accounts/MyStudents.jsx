@@ -140,7 +140,7 @@ export default function MyStudents() {
                         </Button>
                         <Button
                           size="small" variant="contained" disableElevation startIcon={<LinkIcon />}
-                          onClick={() => copyShareLink(r.lead_id)} sx={{ textTransform: 'none', bgcolor: '#E53935', '&:hover': { bgcolor: '#c62828' } }}
+                          onClick={() => copyShareLink(r.lead_id)} sx={{ textTransform: 'none', bgcolor: 'var(--primary)', '&:hover': { bgcolor: 'var(--primary-dark)' } }}
                           disabled={!r.lead_id}
                         >
                           Send link

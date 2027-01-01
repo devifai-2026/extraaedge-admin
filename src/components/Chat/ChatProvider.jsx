@@ -40,6 +40,11 @@ export function ChatProvider({ children }) {
   const [listVersion, setListVersion] = useState(0);
   const bumpList = useCallback(() => setListVersion((v) => v + 1), []);
 
+  // Who is online, as told since this page opened; before that, a member's own
+  // `online` and `last_seen_at` from the server say it.
+  const [presence, setPresence] = useState({});
+  const seen = useCallback((m) => (m ? presence[m.user_id] ?? m : {}), [presence]);
+
   const activeIdRef = useRef(activeId);
   activeIdRef.current = activeId;
 
@@ -71,15 +76,17 @@ export function ChatProvider({ children }) {
       if (!isActiveVisible) refreshUnread();
     });
     const offConv = onSocketEvent('chat:conversation', () => { bumpList(); refreshUnread(); });
-    const offDeleted = onSocketEvent('chat:deleted', () => { refreshUnread(); });
+    const offDeleted = onSocketEvent('chat:deleted', () => { bumpList(); refreshUnread(); });
+    const offEdited = onSocketEvent('chat:edited', bumpList);
 
     // On reconnect the server truth may have moved while we were away.
     const s = getSocket();
-    const onReconnect = () => refreshUnread();
+    const onReconnect = () => { setPresence({}); bumpList(); refreshUnread(); };
+    const offPresence = onSocketEvent('chat:presence', (p) => setPresence((all) => ({ ...all, [p.user_id]: p })));
     s?.on('connect', onReconnect);
 
     return () => {
-      offUnread(); offMsg(); offConv(); offDeleted();
+      offUnread(); offMsg(); offConv(); offDeleted(); offEdited(); offPresence();
       s?.off('connect', onReconnect);
     };
   }, [enabled, refreshUnread, bumpList]);
@@ -102,13 +109,14 @@ export function ChatProvider({ children }) {
   }, []);
   const closeChat = useCallback(() => { setOpen(false); setExpanded(false); }, []);
 
+
   const value = {
     enabled, me,
     open, openChat, closeChat,
     expanded, setExpanded,
     activeId, setActiveId,
     unread, refreshUnread,
-    listVersion, bumpList,
+    listVersion, bumpList, seen,
   };
   return <ChatCtx.Provider value={value}>{children}</ChatCtx.Provider>;
 }

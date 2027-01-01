@@ -266,6 +266,9 @@ export const currentRole = () => auth.getUser()?.role || null;
 
 export const isRole = (...roles) => roles.includes(currentRole());
 
+// Trainers and head trainers: they work with students and batches, not leads.
+export const isTrainingRole = () => isRole(ROLES.TRAINER, ROLES.HEAD_TRAINER);
+
 // True when the logged-in user is PURE front line — a counsellor or a
 // telecaller. Use this instead of isRole(ROLES.COUNSELLOR) for any "does this
 // user carry a personal queue and nothing more" check: a telecaller works

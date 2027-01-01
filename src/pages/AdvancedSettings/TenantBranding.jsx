@@ -113,7 +113,7 @@ export default function TenantBranding() {
             <Button
               variant="contained" disableElevation startIcon={busy ? <CircularProgress size={16} color="inherit" /> : <UploadFileIcon />}
               disabled={busy} onClick={() => fileRef.current?.click()}
-              sx={{ bgcolor: '#E53935', '&:hover': { bgcolor: '#c62828' }, textTransform: 'none' }}
+              sx={{ bgcolor: 'var(--primary)', '&:hover': { bgcolor: 'var(--primary-dark)' }, textTransform: 'none' }}
             >
               {busy ? 'Uploading…' : (tenant?.logo_url ? 'Replace logo' : 'Upload logo')}
             </Button>

@@ -52,7 +52,7 @@ export default function TrainerAnnouncements() {
             <TextField size="small" fullWidth label="Title (optional)" value={title} onChange={(e) => setTitle(e.target.value)} sx={{ mb: 1 }} />
             <TextField size="small" fullWidth multiline minRows={2} label="Write an announcement…" value={body} onChange={(e) => setBody(e.target.value)} />
             <Box sx={{ mt: 1.5, textAlign: 'right' }}>
-              <Button variant="contained" onClick={post} disabled={!body.trim()} sx={{ textTransform: 'none', bgcolor: '#E53935' }}>Post</Button>
+              <Button variant="contained" onClick={post} disabled={!body.trim()} sx={{ textTransform: 'none', bgcolor: 'var(--primary)' }}>Post</Button>
             </Box>
           </Card>
 
@@ -117,7 +117,7 @@ function AnnouncementCard({ a, api, onChange }) {
       <Typography sx={{ fontSize: 14, color: '#334155', whiteSpace: 'pre-wrap' }}>{a.body}</Typography>
       <Typography sx={{ fontSize: 11.5, color: '#94a3b8', mt: 0.5 }}>{a.author_name || 'System'} · {fmt(a.created_at)}</Typography>
       <Box sx={{ display: 'flex', gap: 2, mt: 1, alignItems: 'center' }}>
-        <Button size="small" startIcon={likeState.liked ? <ThumbUpIcon fontSize="small" /> : <ThumbUpOffAltIcon fontSize="small" />} onClick={like} sx={{ textTransform: 'none', color: likeState.liked ? '#E53935' : '#64748b' }}>{likeState.count}</Button>
+        <Button size="small" startIcon={likeState.liked ? <ThumbUpIcon fontSize="small" /> : <ThumbUpOffAltIcon fontSize="small" />} onClick={like} sx={{ textTransform: 'none', color: likeState.liked ? 'var(--primary)' : '#64748b' }}>{likeState.count}</Button>
         <Button size="small" startIcon={<ChatBubbleOutlineIcon fontSize="small" />} onClick={toggleComments} sx={{ textTransform: 'none', color: '#64748b' }}>{a.comment_count} comments</Button>
       </Box>
       <Collapse in={open}>

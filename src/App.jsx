@@ -1,5 +1,8 @@
+import AskHost from './components/AskHost/AskHost';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom'
 import Login from './components/Login/Login'
+import { auth } from './lib/api'
+import { firstAllowedRoute } from './lib/rbac'
 import Layout from './components/Layout/Layout'
 import AnalyticsDashboard from './pages/Dashboard/AnalyticsDashboard'
 import ProtectedRoute from './components/ProtectedRoute/ProtectedRoute'
@@ -152,13 +155,17 @@ import PlacementStudentReport from './pages/Placement/PlacementStudentReport'
 import PlacementStudents from './pages/Placement/PlacementStudents'
 import PlacementAnalytics from './pages/Placement/PlacementAnalytics'
 
+// Someone already signed in goes to their own first page, not the login form.
+const LoginOrHome = () => (auth.isAuthed() ? <Navigate to={firstAllowedRoute()} replace /> : <Login />)
+
 // Each route declares the backend tab key it requires.
 // `<ProtectedRoute tab="...">` redirects to /dashboard if user lacks access.
 function App() {
   return (
     <Router>
+      <AskHost />
       <Routes>
-        <Route path="/" element={<Login />} />
+        <Route path="/" element={<LoginOrHome />} />
 
         {/* Public student admission form — outside auth + outside Layout.
             The :token comes from the BE share-link generator. */}
@@ -347,7 +354,7 @@ function App() {
         <Route path="/trainer/leaderboard" element={<ProtectedRoute tab="trainer.leaderboard"><Layout><CrmRoute to="/trainer/reports?tab=ranking" old={<TrainerLeaderboard />} /></Layout></ProtectedRoute>} />
         <Route path="/trainer/materials" element={<ProtectedRoute tab="trainer.materials"><Layout><CrmRoute to="/trainer/courses" old={<TrainerMaterials />} /></Layout></ProtectedRoute>} />
         {/* Admin + branch-manager LMS analytics + student sudo-login. */}
-        <Route path="/lms/analytics" element={<ProtectedRoute tab="lms.analytics"><Layout><LmsAnalytics /></Layout></ProtectedRoute>} />
+        <Route path="/lms/analytics" element={<ProtectedRoute tab="lms.analytics"><Layout><CrmRoute to="/trainer/reports?tab=analytics" old={<LmsAnalytics />} /></Layout></ProtectedRoute>} />
         <Route path="/tickets" element={<ProtectedRoute><Layout><Tickets /></Layout></ProtectedRoute>} />
         <Route path="/advancedsettings/org-tree" element={<ProtectedRoute tab="advanced.users_roles"><Layout><OrgTree /></Layout></ProtectedRoute>} />
         {/* Admission centers (Accounts module dropdown — managed by super_admin) */}

@@ -12,7 +12,7 @@ import { studentApi, studentAuth } from '../../lib/studentApi';
 import { resolveAssetUrl } from '../../lib/config';
 import { isEmail } from '../../lib/validators';
 
-const DEFAULT_PRIMARY = '#E53935';
+const DEFAULT_PRIMARY = '#2F5D9B';
 const DEFAULT_SECONDARY = '#0f172a';
 
 export default function StudentLogin() {
@@ -166,12 +166,12 @@ const CSS = `
 .stu-alert-ok { background: #f0fdf4; color: #15803d; }
 .stu-lbl { font-size: 12px; font-weight: 700; color: #475569; margin: 12px 0 5px; letter-spacing: .02em; }
 .stu-inp { padding: 11px 13px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 14px; outline: none; transition: border-color .15s, box-shadow .15s; width: 100%; box-sizing: border-box; }
-.stu-inp:focus { border-color: var(--primary, #E53935); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary, #E53935) 18%, transparent); }
+.stu-inp:focus { border-color: var(--primary, #2F5D9B); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary, #2F5D9B) 18%, transparent); }
 .stu-inp-err { border-color: #dc2626; }
 .stu-field-err { color: #dc2626; font-size: 12px; margin-top: 5px; }
 .stu-pw-wrap { position: relative; display: flex; align-items: center; }
 .stu-pw-toggle { position: absolute; right: 8px; background: none; border: none; color: #64748b; font-size: 12.5px; font-weight: 700; cursor: pointer; padding: 6px; }
-.stu-btn { margin-top: 22px; padding: 12px 16px; border-radius: 10px; border: none; background: var(--primary, #E53935); color: #fff; font-size: 14.5px; font-weight: 700; cursor: pointer; transition: filter .15s, transform .05s; }
+.stu-btn { margin-top: 22px; padding: 12px 16px; border-radius: 10px; border: none; background: var(--primary, #2F5D9B); color: #fff; font-size: 14.5px; font-weight: 700; cursor: pointer; transition: filter .15s, transform .05s; }
 .stu-btn:hover:not(:disabled) { filter: brightness(1.05); }
 .stu-btn:active:not(:disabled) { transform: translateY(1px); }
 .stu-btn:disabled { opacity: .65; cursor: default; }

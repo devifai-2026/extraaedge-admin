@@ -2,6 +2,7 @@
 // (stages, channels, etc.) and dynamic custom-field dropdowns (URL: cf-<uuid>).
 // URL: /advancedsettings/dropdowns/:type
 import { useEffect, useState, useCallback } from 'react';
+import { ask, say } from '../../lib/ask';
 import { useParams } from 'react-router-dom';
 import { Dialog, DialogTitle, DialogContent, DialogActions, TextField, Button, Chip, MenuItem, FormControlLabel, Switch } from '@mui/material';
 import { dropdownsApi, programsApi, customFieldsApi } from '../../lib/endpoints';
@@ -406,18 +407,18 @@ export default function DropdownDetail() {
   };
 
   const onDelete = async (row) => {
-    if (!confirm(`Delete "${row.name}"?`)) return;
+    if (!await ask({ title: `Delete “${row.name}”?`, yes: 'Delete', danger: true })) return;
     try {
       await apiDelete(row);
       load();
     } catch (e) {
-      alert(e.message || 'Delete failed');
+      say(e.message || 'Delete failed', true);
     }
   };
 
   const onSave = async () => {
     if (isCustomField) {
-      if (!form.name?.trim()) { alert('Value is required'); return; }
+      if (!form.name?.trim()) { say('Value is required', true); return; }
     } else {
       for (const f of effectiveFields) {
         if (f.type === 'program-fees') {
@@ -427,29 +428,29 @@ export default function DropdownDetail() {
           const fees = form[f.key] || {};
           if (fees.payment_mode === 'installment') {
             const cf = Number(fees.course_fees);
-            if (!cf || Number.isNaN(cf)) { alert('Course Fees is required when Mode is Installment.'); return; }
+            if (!cf || Number.isNaN(cf)) { say('Course Fees is required when Mode is Installment.', true); return; }
             const reg = Number(fees.registration_amount || 0);
             const slots = (fees.fee_installments || [])
               .map((r) => Number(r.amount || 0))
               .filter((n) => n > 0);
-            if (!slots.length) { alert('Add at least one installment amount.'); return; }
+            if (!slots.length) { say('Add at least one installment amount.', true); return; }
             const sum = reg + slots.reduce((a, b) => a + b, 0);
             if (Math.abs(sum - cf) > 0.01) {
-              alert(`Registration + installments (${sum.toFixed(2)}) must equal course fees (${cf.toFixed(2)}).`);
+              say(`Registration + installments (${sum.toFixed(2)}) must equal course fees (${cf.toFixed(2)}).`, true);
               return;
             }
           } else if (fees.payment_mode === 'full') {
-            if (!fees.course_fees) { alert('Course Fees is required when Mode is Full.'); return; }
+            if (!fees.course_fees) { say('Course Fees is required when Mode is Full.', true); return; }
           }
           continue;
         }
-        if (f.required && !form[f.key]) { alert(`${f.label} is required`); return; }
+        if (f.required && !form[f.key]) { say(`${f.label} is required`, true); return; }
         // Number lower-bound check (defaults to 0; allow override via f.min on the field config).
         if (f.type === 'number' && form[f.key] !== '' && form[f.key] != null) {
           const n = Number(form[f.key]);
           const min = f.min ?? 0;
-          if (Number.isNaN(n)) { alert(`${f.label} must be a number`); return; }
-          if (n < min) { alert(`${f.label} cannot be less than ${min}`); return; }
+          if (Number.isNaN(n)) { say(`${f.label} must be a number`, true); return; }
+          if (n < min) { say(`${f.label} cannot be less than ${min}`, true); return; }
         }
       }
     }
@@ -493,7 +494,7 @@ export default function DropdownDetail() {
       setEditingRow(null);
       load();
     } catch (e) {
-      alert(e.message || 'Save failed');
+      say(e.message || 'Save failed', true);
     } finally {
       setSaving(false);
     }
@@ -689,7 +690,7 @@ export default function DropdownDetail() {
         </DialogContent>
         <DialogActions>
           <Button onClick={() => { setDialogOpen(false); setEditingRow(null); }}>Cancel</Button>
-          <Button variant="contained" onClick={onSave} disabled={saving} sx={{ background: '#E53935' }}>
+          <Button variant="contained" onClick={onSave} disabled={saving} sx={{ background: 'var(--primary)' }}>
             {saving ? 'Saving…' : (editingRow ? 'Save' : 'Add')}
           </Button>
         </DialogActions>
@@ -787,7 +788,7 @@ function ProgramFeesField({ label, value, onChange }) {
             <div style={{ fontSize: 12, color: '#475569', fontWeight: 600 }}>
               Fees Payment Breakup
             </div>
-            <Button size="small" onClick={distributeEvenly} sx={{ textTransform: 'none', color: '#E53935' }} disabled={!cf}>
+            <Button size="small" onClick={distributeEvenly} sx={{ textTransform: 'none', color: 'var(--primary)' }} disabled={!cf}>
               Distribute evenly
             </Button>
           </div>

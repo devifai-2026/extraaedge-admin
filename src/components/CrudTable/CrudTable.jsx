@@ -2,6 +2,7 @@
 // Page passes: title, columns (array of {key,label,render?}), loadFn, deleteFn?, onRowClick?,
 // extraActions (rendered next to Refresh), createButton (rendered next to extraActions).
 import { useEffect, useState, useCallback } from 'react';
+import { ask, say } from '../../lib/ask';
 import { Button, CircularProgress, TextField, Pagination } from '@mui/material';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import { isRole } from '../../lib/rbac';
@@ -50,8 +51,8 @@ export default function CrudTable({
 
   const handleDelete = async (id) => {
     if (!deleteFn) return;
-    if (!confirm('Delete this item?')) return;
-    try { await deleteFn(id); load(); } catch (e) { alert(e.message); }
+    if (!await ask({ title: 'Delete this item?', yes: 'Delete', danger: true })) return;
+    try { await deleteFn(id); load(); } catch (e) { say(e.message, true); }
   };
 
   return (

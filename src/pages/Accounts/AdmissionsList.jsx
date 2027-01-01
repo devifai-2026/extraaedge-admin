@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ask } from '../../lib/ask';
 import { useHref, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Button, IconButton, TextField, InputAdornment, Tooltip, Autocomplete, MenuItem,
@@ -628,11 +629,9 @@ const dropAction = {
   label: 'Drop student',
   color: '#dc2626',
   icon: <PersonOffIcon fontSize="small" />,
-  onClick: (r) => {
-    // eslint-disable-next-line no-alert
-    if (!window.confirm(`Drop ${fullName(r) || 'this student'}? This stops all reminders and moves them to Drop Candidates.`)) return Promise.resolve();
-    const reason = window.prompt('Reason for drop (optional):') || '';
-    return admissionsApi.drop(r.id, reason);
+  onClick: async (r) => {
+    const reason = await ask({ title: `Drop ${fullName(r) || 'this student'}?`, text: 'All reminders stop and they move to Drop Candidates.', reason: 'Reason (optional)', optional: true, yes: 'Drop', danger: true });
+    if (reason !== false) await admissionsApi.drop(r.id, reason);
   },
 };
 
@@ -647,9 +646,9 @@ export const AttendingsPage = () => (
         label: 'Move to Break',
         color: '#f59e0b',
         icon: <PauseCircleIcon fontSize="small" />,
-        onClick: (r) => {
-          const reason = window.prompt('Reason for break (optional):') || '';
-          return admissionsApi.break(r.id, reason);
+        onClick: async (r) => {
+          const reason = await ask({ title: `Move ${fullName(r) || 'this student'} to Break?`, reason: 'Reason (optional)', optional: true, yes: 'Move to Break' });
+          if (reason !== false) await admissionsApi.break(r.id, reason);
         },
       },
       dropAction,

@@ -246,8 +246,8 @@ export default function StaleHandovers() {
               padding: '8px 18px', border: 'none', cursor: 'pointer', fontSize: 14,
               background: 'transparent',
               fontWeight: view === tb.v ? 700 : 500,
-              color: view === tb.v ? '#c62828' : '#666',
-              borderBottom: view === tb.v ? '2px solid #c62828' : '2px solid transparent',
+              color: view === tb.v ? 'var(--primary)' : '#666',
+              borderBottom: view === tb.v ? '2px solid var(--primary)' : '2px solid transparent',
             }}
           >{tb.label}</button>
         ))}

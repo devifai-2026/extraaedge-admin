@@ -6,15 +6,17 @@ import { DndContext, PointerSensor, useDraggable, useDroppable, useSensor, useSe
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import { Btn, DataTable, Drawer, Failed, IconBtn, Page, Panel, Seg, Select, Skeleton, Empty } from '../../components/TrainerKit';
-import { DAYS, fmtDate, fmtDay, fmtTime, huesFor, plural, istDay, istMinutes, plusDays, toInstant, toast, useAction, useLoad, useTick, weekdayOf } from '../../components/TrainerKit/util';
+import { DAYS, fmtDate, fmtDay, fmtTime, huesFor, plural, istDay, istMinutes, plusDays, toInstant, useAction, useLoad, useTick, weekdayOf } from '../../components/TrainerKit/util';
 import { auth } from '../../lib/api';
 import { classesApi } from '../../lib/endpoints';
 import { crmApi } from '../../lib/trainerCrmApi';
+import { CAREFUL, topicOf, warningOf } from './classText';
 import { BatchSelect, ClassTag, StartButton } from './parts';
 import useConfirm from './useConfirm';
 import ScheduleDrawer from './ScheduleDrawer';
 
-const HOUR = 52;
+// Tall enough for a half-hour class to show its topic and batch on two lines.
+const HOUR = 72;
 const hm = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 const monday = (d) => plusDays(d, -((weekdayOf(d) + 6) % 7));
 const rangeOf = (view, day) => {
@@ -60,11 +62,13 @@ function Event({ c, lane, of, from, movable, onOpen }) {
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: c.id, disabled: !movable });
   const top = ((istMinutes(c.starts_at) - from * 60) / 60) * HOUR;
   const h = Math.max(22, ((new Date(c.ends_at) - new Date(c.starts_at)) / 3600000) * HOUR - 2);
+  const topic = topicOf(c);
+  const time = `${fmtTime(c.starts_at)} to ${fmtTime(c.ends_at)}`;
   return (
-    <button ref={setNodeRef} type="button" {...listeners} {...attributes} title={`${c.title}, ${c.batch_name}, ${c.trainer_name || 'no trainer'}${c.has_clash ? '. Overlaps another class' : ''}`}
-      className={`tk-ev ${demoClass(c)} ${isOff(c) ? 'off' : ''} ${c.has_clash && !isOff(c) ? 'clash' : ''} ${isDragging ? 'drag' : ''}`} onClick={(e) => { e.stopPropagation(); onOpen(c); }}
+    <button ref={setNodeRef} type="button" {...listeners} {...attributes} title={`${[topic, c.title !== topic && c.title, c.batch_name, time, c.trainer_name || 'No trainer'].filter(Boolean).join('\n')}${c.has_clash ? '\nOverlaps another class' : ''}`}
+      className={`tk-ev ${h < 32 ? 'short' : h > 100 ? 'tall' : h > 48 ? 'mid' : ''} ${demoClass(c)} ${isOff(c) ? 'off' : ''} ${c.has_clash && !isOff(c) ? 'clash' : ''} ${isDragging ? 'drag' : ''}`} onClick={(e) => { e.stopPropagation(); onOpen(c); }}
       style={{ '--ev': c.hue, top, height: h, left: `calc(${(100 * lane) / of}% + 2px)`, width: `calc(${100 / of}% - 5px)`, transform: transform ? `translate(${transform.x}px, ${transform.y}px)` : undefined, cursor: movable ? 'grab' : 'pointer' }}>
-      <b>{c.title}</b>{h > 34 && <span>{fmtTime(c.starts_at)} · {c.batch_name}</span>}{h > 62 && <div>{c.trainer_name || 'No trainer'}</div>}
+      <b>{topic}</b><span className="batch">{c.batch_name}</span>{h > 48 && <span>{fmtTime(c.starts_at)} · {c.trainer_name || 'No trainer'}</span>}
     </button>
   );
 }
@@ -117,7 +121,7 @@ const Month = ({ from, day, classes, holidays, onDay, onOpen }) => (
       return (
         <div key={d} className={`d ${d.slice(0, 7) !== day.slice(0, 7) ? 'out' : ''}`}>
           <button type="button" className={`n ${d === istDay() ? 'today' : ''}`} onClick={() => onDay(d)} aria-label={`Open ${fmtDate(d)}`}>{Number(d.slice(8))}</button>{off && <span className="tk-small" style={{ color: '#87520a' }}> {off.name}</span>}
-          {list.slice(0, 3).map((c) => <button key={c.id} type="button" className={`e ${demoClass(c)}`} style={{ '--ev': c.hue }} title={`${c.title}, ${c.batch_name}`} onClick={() => onOpen(c)}>{fmtTime(c.starts_at)} {c.title}</button>)}
+          {list.slice(0, 3).map((c) => <button key={c.id} type="button" className={`e ${demoClass(c)}`} style={{ '--ev': c.hue }} title={`${fmtTime(c.starts_at)}\n${topicOf(c)}\n${c.batch_name}`} onClick={() => onOpen(c)}><b>{fmtTime(c.starts_at)} {topicOf(c)}</b><span>{c.batch_name}</span></button>)}
           {list.length > 3 && <button type="button" className="tk-link tk-small tk-mute" onClick={() => onDay(d)}>{list.length - 3} more</button>}
         </div>
       );
@@ -127,12 +131,20 @@ const Month = ({ from, day, classes, holidays, onDay, onOpen }) => (
 
 export default function Calendar() {
   const navigate = useNavigate();
-  const [params] = useSearchParams();
-  const [view, setView] = useState(() => (window.innerWidth < 768 ? 'list' : 'week'));
-  const [day, setDay] = useState(istDay());
+  const [params, setParams] = useSearchParams();
+  // The view and date live in the address, so Back from a class returns here.
+  const asked = params.get('view');
+  const view = ['day', 'week', 'month', 'list'].includes(asked) ? asked : (window.innerWidth < 768 ? 'list' : 'week');
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(params.get('day') || '') ? params.get('day') : istDay();
+  const show = (next) => setParams((p) => { Object.entries(next).forEach(([k, v]) => p.set(k, v)); return p; }, { replace: true });
+  const setDay = (d) => show({ day: d });
+  const setView = (v) => show({ view: v });
+  const openClass = (c) => navigate(c.leads ? '/demo-classes' : `/trainer/class/${c.id}`, { state: { back: { to: `/trainer/calendar?view=${view}&day=${day}`, label: 'Calendar' } } });
   const [batch, setBatch] = useState('');
   const [trainer, setTrainer] = useState(() => params.get('trainer') || (auth.getUser()?.role === 'trainer' ? auth.getUser().id : ''));
-  const [open, setOpen] = useState(null);
+  const [shown, setOpen] = useState(null);
+  // ?new=1: opened from the Create menu.
+  const open = shown || (params.get('new') === '1' ? { add: {} } : null);
   const [confirm, ask] = useConfirm();
   useTick();
   const [busy, run] = useAction();
@@ -167,10 +179,11 @@ export default function Calendar() {
     return [...shown.map((t) => ({ key: t.id, day, trainer: t.id, label: t.name, note: away(t.id, day) ? 'On leave' : '' })), ...(none ? [{ key: 'none', day, trainer: '', label: 'No trainer' }] : [])];
   })();
 
-  const save = (c, body, allow) => run(async () => {
-    try { return await classesApi.update(c.id, { ...body, allow_clash: allow }); } catch (e) {
-      if (!e.data?.error?.details?.clashes) throw e;
-      ask({ title: 'This overlaps', text: e.message, yes: 'Move anyway', run: () => save(c, body, true) });
+  const save = (c, body, allow = CAREFUL) => run(async () => {
+    try { return await classesApi.update(c.id, { ...body, ...allow }); } catch (e) {
+      const warn = warningOf(e);
+      if (!warn) throw e;
+      ask({ title: warn.flag === 'allow_clash' ? 'This overlaps' : 'Check the date', text: warn.text, yes: 'Move anyway', run: () => save(c, body, { ...allow, [warn.flag]: true }) });
       return null;
     }
   }, (r) => r && 'Class moved. Students were told.').then(() => q.reload());
@@ -179,12 +192,11 @@ export default function Calendar() {
     const changedTrainer = col.trainer !== undefined && col.trainer !== (c.trainer_id || '');
     if (changedTrainer) body.trainer_id = col.trainer || null;
     if (new Date(body.starts_at).getTime() === new Date(c.starts_at).getTime() && !changedTrainer) return;
-    if (new Date(body.starts_at) < new Date()) { toast('A class cannot be moved into the past', true); return; }
-    ask({ title: 'Move this class?', text: `${c.title}: ${fmtDay(body.starts_at)}, ${fmtTime(body.starts_at)}${changedTrainer ? `, with ${col.label}` : ''}`, yes: 'Move', run: () => save(c, body, false) });
+    ask({ title: 'Move this class?', text: `${topicOf(c)}, ${c.batch_name}: ${fmtDay(body.starts_at)}, ${fmtTime(body.starts_at)}${changedTrainer ? `, with ${col.label}` : ''}`, yes: 'Move', run: () => save(c, body) });
   };
   const remove = (c, all) => ask({
-    title: all ? 'Cancel this and all later classes?' : 'Cancel this class?', text: `${c.combined_id ? `It is cancelled for ${c.batch_name}. ` : ''}Students are told. This cannot be undone.`, yes: all ? 'Cancel classes' : 'Cancel class', danger: true,
-    run: () => run(() => (all ? crmApi.cancelSeries(c.series_id, c.id) : classesApi.remove(c.id)), 'Cancelled').then(() => { setOpen(null); q.reload(); }),
+    title: all ? 'Cancel this and all later classes?' : 'Cancel this class?', text: `${c.combined_id ? `It is cancelled for ${c.batch_name}. ` : ''}Students are told the reason. This cannot be undone.`, reason: 'Reason', yes: all ? 'Cancel classes' : 'Cancel class', danger: true,
+    run: (reason) => run(() => (all ? crmApi.cancelSeries(c.series_id, c.id, reason) : classesApi.cancel(c.id, reason)), 'Cancelled').then(() => { setOpen(null); q.reload(); }),
   });
   const label = view === 'day' ? fmtDate(day, true) : view === 'month' ? new Date(`${day}T12:00:00Z`).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }) : `${fmtDate(from)} to ${fmtDate(plusDays(to, -1), true)}`;
 
@@ -202,18 +214,18 @@ export default function Calendar() {
       {!d ? <Panel>{q.error ? <Failed error={q.error} retry={q.reload} /> : <Skeleton rows={10} />}</Panel> : (
         <>
           {(view === 'week' || view === 'day') && <TimeGrid key={view} cols={cols} classes={classes} canDrag={d.is_team_view && mayChange && !busy} onDrop={drop} onOpen={(c) => setOpen({ cls: c })} onSlot={(col, start) => setOpen({ add: { day: col.day, start, trainer_id: col.trainer || (trainer !== 'none' ? trainer : ''), batch_id: batch } })} />}
-          {view === 'month' && <Month from={from} day={day} classes={classes} holidays={d.holidays} onDay={(x) => { setDay(x); setView('day'); }} onOpen={(c) => setOpen({ cls: c })} />}
+          {view === 'month' && <Month from={from} day={day} classes={classes} holidays={d.holidays} onDay={(x) => show({ day: x, view: 'day' })} onOpen={(c) => setOpen({ cls: c })} />}
           {view === 'list' && (
-            <Panel><DataTable rows={classes} search={(c) => `${c.title} ${c.batch_name} ${c.trainer_name || ''}`} onRow={(c) => navigate(c.leads ? '/demo-classes' : `/trainer/class/${c.id}`)} exportName="classes" minWidth={720}
+            <Panel><DataTable rows={classes} search={(c) => `${topicOf(c)} ${c.title} ${c.batch_name} ${c.trainer_name || ''}`} onRow={openClass} exportName="classes" minWidth={720}
               empty={<Empty title="No classes in these dates" action={<Btn onClick={() => setOpen({ add: {} })}>Schedule class</Btn>} />} columns={[
                 { key: 'starts_at', label: 'When', render: (c) => <><b>{fmtDay(c.starts_at)}</b><div className="tk-mute tk-small">{fmtTime(c.starts_at)} to {fmtTime(c.ends_at)}</div></> },
-                { key: 'title', label: 'Class', render: (c) => <><div className="tk-b">{c.title}</div><div className="tk-mute tk-small">{c.module_name}</div></> },
+                { key: 'title', label: 'Topic', value: topicOf, render: (c) => <><div className="tk-b">{topicOf(c)}</div><div className="tk-mute tk-small">{[c.title !== topicOf(c) && c.title, c.module_name].filter(Boolean).join(' · ')}</div></> },
                 { key: 'batch_name', label: 'Batch' }, { key: 'trainer_name', label: 'Trainer' }, { key: 'completion_status', label: 'Status', render: (c) => <ClassTag cls={c} /> },
               ]} /></Panel>
           )}
         </>
       )}
-      {open?.add && <ScheduleDrawer at={open.add} onClose={() => setOpen(null)} onDone={q.reload} />}
+      {open?.add && <ScheduleDrawer at={open.add} onClose={() => { setOpen(null); if (params.has('new')) setParams((p) => { p.delete('new'); return p; }, { replace: true }); }} onDone={q.reload} />}
       {open?.edit && <ScheduleDrawer cls={open.edit} onClose={() => setOpen(null)} onDone={q.reload} />}
       {open?.cls?.leads && (
         <Drawer title={open.cls.title} sub={`${fmtDay(open.cls.starts_at)}, ${fmtTime(open.cls.starts_at)} to ${fmtTime(open.cls.ends_at)}`} width={400} onClose={() => setOpen(null)}
@@ -227,10 +239,10 @@ export default function Calendar() {
       )}
       {open?.cls && !open.cls.leads && (
         <Drawer title={open.cls.title} sub={`${fmtDay(open.cls.starts_at)}, ${fmtTime(open.cls.starts_at)} to ${fmtTime(open.cls.ends_at)}`} width={400} onClose={() => setOpen(null)}
-          footer={<><StartButton cls={open.cls} kind="" onDone={q.reload} /><Btn kind="primary" onClick={() => navigate(`/trainer/class/${open.cls.id}`)}>Open class</Btn></>}>
+          footer={<><StartButton cls={open.cls} kind="" onDone={q.reload} /><Btn kind="primary" onClick={() => openClass(open.cls)}>Open class</Btn></>}>
           <div className="tk-form">
             <div><ClassTag cls={open.cls} /></div>
-            {[['Batch', open.cls.batch_name], ['Course', open.cls.program_name], ['Module', open.cls.module_name], ['Trainer', open.cls.trainer_name || 'Not decided'], ['Where', open.cls.mode === 'offline' ? 'In person' : open.cls.meeting_url ? 'Online' : 'Online, no link yet']].filter(([, v]) => v).map(([k, v]) => <div key={k} className="tk-row"><span className="tk-mute" style={{ width: 70 }}>{k}</span><b className="tk-grow">{v}</b></div>)}
+            {[['Topic', open.cls.topics?.join(', ') || 'Not picked'], ['Batch', open.cls.batch_name], ['Course', open.cls.program_name], ['Module', open.cls.module_name], ['Trainer', open.cls.trainer_name || 'Not decided'], ['Where', open.cls.mode === 'offline' ? 'In person' : open.cls.meeting_url ? 'Online' : 'Online, no link yet']].filter(([, v]) => v).map(([k, v]) => <div key={k} className="tk-row"><span className="tk-mute" style={{ width: 70 }}>{k}</span><b className="tk-grow">{v}</b></div>)}
             {mayChange && canMove(open.cls) && <div className="tk-row wrap"><Btn size="sm" onClick={() => setOpen({ edit: open.cls })}>Edit or move</Btn><Btn size="sm" kind="danger" onClick={() => remove(open.cls)}>Cancel class</Btn>{open.cls.series_id && <Btn size="sm" kind="danger" onClick={() => remove(open.cls, true)}>Cancel all later ones</Btn>}</div>}
           </div>
         </Drawer>

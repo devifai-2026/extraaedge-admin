@@ -59,5 +59,5 @@ const wrap = { minHeight: '100vh', display: 'flex', alignItems: 'center', justif
 const card = { background: '#fff', padding: 32, borderRadius: 14, border: '1px solid #e2e8f0', width: '100%', maxWidth: 380, boxShadow: '0 24px 60px -30px rgba(15,23,42,0.35)', display: 'flex', flexDirection: 'column' };
 const lbl = { fontSize: 12, fontWeight: 600, color: '#475569', margin: '10px 0 4px' };
 const inp = { padding: '10px 12px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: 14, outline: 'none' };
-const btn = { marginTop: 20, padding: '11px 16px', borderRadius: 8, border: 'none', background: '#E53935', color: '#fff', fontSize: 14, fontWeight: 700, cursor: 'pointer' };
+const btn = { marginTop: 20, padding: '11px 16px', borderRadius: 8, border: 'none', background: 'var(--lms-accent, #2F5D9B)', color: '#fff', fontSize: 14, fontWeight: 700, cursor: 'pointer' };
 const alertErr = { background: '#fef2f2', color: '#b91c1c', padding: '8px 12px', borderRadius: 8, fontSize: 13, marginBottom: 12 };

@@ -22,6 +22,6 @@ export const uploadChatFile = async (file, purpose, extraMeta = {}) => {
   await uploadsApi.confirm({ r2_key: presign.r2_key, purpose, size_bytes: file.size, visibility: 'private' });
   return {
     r2_key: presign.r2_key,
-    meta: { mime: file.type, size: file.size, ...extraMeta },
+    meta: { mime: file.type, size: file.size, name: file.name.slice(0, 200), ...extraMeta },
   };
 };

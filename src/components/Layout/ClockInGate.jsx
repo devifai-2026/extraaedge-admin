@@ -9,10 +9,12 @@
 // (tenant.clock_in_enforced === false) — matches requireClockIn's own
 // per-tenant gate so the UI never blocks more than the API actually does.
 import { useCallback, useEffect, useState } from 'react';
+import { say } from '../../lib/ask';
 import { Button } from '@mui/material';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
 import { workSessionsApi, auth } from '../../lib/endpoints';
+import { onWorkSession, workSessionChanged } from '../../lib/workSession';
 
 const RECHECK_MS = 20_000;
 const ANCHOR_ID = 'work-timer-anchor';
@@ -46,7 +48,9 @@ export default function ClockInGate({ enabled }) {
     const onFlag = () => check();
     window.addEventListener('ee:clock-in-required', onFlag);
     const interval = setInterval(check, RECHECK_MS);
+    const off = onWorkSession(check);
     return () => {
+      off();
       window.removeEventListener('ee:clock-in-required', onFlag);
       clearInterval(interval);
     };
@@ -74,9 +78,10 @@ export default function ClockInGate({ enabled }) {
     setBusy(true);
     try {
       await (session.stoppedToday ? workSessionsApi.restartDay() : workSessionsApi.start());
+      workSessionChanged();
       await check();
     } catch (e) {
-      alert(e.message || 'Could not start your timer — please try again.');
+      say(e.message || 'Could not start your timer — please try again.', true);
     } finally {
       setBusy(false);
     }

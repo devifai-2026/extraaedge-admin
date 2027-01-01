@@ -207,7 +207,7 @@ const FocusCard = ({ cls, now, busy, onJoin, onStart, onEnd, onConsole }) => {
       : `${fmtDay(cls.starts_at)} · ${fmtTime(cls.starts_at)}`;
 
   return (
-    <Card style={{ borderLeft: `4px solid ${state === 'live' ? '#dc2626' : 'var(--lms-accent, #E53935)'}` }}>
+    <Card style={{ borderLeft: `4px solid ${state === 'live' ? '#dc2626' : 'var(--lms-accent, #2F5D9B)'}` }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
         {state === 'live'
           ? <Badge tone="danger">● LIVE</Badge>

@@ -155,7 +155,7 @@ export const CoursePicker = ({ allowAll = true, max = 5 }) => {
               borderRadius: 999, padding: '6px 13px', fontSize: 12.5,
               fontWeight: on ? 700 : 550, whiteSpace: 'nowrap',
               background: on ? '#fff' : 'transparent',
-              color: on ? 'var(--lms-accent, #E53935)' : '#64748b',
+              color: on ? 'var(--lms-accent, #2F5D9B)' : '#64748b',
               boxShadow: on ? '0 1px 3px rgba(15,23,42,0.12)' : 'none',
             }}
           >

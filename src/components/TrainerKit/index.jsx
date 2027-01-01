@@ -1,6 +1,6 @@
 // Building blocks for the Trainer CRM pages. Kept apart from lib/lmsUi.jsx,
 // which the student, HR, placement and payroll pages depend on.
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { cloneElement, isValidElement, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Dialog, Drawer as MuiDrawer, Menu as MuiMenu, MenuItem } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
@@ -9,6 +9,7 @@ import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import MoreHorizIcon from '@mui/icons-material/MoreHoriz';
+import ViewColumnIcon from '@mui/icons-material/ViewColumnOutlined';
 import DownloadIcon from '@mui/icons-material/FileDownloadOutlined';
 import { downloadCsv } from '../../lib/exportTable';
 import { matchesWords } from '../../lib/matchesWords';
@@ -104,7 +105,13 @@ export const Stats = ({ items }) => (
   </div>
 );
 
-export const Field = ({ label, hint, children }) => <label className="tk-field"><span>{label}</span>{children}{hint && <small>{hint}</small>}</label>;
+// `need` marks it as required, `error` is shown under the box in place of the hint.
+export const Field = ({ label, hint, need, error, children }) => (
+  <label className="tk-field"><span>{label}{need && <em aria-hidden="true"> *</em>}</span>
+    {(need || error) && isValidElement(children) ? cloneElement(children, { 'aria-required': need || undefined, 'aria-invalid': error ? true : undefined }) : children}
+    {error ? <small className="bad" role="alert">{error}</small> : hint && <small>{hint}</small>}
+  </label>
+);
 export const Input = ({ className = '', ...p }) => <input className={`tk-in ${className}`} {...p} />;
 export const Area = (p) => <textarea className="tk-in" rows={3} {...p} />;
 export const Select = ({ options, blank, ...p }) => (
@@ -138,20 +145,23 @@ export const Drawer = ({ title, sub, onClose, footer, width = 480, busy, childre
 };
 
 // ask = { title, text, yes, danger, reason: 'label', run(reason) }
-export const Confirm = ({ ask, onClose }) => {
+// `ask.reason` asks for a text of 5 letters or more; `optional` lets it be empty,
+// `match` wants exactly that word.
+export const Confirm = ({ ask, onClose, top }) => {
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const id = useId();
+  const ready = !ask.reason || ask.optional || (ask.match ? reason.trim() === ask.match : reason.trim().length >= 5);
   const go = async () => { setBusy(true); try { await ask.run(reason.trim()); } finally { setBusy(false); onClose(); } };
   return (
-    <Dialog open onClose={() => !busy && onClose()} maxWidth="xs" fullWidth aria-labelledby={id}>
+    <Dialog open onClose={() => !busy && onClose()} maxWidth="xs" fullWidth aria-labelledby={id} sx={top && { zIndex: top }}>
       <div className="tk-pop tk-dialog">
         <h2 id={id}>{ask.title}</h2>
         {ask.text && <div className="tk-mute">{ask.text}</div>}
         {ask.reason && <div style={{ marginTop: 12 }}><Field label={ask.reason}><Area value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} autoFocus /></Field></div>}
         <div className="tk-row" style={{ justifyContent: 'flex-end', marginTop: 16 }}>
           <Btn onClick={onClose} disabled={busy}>Cancel</Btn>
-          <Btn kind={ask.danger ? 'danger' : 'primary'} onClick={go} disabled={busy || (ask.reason && reason.trim().length < 5)}>{ask.yes || 'Yes'}</Btn>
+          <Btn kind={ask.danger ? 'danger' : 'primary'} onClick={go} disabled={busy || !ready}>{ask.yes || 'Yes'}</Btn>
         </div>
       </div>
     </Dialog>
@@ -178,24 +188,53 @@ const compare = (a, b) => {
   if (b == null || b === '') return -1;
   return typeof a === 'number' && typeof b === 'number' ? a - b : String(a).localeCompare(String(b), 'en', { numeric: true });
 };
+// 1 … 4 [5] 6 … 12
+const pageList = (at, pages) => {
+  const near = new Set([0, pages - 1, at - 1, at, at + 1].filter((n) => n >= 0 && n < pages));
+  return [...near].sort((a, b) => a - b).flatMap((n, i, l) => (i && n - l[i - 1] === 2 ? [n - 1, n] : i && n - l[i - 1] > 2 ? [`gap${n}`, n] : [n]));
+};
+// Columns a person has hidden, kept in this browser per table.
+const useHidden = (name) => {
+  const key = name && `tk-hidden:${name}`;
+  const [hidden, setHidden] = useState(() => { try { return JSON.parse(localStorage.getItem(key)) || []; } catch { return []; } });
+  return [hidden, (next) => { setHidden(next); try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* private window: lasts until reload */ } }];
+};
+const ColumnPicker = ({ columns, hidden, onChange }) => {
+  const [at, setAt] = useState(null);
+  return (
+    <>
+      <Btn kind="quiet" size="sm" aria-haspopup="menu" onClick={(e) => setAt(e.currentTarget)}><ViewColumnIcon />Columns{hidden.length > 0 && ` (${hidden.length} hidden)`}</Btn>
+      <MuiMenu anchorEl={at} open={!!at} onClose={() => setAt(null)}>
+        {columns.map((c) => { const on = !hidden.includes(c.key); return <MenuItem key={c.key} dense role="menuitemcheckbox" aria-checked={on} onClick={() => onChange(on ? [...hidden, c.key] : hidden.filter((x) => x !== c.key))}><input type="checkbox" checked={on} readOnly tabIndex={-1} aria-hidden="true" style={{ marginRight: 8 }} />{c.label}</MenuItem>; })}
+      </MuiMenu>
+    </>
+  );
+};
 // columns: [{ key, label, value?(row) for sort/export, render?(row), align, width, plain }]
-export const DataTable = ({ columns, rows, search, filters, tools, onRow, selected, onSelect, empty, exportName, pageSize = 25, sort: first, minWidth = 640, idOf = (r) => r.id }) => {
+// `pin`: the column that stays in view when the table scrolls sideways (the first one).
+// `name`: turns on the column chooser; a table with an export has it already.
+export const DataTable = ({ columns: every, pin = every[0]?.key, rows, search, filters, tools, onRow, selected, onSelect, empty, exportName, name = exportName, pageSize = 25, sort: first, minWidth = 640, idOf = (r) => r.id }) => {
   const [q, setQ] = useState('');
   const [sort, setSort] = useState(first || null);
   const [page, setPage] = useState(0);
+  const [off, setOff] = useHidden(name);
+  const optional = every.filter((c) => c.label && c.key !== pin);
+  const hidden = off.filter((key) => optional.some((c) => c.key === key));
+  const columns = every.filter((c) => !hidden.includes(c.key));
   const shown = useMemo(() => {
     let out = q.trim() && search ? rows.filter((r) => matchesWords(search(r), q)) : rows;
-    const c = sort && columns.find((x) => x.key === sort.key);
+    const c = sort && every.find((x) => x.key === sort.key);
     if (c) out = [...out].sort((a, b) => { const x = valueOf(c, a); const y = valueOf(c, b); const n = compare(x, y); return x == null || y == null || x === '' || y === '' ? n : n * (sort.desc ? -1 : 1); });
     return out;
-  }, [rows, q, search, sort, columns]);
+  }, [rows, q, search, sort, every]);
   const pages = Math.max(1, Math.ceil(shown.length / pageSize));
   const at = Math.min(page, pages - 1);
   const view = shown.slice(at * pageSize, at * pageSize + pageSize);
   const ids = shown.map(idOf);
   const all = !!selected && ids.length > 0 && ids.every((i) => selected.has(i));
   const flip = (id) => { const n = new Set(selected); if (n.has(id)) n.delete(id); else n.add(id); onSelect(n); };
-  const bar = search || filters || tools || exportName;
+  const choose = name && optional.length > 3 && rows.length > 0;
+  const bar = search || filters || tools || exportName || choose;
   return (
     <>
       {bar && (
@@ -204,8 +243,9 @@ export const DataTable = ({ columns, rows, search, filters, tools, onRow, select
           {filters}
           <span className="tk-grow" />
           {tools}
+          {choose && <ColumnPicker columns={optional} hidden={hidden} onChange={setOff} />}
           {exportName && rows.length > 0 && (
-            <Btn kind="quiet" size="sm" onClick={() => downloadCsv(`${exportName}.csv`, columns.filter((c) => !c.plain).map((c) => ({ key: c.key, label: c.label, get: (r) => { const v = valueOf(c, r); return typeof v === 'string' && /^[=+\-@]/.test(v) ? `'${v}` : v; } })), shown)}><DownloadIcon />Export</Btn>
+            <Btn kind="quiet" size="sm" onClick={() => downloadCsv(`${exportName}.csv`, every.filter((c) => !c.plain).map((c) => ({ key: c.key, label: c.label, get: (r) => { const v = valueOf(c, r); return typeof v === 'string' && /^[=+\-@]/.test(v) ? `'${v}` : v; } })), shown)}><DownloadIcon />Export</Btn>
           )}
         </div>
       )}
@@ -215,7 +255,7 @@ export const DataTable = ({ columns, rows, search, filters, tools, onRow, select
             <thead><tr>
               {selected && <th style={{ width: 36 }}><input type="checkbox" aria-label="Select all" checked={all} onChange={() => onSelect(all ? new Set() : new Set(ids))} /></th>}
               {columns.map((c) => (
-                <th key={c.key} className={c.align} style={{ width: c.width }} aria-sort={sort?.key === c.key ? (sort.desc ? 'descending' : 'ascending') : undefined}>
+                <th key={c.key} className={`${c.align || ''} ${c.key === pin ? 'pin' : ''}`} style={{ width: c.width }} aria-sort={sort?.key === c.key ? (sort.desc ? 'descending' : 'ascending') : undefined}>
                   {c.plain ? c.label : (
                     <button type="button" onClick={() => setSort((s) => ({ key: c.key, desc: s?.key === c.key ? !s.desc : false }))}>
                       {c.label}{sort?.key === c.key && (sort.desc ? <ArrowDownwardIcon /> : <ArrowUpwardIcon />)}
@@ -230,7 +270,7 @@ export const DataTable = ({ columns, rows, search, filters, tools, onRow, select
                 return (
                   <tr key={id} className={`${onRow ? 'click' : ''} ${selected?.has(id) ? 'sel' : ''}`} onClick={onRow && !window.getSelection()?.toString() ? () => onRow(r) : undefined}>
                     {selected && <td onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={`Select ${r.name || 'row'}`} checked={selected.has(id)} onChange={() => flip(id)} /></td>}
-                    {columns.map((c) => <td key={c.key} className={c.align}>{c.render ? c.render(r) : (r[c.key] ?? '—')}</td>)}
+                    {columns.map((c) => <td key={c.key} className={`${c.align || ''} ${c.key === pin ? 'pin' : ''}`}>{c.render ? c.render(r) : (r[c.key] ?? '—')}</td>)}
                   </tr>
                 );
               })}
@@ -242,6 +282,8 @@ export const DataTable = ({ columns, rows, search, filters, tools, onRow, select
         <div className="tk-foot">
           {at * pageSize + 1} to {Math.min(shown.length, (at + 1) * pageSize)} of {shown.length}<span className="tk-grow" />
           <IconBtn label="Previous page" disabled={!at} onClick={() => setPage(at - 1)}><ChevronLeftIcon /></IconBtn>
+          {pageList(at, pages).map((n) => (typeof n === 'string' ? <span key={n} aria-hidden="true">…</span>
+            : <button key={n} type="button" className="tk-page" aria-label={`Page ${n + 1}`} aria-current={n === at ? 'page' : undefined} onClick={() => setPage(n)}>{n + 1}</button>))}
           <IconBtn label="Next page" disabled={at >= pages - 1} onClick={() => setPage(at + 1)}><ChevronRightIcon /></IconBtn>
         </div>
       )}

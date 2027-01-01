@@ -63,7 +63,7 @@ export default function StudentMaterials() {
                   </div>
                 </div>
                 <Badge tone={m.kind === 'link' ? 'info' : 'warning'}>{m.kind === 'link' ? 'Link' : 'File'}</Badge>
-                <button onClick={() => open(m)} style={{ background: 'var(--lms-accent, #E53935)', color: '#fff', border: 'none', borderRadius: 10, padding: '8px 16px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+                <button onClick={() => open(m)} style={{ background: 'var(--lms-accent, #2F5D9B)', color: '#fff', border: 'none', borderRadius: 10, padding: '8px 16px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
                   {m.kind === 'link' ? 'Open' : 'Download'}
                 </button>
               </Card>

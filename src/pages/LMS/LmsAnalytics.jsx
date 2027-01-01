@@ -19,6 +19,7 @@ import {
   PageHeader, Card, StatTile, StatGrid, EmptyState, lmsTokens,
 } from '../../lib/lmsUi';
 import { isRole, ROLES } from '../../lib/rbac';
+import { Link } from 'react-router-dom';
 
 const { INK, MUTE, FAINT, LINE } = lmsTokens;
 
@@ -112,7 +113,11 @@ const DataTable = ({ children }) => (
   </div>
 );
 
-export default function LmsAnalytics() {
+// A number that opens its list. Only inside the Trainer CRM, which has the lists.
+const Num = ({ to, label, children }) => (to && children ? <Link to={to} aria-label={label} style={{ color: 'inherit', fontWeight: 600, textDecoration: 'underline', textDecorationColor: '#b5c0cf', textUnderlineOffset: 3 }}>{children}</Link> : children);
+
+// `embedded`: shown as the Analytics tab of the Trainer CRM's Reports page.
+export default function LmsAnalytics({ embedded }) {
   const [data, setData] = useState(null);
   const [err, setErr] = useState('');
   const [students, setStudents] = useState([]);
@@ -181,7 +186,8 @@ export default function LmsAnalytics() {
   if (err) return <Box sx={{ p: 3 }}><Alert severity="error">{err}</Alert></Box>;
   if (!data) return <Box sx={{ p: 5, textAlign: 'center' }}><CircularProgress /></Box>;
 
-  const { totals, courses, trainers } = data;
+  const { totals, courses, trainers, elsewhere } = data;
+  const notListed = [['No course', elsewhere?.no_course, 'Not on any course yet'], ['Other courses', elsewhere?.other_course, 'Inactive, deleted, or no trainer set']].filter(([, n]) => n > 0);
   const totalHours = trainers.reduce((s, t) => s + Number(t.hours || 0), 0);
   const totalClassesRun = trainers.reduce((s, t) => s + Number(t.classes_run || 0), 0);
   // The busiest trainer sets the bar scale, so the column reads as a
@@ -189,19 +195,20 @@ export default function LmsAnalytics() {
   const maxHours = Math.max(...trainers.map((t) => Number(t.hours || 0)), 1);
 
   return (
-    <Box sx={{ p: 3, maxWidth: 1180, mx: 'auto' }}>
-      <PageHeader
+    <Box sx={embedded ? undefined : { p: 3, maxWidth: 1180, mx: 'auto' }}>
+      {!embedded && <PageHeader
         title="LMS Analytics"
         subtitle="Training operations across every course."
         icon={AssessmentIcon}
-      />
+      />}
+      {embedded && !isRole(ROLES.SUPER_ADMIN) && <div className="tk-mute" style={{ marginBottom: 12 }}>Student numbers here count your branch. The lists they open show every student on your courses.</div>}
 
       {/* Headline cards */}
       <StatGrid>
         <StatTile
           icon={GroupsIcon}
           label="Students"
-          value={totals.students}
+          value={<Num to={embedded && '/trainer/students'} label={`${totals.students} students, open the list`}>{totals.students}</Num>}
           sub={`${totals.active_students} active`}
         />
         <StatTile icon={CalendarMonthIcon} tint="#2563eb" label="Classes" value={totals.classes} />
@@ -235,7 +242,7 @@ export default function LmsAnalytics() {
                   </span>
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontSize: 13.5, fontWeight: 600, color: INK }}>{s.label}</div>
-                    <div style={{ fontSize: 12, color: FAINT }}>{s.hint}</div>
+                    <div style={{ fontSize: 12.5, color: MUTE }}>{s.hint}</div>
                   </div>
                 </div>
                 <div style={{ textAlign: 'right', flexShrink: 0 }}>
@@ -258,7 +265,7 @@ export default function LmsAnalytics() {
         pad={0}
         style={{ overflow: 'hidden', marginBottom: 20 }}
       >
-        {courses.length === 0 ? (
+        {courses.length === 0 && notListed.length === 0 ? (
           <EmptyState
             icon="🎓"
             title="No courses with trainers yet"
@@ -283,13 +290,13 @@ export default function LmsAnalytics() {
                   <TD style={{ fontWeight: 600 }}>
                     {c.name}
                     {c.trainers != null && (
-                      <div style={{ fontSize: 11.5, color: FAINT, fontWeight: 400, marginTop: 2 }}>
-                        {c.trainers} trainer{c.trainers === 1 ? '' : 's'}
+                      <div style={{ fontSize: 12.5, color: MUTE, fontWeight: 400, marginTop: 2 }}>
+                        <Num to={embedded && `/trainer/courses/${c.program_id}?tab=trainers`} label={`Trainers of ${c.name}`}>{`${c.trainers} trainer${c.trainers === 1 ? '' : 's'}`}</Num>
                       </div>
                     )}
                   </TD>
-                  <TD align="center">{c.students}</TD>
-                  <TD align="center">{c.batches}</TD>
+                  <TD align="center"><Num to={embedded && `/trainer/students?course=${c.program_id}`} label={`${c.students} students of ${c.name}`}>{c.students}</Num></TD>
+                  <TD align="center"><Num to={embedded && `/trainer/batches?course=${c.program_id}`} label={`${c.batches} batches of ${c.name}`}>{c.batches}</Num></TD>
                   <TD align="center">{c.classes}</TD>
                   <TD>
                     {c.attendance_pct == null ? (
@@ -305,6 +312,16 @@ export default function LmsAnalytics() {
                   </TD>
                   <TD align="center"><Score value={c.avg_test_score} /></TD>
                   <TD align="center"><Score value={c.avg_project_marks} /></TD>
+                </tr>
+              ))}
+              {notListed.map(([name, n, hint]) => (
+                <tr key={name}>
+                  <TD style={{ fontWeight: 600, color: MUTE }}>
+                    {name}
+                    <div style={{ fontSize: 12.5, color: MUTE, fontWeight: 400, marginTop: 2 }}>{hint}</div>
+                  </TD>
+                  <TD align="center">{n}</TD>
+                  <TD /><TD /><TD /><TD /><TD />
                 </tr>
               ))}
             </tbody>
@@ -341,7 +358,7 @@ export default function LmsAnalytics() {
             </thead>
             <tbody>
               {trainers.map((t) => (
-                <tr key={t.user_id}>
+                <tr key={t.user_id || 'none'}>
                   <TD style={{ fontWeight: 600 }}>{t.name}</TD>
                   <TD align="center">{t.classes_run}</TD>
                   <TD>
@@ -395,7 +412,7 @@ export default function LmsAnalytics() {
               variant="contained"
               onClick={sudo}
               disabled={!sudoId}
-              sx={{ textTransform: 'none', bgcolor: '#E53935', borderRadius: 2.5, px: 2.5 }}
+              sx={{ textTransform: 'none', bgcolor: 'var(--primary)', borderRadius: 2.5, px: 2.5 }}
             >
               {canSudo ? 'Open as student' : 'View student panel'}
             </Button>

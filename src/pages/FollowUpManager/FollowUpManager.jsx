@@ -8,6 +8,7 @@
 // Calendar shows up to 3 dots under each day: planned (amber), done (green),
 // missed (red). Clicking a date filters the right-pane list.
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { say } from '../../lib/ask';
 import { useSearchParams } from 'react-router-dom';
 import {
   IconButton, Box, Tooltip, Menu, MenuItem, ListItemIcon, ListItemText,
@@ -811,7 +812,7 @@ function FollowupRow({ f, others = [], onChanged, onOpenLead, highlighted }) {
   const wrap = async (op) => {
     setBusy(true);
     try { await op(); onChanged?.(); }
-    catch (e) { alert(e.message || 'Failed'); }
+    catch (e) { say(e.message || 'Failed', true); }
     finally { setBusy(false); }
   };
 

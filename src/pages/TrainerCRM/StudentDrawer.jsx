@@ -18,7 +18,7 @@ export default function StudentDrawer({ student: s, onClose, onMove }) {
   const [confirm, ask] = useConfirm();
   const [busy, run] = useAction();
   const copy = async (text) => { try { await navigator.clipboard.writeText(text); toast('Copied'); } catch { toast(text); } };
-  const reset = () => ask({ title: 'Reset the password?', text: `The old one stops working. You get a new one to give to ${s.name}.`, yes: 'Reset', run: () => run(() => coursesApi.resetStudentPassword(s.id)).then((r) => r && setPassword(r.data.password)) });
+  const reset = () => ask({ title: 'Reset the password?', text: `The old one stops working. You get a new one to give to ${s.name}, who is told that it changed.`, yes: 'Reset', run: () => run(() => coursesApi.resetStudentPassword(s.id)).then((r) => r && setPassword(r.data.password)) });
   const openPortal = () => run(() => coursesApi.sudoStudent(s.id)).then((r) => {
     if (!r) return;
     studentAuth.setSession({ access_token: r.data.access_token, student: r.data.student, tenantSlug: r.data.tenantSlug });

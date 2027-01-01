@@ -3,7 +3,7 @@ import { useState } from 'react';
 import AddIcon from '@mui/icons-material/Add';
 import CloseIcon from '@mui/icons-material/Close';
 import { Area, Btn, Check, Drawer, Field, IconBtn, Input, Loaded, Note, Seg, Select } from '../../components/TrainerKit';
-import { istDay, istHM, plural, plusDays, toInstant, useAction, useLoad } from '../../components/TrainerKit/util';
+import { istDay, istHM, plural, plusDays, toInstant, useErrors, useAction, useLoad } from '../../components/TrainerKit/util';
 import { coursesApi } from '../../lib/endpoints';
 import { cleanOptions } from '../../lib/quizOptions';
 import { crmApi } from '../../lib/trainerCrmApi';
@@ -57,6 +57,7 @@ export default function AssignmentForm({ item, batch, programId = '', kind: firs
   const rows = (all.data || []).filter((b) => b.program_id === course && (b.status === 'active' || picked[b.id] !== undefined));
   const on = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const flip = (id) => setPicked((p) => { const n = { ...p }; if (n[id] !== undefined) delete n[id]; else n[id] = due; return n; });
+  const [show, check] = useErrors({ course: !course && 'Pick a course.', title: !f.title.trim() && 'Enter a title.' });
   const max = Number(f.max_marks) || (kind === 'project' ? 100 : 10);
 
   const save = () => {
@@ -76,18 +77,18 @@ export default function AssignmentForm({ item, batch, programId = '', kind: firs
   };
   return (
     <Drawer title={item ? `Edit ${NAMES[kind].toLowerCase()}` : 'New assignment'} sub={batch?.name || item?.program_name} width={kind === 'test' ? 680 : 520} onClose={onClose} busy={busy}
-      footer={<>{error && <span role="alert" style={{ color: '#a9221a', marginRight: 'auto' }}>{error}</span>}<Btn kind="primary" disabled={busy || !f.title.trim() || !course} onClick={save}>{item ? 'Save' : kind === 'test' && !f.publish ? 'Save draft' : 'Give to students'}</Btn></>}>
+      footer={<>{error && <span role="alert" style={{ color: '#a9221a', marginRight: 'auto' }}>{error}</span>}<Btn kind="primary" disabled={busy} onClick={check(save)}>{item ? 'Save' : kind === 'test' && !f.publish ? 'Save draft' : 'Give to students'}</Btn></>}>
       <div className="tk-form">
         {!item && <Seg label="Type" value={kind} onChange={setKind} items={Object.entries(NAMES).map(([key, label]) => ({ key, label }))} />}
-        {!item && !batch && !programId && <Field label="Course"><Select value={course} onChange={(e) => { setCourse(e.target.value); setPicked({}); setF({ ...f, module_id: '' }); }} blank="Pick a course" options={(courses.data || []).map((c) => ({ value: c.id, label: c.name }))} /></Field>}
-        <Field label="Title"><Input value={f.title} onChange={on('title')} maxLength={200} autoFocus /></Field>
+        {!item && !batch && !programId && <Field label="Course" need error={show.course}><Select value={course} onChange={(e) => { setCourse(e.target.value); setPicked({}); setF({ ...f, module_id: '' }); }} blank="Pick a course" options={(courses.data || []).map((c) => ({ value: c.id, label: c.name }))} /></Field>}
+        <Field label="Title" need error={show.title}><Input value={f.title} onChange={on('title')} maxLength={200} autoFocus /></Field>
         {!item && <div className={kind === 'test' ? '' : 'tk-2'}><Field label="Module"><Select value={f.module_id} onChange={on('module_id')} blank="No module" options={(syllabus.data?.modules || []).map((m) => ({ value: m.id, label: m.name }))} /></Field>
           {kind !== 'test' && <Field label="Marks out of"><Input type="number" min={1} max={1000} placeholder={kind === 'project' ? '100' : '10'} value={f.max_marks} onChange={on('max_marks')} /></Field>}</div>}
         {kind !== 'test' && <Field label="Instructions"><Area rows={4} value={f.brief} onChange={on('brief')} maxLength={4000} /></Field>}
         {kind === 'project' && !item && <Field label="How it is marked"><Area rows={3} value={f.marking_scheme} onChange={on('marking_scheme')} maxLength={4000} placeholder="Example: design 30, code 50, demo 20" /></Field>}
 
         <div>
-          <div className="tk-row wrap" style={{ marginBottom: 6 }}><b className="tk-grow">Batches</b>{chosen.length > 1 && <Check label="Different due dates" checked={apart} onChange={(e) => { setApart(e.target.checked); setPicked((p) => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, v || due]))); }} />}</div>
+          <div className="tk-row wrap" style={{ marginBottom: 6 }}><b className="tk-grow">Batches{!wasEveryone && <em className="tk-need" aria-hidden="true"> *</em>}</b>{chosen.length > 1 && <Check label="Different due dates" checked={apart} onChange={(e) => { setApart(e.target.checked); setPicked((p) => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, v || due]))); }} />}</div>
           {wasEveryone && !chosen.length && <div style={{ marginBottom: 8 }}><Note>This reaches every batch of the course. Pick batches below only if you want to limit it or change the due date.</Note></div>}
           {!course ? <div className="tk-mute">Pick a course first.</div> : <Loaded q={all} rows={2}>{() => (rows.length ? (
             <div className="tk-panel"><ul className="tk-list">{rows.map((b) => (

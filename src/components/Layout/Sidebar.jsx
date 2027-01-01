@@ -271,8 +271,8 @@ const menuSections = [
       { id: 213, label: 'Performance',   icon: AssessmentIcon,       path: '/trainer/performance',    tab: 'trainer.performance' },
       { id: 199, label: 'Dashboard',     icon: AssessmentIcon,       path: '/trainer/dashboard',      tab: 'trainer.classes' },
       { id: 214, label: 'Courses & Batches', icon: SchoolIcon,      path: '/trainer/courses',       tab: 'courses.manage', hideWhenTab: 'trainer.classes' },
-      // Admin/branch-manager only (gated by the lms.analytics tab).
-      { id: 210, label: 'LMS Analytics', icon: AssessmentIcon,      path: '/lms/analytics',         tab: 'lms.analytics' },
+      // Admin/branch-manager only (gated by the lms.analytics tab). `moved`: a tab of Reports in the Trainer CRM.
+      { id: 210, label: 'LMS Analytics', icon: AssessmentIcon,      path: '/lms/analytics',         tab: 'lms.analytics', moved: true },
     ],
   },
   {
@@ -473,7 +473,7 @@ function Sidebar({ collapsed = false, canToggle = true, onToggle }) {
   const onItem = (c) => location.pathname === c.path || (!!c.crm && (location.pathname.startsWith(`${c.path}/`) || (c.path === '/trainer/calendar' && location.pathname.startsWith('/trainer/class/'))));
   const crm = useTrainerCrm().enabled;
   // Old trainer links give way to the seven new ones, and the reverse.
-  const crmOk = (c) => (c.crm ? crm : !(crm && c.path?.startsWith('/trainer/')));
+  const crmOk = (c) => (c.crm ? crm : !(crm && (c.moved || c.path?.startsWith('/trainer/'))));
   const visibleItems = (items) =>
     items
       .map((item) => {
@@ -637,7 +637,7 @@ function Sidebar({ collapsed = false, canToggle = true, onToggle }) {
           style={{
             position: 'fixed',
             top: 84,
-            left: collapsed ? 44 : 268,
+            left: collapsed ? 44 : 'var(--menu-edge, 268px)',
             width: 24,
             height: 24,
             borderRadius: '50%',

@@ -2,6 +2,7 @@
 // (the API rows from /leads), but rendered as a row-per-lead grid.
 // Selection + reassign reuse the LeadList parent props.
 import React, { useState } from 'react';
+import { ask, say } from '../../lib/ask';
 import {
   Checkbox, IconButton, Tooltip, Chip, Menu, MenuItem,
 } from '@mui/material';
@@ -144,18 +145,16 @@ const LeadsTable = ({
 
   const handleDelete = async (lead) => {
     if (!lead?.id) return;
-    const typed = window.prompt(
-      `This will PERMANENTLY delete "${lead.name || 'this lead'}" and every related row ` +
-      `(activities, follow-ups, calls, messages, custom values).\n\n` +
-      `This cannot be undone.\n\nType DELETE to confirm:`,
-    );
-    if (typed == null) return;
-    if (typed.trim() !== 'DELETE') { alert('Phrase did not match — delete cancelled.'); return; }
+    if (!await ask({
+      title: `Delete “${lead.name || 'this lead'}” for good?`,
+      text: 'Its activities, follow-ups, calls, messages and custom values are deleted too. This cannot be undone.',
+      reason: 'Type DELETE to confirm', match: 'DELETE', yes: 'Delete for good', danger: true,
+    })) return;
     try {
       await leadsApi.delete(lead.id);
       onChanged?.();
     } catch (e) {
-      alert(e?.message || 'Delete failed');
+      say(e?.message || 'Delete failed', true);
     }
   };
 

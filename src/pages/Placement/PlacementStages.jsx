@@ -3,6 +3,7 @@
 // stages. Each stage has a kind: In progress · Placed (success) · Rejected.
 // Moving a candidate into a Rejected-kind stage will require a reason.
 import { useEffect, useState, useCallback } from 'react';
+import { ask } from '../../lib/ask';
 import {
   Box, MenuItem, TextField, Button, IconButton, Chip, Snackbar, Alert,
   Table, TableHead, TableRow, TableCell, TableBody,
@@ -34,7 +35,7 @@ export default function PlacementStages() {
     } catch (e) { setToast({ severity: 'error', text: e.message }); } finally { setBusy(false); }
   };
   const remove = async (s) => {
-    if (!window.confirm(`Delete stage "${s.name}"? Existing candidate history is preserved.`)) return;
+    if (!await ask({ title: `Delete the stage “${s.name}”?`, text: 'The history of its candidates is kept.', yes: 'Delete', danger: true })) return;
     try { await placementApi.deleteStage(s.id); load(); } catch (e) { setToast({ severity: 'error', text: e.message }); }
   };
 
@@ -51,7 +52,7 @@ export default function PlacementStages() {
             <MenuItem value="rejected">Rejected / dropped</MenuItem>
           </TextField>
           <TextField size="small" type="number" label="Order" value={form.order_index} onChange={(e) => setForm((f) => ({ ...f, order_index: e.target.value }))} sx={{ width: 96 }} inputProps={{ min: 1 }} />
-          <Button variant="contained" startIcon={<AddIcon />} onClick={add} disabled={busy} sx={{ textTransform: 'none', bgcolor: '#E53935' }}>Add stage</Button>
+          <Button variant="contained" startIcon={<AddIcon />} onClick={add} disabled={busy} sx={{ textTransform: 'none', bgcolor: 'var(--primary)' }}>Add stage</Button>
         </Box>
       </Card>
 

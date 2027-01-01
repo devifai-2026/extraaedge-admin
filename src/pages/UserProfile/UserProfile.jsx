@@ -45,7 +45,7 @@ const Kpi = ({ label, value, accent, hint }) => (
   <Tooltip title={hint || ''} disableHoverListener={!hint}>
     <Box sx={{
       flex: 1, minWidth: 160, background: '#fff', border: '1px solid #e8e8e8',
-      borderRadius: 1.5, p: 2, borderLeft: `4px solid ${accent || '#E53935'}`,
+      borderRadius: 1.5, p: 2, borderLeft: `4px solid ${accent || 'var(--primary)'}`,
     }}>
       <Box sx={{ fontSize: 12, color: '#666', textTransform: 'uppercase', letterSpacing: 0.4 }}>{label}</Box>
       <Box sx={{ fontSize: 24, fontWeight: 700, color: '#222', mt: 0.5 }}>{value}</Box>
@@ -215,7 +215,7 @@ export default function UserProfile() {
 
       {/* Basic info card */}
       <Box sx={{ background: '#fff', border: '1px solid #e8e8e8', borderRadius: 1.5, p: 3, mb: 2, display: 'flex', gap: 3, alignItems: 'flex-start' }}>
-        <Avatar sx={{ width: 80, height: 80, bgcolor: '#E53935', fontSize: 32 }}>{initial}</Avatar>
+        <Avatar sx={{ width: 80, height: 80, bgcolor: 'var(--primary)', fontSize: 32 }}>{initial}</Avatar>
         <Box sx={{ flex: 1 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
             <Typography variant="h5" sx={{ fontWeight: 700 }}>{user.name}</Typography>
@@ -288,7 +288,7 @@ export default function UserProfile() {
 
       {/* KPI strip */}
       <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', mb: 2 }}>
-        <Kpi label="Current leads" value={currentLeads.length} accent="#E53935" />
+        <Kpi label="Current leads" value={currentLeads.length} accent="var(--primary)" />
         <Kpi label="Past leads" value={pastLeads.length} accent="#FB8C00" />
         <Kpi label={`Login days (${rangeLabel})`} value={distinctLoginDays} accent="#1E88E5" />
         <Kpi label={`Active time (${rangeLabel})`} value={fmtDuration(totalActiveSeconds)} accent="#43A047" />

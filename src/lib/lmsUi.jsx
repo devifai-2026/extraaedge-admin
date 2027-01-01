@@ -4,8 +4,9 @@
 // Import what you need: PageHeader, Card, StatTile, Section, EmptyState,
 // Btn, Badge, Skeleton, Field.
 import { useState } from 'react';
+import useEscape from './useEscape';
 
-export const ACCENT = 'var(--lms-accent, #E53935)';
+export const ACCENT = 'var(--lms-accent, #2F5D9B)';
 const INK = '#0f172a';
 const MUTE = '#64748b';
 const FAINT = '#94a3b8';
@@ -31,7 +32,7 @@ export const PageHeader = ({ title, subtitle, right, icon: Icon }) => (
 export const Card = ({ title, right, icon: Icon, children, pad = 18, style }) => (
   <div style={{ background: '#fff', borderRadius: 16, border: `1px solid ${LINE}`, boxShadow: '0 2px 12px -8px rgba(15,23,42,0.18)', padding: pad, ...style }}>
     {title && (
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: pad === 0 ? 0 : 14, ...(pad === 0 && { padding: '14px 14px 10px' }) }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           {Icon && <Icon sx={{ fontSize: 18, color: FAINT }} />}
           <div style={{ fontSize: 14, fontWeight: 700, color: INK }}>{title}</div>
@@ -92,7 +93,7 @@ export const Btn = ({ variant = 'primary', href, target, onClick, disabled, chil
   const styles = {
     primary: { ...base, background: ACCENT, color: '#fff', border: 'none' },
     ghost: { ...base, background: '#fff', color: '#475569', border: '1px solid #cbd5e1' },
-    subtle: { ...base, background: 'color-mix(in srgb, var(--lms-accent, #E53935) 10%, transparent)', color: ACCENT },
+    subtle: { ...base, background: 'color-mix(in srgb, var(--lms-accent, #2F5D9B) 10%, transparent)', color: ACCENT },
   };
   const st = styles[variant] || styles.primary;
   if (href) return <a href={href} target={target} rel={target ? 'noreferrer' : undefined} style={st} {...rest}>{children}</a>;
@@ -103,7 +104,7 @@ export const Btn = ({ variant = 'primary', href, target, onClick, disabled, chil
 export const Badge = ({ tone = 'neutral', children }) => {
   const tones = {
     neutral: ['#eef2f7', '#475569'], success: ['#dcfce7', '#15803d'], warning: ['#fef9c3', '#854d0e'],
-    danger: ['#fee2e2', '#b91c1c'], info: ['#dbeafe', '#1d4ed8'], accent: ['color-mix(in srgb, var(--lms-accent,#E53935) 14%, transparent)', ACCENT],
+    danger: ['#fee2e2', '#b91c1c'], info: ['#dbeafe', '#1d4ed8'], accent: ['color-mix(in srgb, var(--lms-accent,#2F5D9B) 14%, transparent)', ACCENT],
   };
   const [bg, fg] = tones[tone] || tones.neutral;
   return <span style={{ display: 'inline-block', background: bg, color: fg, fontWeight: 700, fontSize: 11, padding: '3px 10px', borderRadius: 999 }}>{children}</span>;
@@ -204,7 +205,7 @@ export const TR = ({ onClick, selected, children, style }) => (
     onClick={onClick}
     style={{
       cursor: onClick ? 'pointer' : 'default',
-      background: selected ? 'color-mix(in srgb, var(--lms-accent, #E53935) 6%, #fff)' : 'transparent',
+      background: selected ? 'color-mix(in srgb, var(--lms-accent, #2F5D9B) 6%, #fff)' : 'transparent',
       ...style,
     }}
     onMouseEnter={(e) => { if (onClick && !selected) e.currentTarget.style.background = '#fcfcfd'; }}
@@ -340,6 +341,7 @@ export const Breadcrumb = ({ items = [] }) => (
 // both during migration.
 // ---------------------------------------------------------------------------
 export const Modal = ({ open, onClose, title, subtitle, maxWidth = 520, busy, children, actions }) => {
+  useEscape(() => !busy && onClose?.(), !!open);
   if (!open) return null;
   return (
     <div
@@ -350,6 +352,7 @@ export const Modal = ({ open, onClose, title, subtitle, maxWidth = 520, busy, ch
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
+        aria-label={typeof title === 'string' ? title : undefined}
         style={{ background: '#fff', borderRadius: 16, width: '100%', maxWidth, maxHeight: '90vh', display: 'flex', flexDirection: 'column', boxShadow: '0 24px 60px -20px rgba(15,23,42,0.4)' }}
       >
         <div style={{ padding: '16px 20px', borderBottom: `1px solid ${LINE}` }}>

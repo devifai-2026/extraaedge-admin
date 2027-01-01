@@ -3,6 +3,7 @@
 // branches. This is how an admin splits the org into more branches after the
 // initial onboarding adoption.
 import { useEffect, useState, useCallback } from 'react';
+import { ask } from '../../lib/ask';
 import {
   Box, Button, Dialog, DialogTitle, DialogContent, DialogActions, TextField,
   MenuItem, IconButton, Chip, Table, TableHead, TableRow, TableCell, TableBody,
@@ -41,8 +42,7 @@ export default function Branches() {
   useEffect(() => { load(); }, [load]);
 
   const remove = async (b) => {
-    // eslint-disable-next-line no-alert
-    if (!window.confirm(`Delete branch "${b.name}"? Members must be moved first.`)) return;
+    if (!await ask({ title: `Delete the branch “${b.name}”?`, text: 'Move its members to another branch first.', yes: 'Delete', danger: true })) return;
     try { await branchesApi.remove(b.id); load(); }
     catch (e) { setError(e.message || 'Failed to delete branch'); }
   };
@@ -53,7 +53,7 @@ export default function Branches() {
         <Typography variant="h6" sx={{ flex: 1 }}>Branches</Typography>
         {canManage && (
           <Button variant="contained" startIcon={<AddIcon />} onClick={() => setEditing({})}
-            sx={{ bgcolor: '#E53935', '&:hover': { bgcolor: '#c62828' } }}>
+            sx={{ bgcolor: 'var(--primary)', '&:hover': { bgcolor: 'var(--primary-dark)' } }}>
             Add Branch
           </Button>
         )}
@@ -177,7 +177,7 @@ function BranchEditDialog({ branch, managers, onClose, onSaved }) {
       <DialogActions>
         <Button onClick={onClose} disabled={saving}>Cancel</Button>
         <Button variant="contained" onClick={save} disabled={saving}
-          sx={{ bgcolor: '#E53935', '&:hover': { bgcolor: '#c62828' } }}>
+          sx={{ bgcolor: 'var(--primary)', '&:hover': { bgcolor: 'var(--primary-dark)' } }}>
           {saving ? 'Saving…' : 'Save'}
         </Button>
       </DialogActions>

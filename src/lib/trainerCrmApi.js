@@ -7,6 +7,7 @@ export const crmApi = {
   home: () => api.get(`${T}/home`),
   calendar: (from, to) => api.get(`${T}/calendar`, { from, to }),
   students: (params) => api.get(`${T}/students`, params),
+  search: (q) => api.get(`${T}/search`, { q }),
 
   syllabus: (course) => api.get(`${T}/courses/${course}/syllabus`),
   addModules: (course, modules) => api.post(`${T}/courses/${course}/modules`, { modules }),
@@ -30,7 +31,7 @@ export const crmApi = {
   marks: (id) => api.get(`${T}/batches/${id}/marks`),
   previewSeries: (batch, body) => api.post(`${T}/batches/${batch}/series/preview`, body),
   createSeries: (batch, body) => api.post(`${T}/batches/${batch}/series`, body),
-  cancelSeries: (series, cls) => api.delete(`${T}/series/${series}/from/${cls}`),
+  cancelSeries: (series, cls, reason) => api.post(`${T}/series/${series}/from/${cls}/cancel`, { reason }),
 
   klass: (id) => api.get(`${T}/classes/${id}`),
   setTopics: (id, topicIds) => api.put(`${T}/classes/${id}/topics`, { topic_ids: topicIds }),

@@ -1,9 +1,12 @@
 import { useLocation, useNavigate } from 'react-router-dom'
+import { ask, say } from '../../lib/ask';
 import { useState, useEffect, useRef } from 'react'
 import { colors } from '../../theme/colors'
 import { auth, authApi, notificationsApi, followUpsApi, leadsApi } from '../../lib/endpoints'
 import { connectSocket, onNotification, isSocketConnected, onSocketEvent } from '../../lib/socket'
-import { hasTab, firstAllowedRoute, isRole } from '../../lib/rbac'
+import { hasTab, firstAllowedRoute, isRole, isTrainingRole } from '../../lib/rbac'
+import { useTrainerCrm } from '../../lib/useTrainerCrm'
+import { TrainingCreate, TrainingSearch } from './TrainingTools'
 import { resolveAssetUrl } from '../../lib/config'
 import cfLogo from '../../assets/brand/cf_logo.png'
 import WorkTimer from './WorkTimer'
@@ -57,6 +60,10 @@ const ROUTE_TO_TAB = {
 function Header() {
     const navigate = useNavigate()
     const location = useLocation()
+    // Trainers get their own search and Create menu. Both open Trainer CRM
+    // pages, so an institute still on the old pages simply has neither.
+    const training = isTrainingRole()
+    const crm = useTrainerCrm().enabled
 
     // Live-refresh handler: triggered by the websocket event
     // `role.tab_permissions_changed` whenever an admin edits this user's
@@ -370,6 +377,7 @@ function Header() {
                     spans all branches, or before branch assignment). Shown for
                     every role. */}
                 <span
+                    className="header-branch"
                     title="Your branch"
                     style={{
                         marginLeft: 10, padding: '2px 10px', borderRadius: 12,
@@ -388,6 +396,7 @@ function Header() {
                     every stage tab uses the same `/leadlist` path with
                     a `?stage_id=...` query — the bar stays visible
                     across all of them by virtue of being unconditional. */}
+                {training ? (crm ? <TrainingSearch /> : <div style={{ flex: 1 }} />) : (
                 <div className="header-search-wrapper" ref={searchWrapperRef} style={{ position: 'relative' }}>
                     <div className="search-input-wrapper-header" style={{ position: 'relative' }}>
                         <input
@@ -467,6 +476,7 @@ function Header() {
                     </div>
 
                 </div>
+                )}
                 <div className='sub-container'>
                     <div className="header-actions">
                         <BranchSwitcher />
@@ -474,6 +484,7 @@ function Header() {
                             <button
                                 className="header-btn notification-btn"
                                 title={socketLive ? 'Notifications (live)' : 'Notifications (offline)'}
+                                aria-label={unreadCount ? `Notifications, ${unreadCount} unread` : 'Notifications'}
                                 onClick={(e) => setAnchorNotification(e.currentTarget)}
                             >
                                 {/* Badge = unread notifications only. Upcoming
@@ -539,7 +550,7 @@ function Header() {
                                     // Land on the Lead Manager with ?focus=<id>;
                                     // LeadList opens the edit dialog for that lead on mount.
                                     if (leadId) navigate(`/leadlist?focus=${leadId}`)
-                                    else navigate('/leadlist')
+                                    else if (hasTab('leads')) navigate('/leadlist')
                                 }}
                                 onNavigateEvent={(e) => {
                                     setAnchorNotification(null)
@@ -552,20 +563,25 @@ function Header() {
                                     // Discount-approval requests go to the approvals tab;
                                     // everything else focuses the related lead.
                                     if (e?.type === 'discount.requested') { navigate('/discount-approvals'); return }
+                                    // Never open the lead list for someone who has no leads.
+                                    if (!hasTab('leads')) return
                                     if (e?.lead_id) navigate(`/leadlist?focus=${e.lead_id}`)
                                     else navigate('/leadlist')
                                 }}
                             />
                         </div>
 
-                        <button className="header-btn add-btn" title="Add" onClick={() => setShowQuickAdd(true)}>
+                        {training && crm && <TrainingCreate />}
+                        {!training && <>
+                        <button className="header-btn add-btn" title="Add a lead" aria-label="Add a lead" onClick={() => setShowQuickAdd(true)}>
                             <AddIcon sx={{ fontSize: 22, color: colors.primary }} />
                         </button>
 
                         <div className="recent-calls-wrapper">
                             <button
                                 className="header-btn phone-btn"
-                                title="Phone"
+                                title="Recent calls"
+                                aria-label="Recent calls"
                                 onClick={(e) => setAnchorRecentCalls(e.currentTarget)}
                             >
                                 <PhoneIcon sx={{ fontSize: 22, color: colors.primary }} />
@@ -627,6 +643,7 @@ function Header() {
                                 </Box>
                             </Popover>
                         </div>
+                        </>}
                     </div>
                     <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                         <DownloadAppButton />
@@ -636,6 +653,9 @@ function Header() {
                                 falls back to initials on the brand color. */}
                             <button
                                 className="header-btn user-btn"
+                                title="Your account"
+                                aria-label="Your account"
+                                aria-haspopup="menu"
                                 onClick={handleUserClick}
                                 style={{ padding: 0, border: 'none', background: 'transparent', cursor: 'pointer' }}
                             >
@@ -772,13 +792,13 @@ function NotificationsPopover({ anchor, onClose, liveEvents, followUps, socketLi
 
     const handleCancel = async (item) => {
         if (!item?.id) return
-        if (!confirm(`Cancel follow-up for ${item.lead_name || 'this lead'}?`)) return
+        if (!await ask({ title: `Cancel the follow-up for ${item.lead_name || 'this lead'}?`, yes: 'Cancel follow-up', danger: true })) return
         setBusyFollowUpId(item.id)
         try {
             await followUpsApi.cancel(item.id)
             onFollowUpsChanged?.()
         } catch (e) {
-            alert(e?.message || 'Could not cancel')
+            say(e?.message || 'Could not cancel', true)
         } finally {
             setBusyFollowUpId(null)
         }
@@ -797,7 +817,7 @@ function NotificationsPopover({ anchor, onClose, liveEvents, followUps, socketLi
         if (!rescheduleFor?.id || !rescheduleAt) return
         const at = new Date(rescheduleAt)
         if (isNaN(at.getTime()) || at.getTime() <= Date.now()) {
-            alert('Pick a future date and time.')
+            say('Pick a future date and time.', true)
             return
         }
         setBusyFollowUpId(rescheduleFor.id)
@@ -806,7 +826,7 @@ function NotificationsPopover({ anchor, onClose, liveEvents, followUps, socketLi
             setRescheduleFor(null)
             onFollowUpsChanged?.()
         } catch (e) {
-            alert(e?.message || 'Could not reschedule')
+            say(e?.message || 'Could not reschedule', true)
         } finally {
             setBusyFollowUpId(null)
         }

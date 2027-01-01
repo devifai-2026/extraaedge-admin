@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { say } from '../../lib/ask';
 import {
   IconButton,
   Select,
@@ -194,7 +195,7 @@ const BulkUploadList = () => {
       a.click();
       a.remove();
     } catch (e) {
-      alert(e?.message || "Download failed");
+      say(e?.message || "Download failed", true);
     } finally {
       setDownloadingId(null);
     }
@@ -640,7 +641,7 @@ const BulkUploadList = () => {
                     {(item.failed_rows ?? 0) > 0 && (
                       <Tooltip title={`View ${item.failed_rows} failed row${item.failed_rows === 1 ? '' : 's'}`}>
                         <IconButton size="small" onClick={() => openFailures(item)}>
-                          <VisibilityOutlinedIcon sx={{ fontSize: 18, color: '#c62828' }} />
+                          <VisibilityOutlinedIcon sx={{ fontSize: 18, color: 'var(--primary)' }} />
                         </IconButton>
                       </Tooltip>
                     )}

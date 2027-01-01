@@ -5,6 +5,7 @@
 // answer or when the timer expires. A persistent header CTA shows while a
 // question is still open and unanswered.
 import { useEffect, useRef, useState, useCallback } from 'react';
+import { say } from '../../lib/ask';
 import { studentApi } from '../../lib/studentApi';
 import { connectStudentSocket, joinStudentBatch, onStudentSocketEvent } from '../../lib/studentSocket';
 import { ACCENT } from '../../lib/lmsUi';
@@ -75,8 +76,7 @@ export default function AttendanceQuestionHost() {
       setTimeout(() => setQ(null), 900);
     } catch (e) {
       // Keep the modal open so the student can retry within the window.
-      // eslint-disable-next-line no-alert
-      window.alert(e?.message || 'Could not submit — try again.');
+      say(e?.message || 'Could not submit — try again.', true);
     } finally { setBusy(false); }
   };
 

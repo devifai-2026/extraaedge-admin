@@ -4,6 +4,7 @@
 // The head trainer edits dates here. The module's trainer marks it complete or
 // extends it with a reason. The server enforces the same rules.
 import { useCallback, useEffect, useState } from 'react';
+import { ask } from '../../lib/ask';
 import {
   Alert, Button, Checkbox, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle,
   FormControlLabel, TextField,
@@ -30,10 +31,10 @@ const dateProps = (min) => ({ inputLabel: { shrink: true }, htmlInput: { min: mi
 const plain = { textTransform: 'none' };
 // The client's own colour, not MUI's blue.
 const brand = {
-  '& .MuiButton-contained:not(.Mui-disabled)': { bgcolor: 'var(--primary, #E53935)' },
+  '& .MuiButton-contained:not(.Mui-disabled)': { bgcolor: 'var(--primary, #2F5D9B)' },
   '& .MuiButton-text': { color: '#475569' },
-  '& .Mui-checked': { color: 'var(--primary, #E53935)' },
-  '& .MuiOutlinedInput-root.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: 'var(--primary, #E53935)' },
+  '& .Mui-checked': { color: 'var(--primary, #2F5D9B)' },
+  '& .MuiOutlinedInput-root.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: 'var(--primary, #2F5D9B)' },
   '& .MuiInputLabel-root.Mui-focused': { color: '#475569' },
 };
 
@@ -230,7 +231,7 @@ export default function BatchPlan({ programId, batch, onClose, onChanged, notify
                     )}
                     {open && manage && canComplete && m.classes_planned === 0 && m.extensions.length === 0 && (
                       <Button size="small" disabled={busy} sx={{ ...plain, color: '#64748b' }}
-                        onClick={() => { if (window.confirm(`Remove ${m.name} from ${batch.name}? The course keeps it.`)) run(() => batchPlanApi.remove(programId, batch.id, m.module_id), `${m.name} removed from this batch`); }}>Remove</Button>
+                        onClick={async () => { if (await ask({ title: `Remove ${m.name} from ${batch.name}?`, text: 'The course keeps it.', yes: 'Remove', danger: true })) run(() => batchPlanApi.remove(programId, batch.id, m.module_id), `${m.name} removed from this batch`); }}>Remove</Button>
                     )}
                   </div>
                 </div>

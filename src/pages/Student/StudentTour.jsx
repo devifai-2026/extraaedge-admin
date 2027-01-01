@@ -3,7 +3,7 @@
 // recomputes on step change + resize. Targets are matched by [data-tour="key"].
 import { useEffect, useLayoutEffect, useState, useCallback } from 'react';
 
-const ACCENT = 'var(--lms-accent, #E53935)';
+const ACCENT = 'var(--lms-accent, #2F5D9B)';
 const PAD = 6;
 
 export default function StudentTour({ steps, open, onClose }) {

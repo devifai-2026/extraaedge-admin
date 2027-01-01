@@ -12,6 +12,7 @@
 // Before this, a class that had ended still showed Join / I'm online, which
 // read as "the class is still open" long after the trainer had closed it.
 import { useEffect, useState, useCallback, useRef } from 'react';
+import { ask } from '../../lib/ask';
 import { studentApi } from '../../lib/studentApi';
 import { PageHeader, Card, EmptyState, Badge, Btn, Skeleton, useToast, ACCENT } from '../../lib/lmsUi';
 import CalendarIcon from '@mui/icons-material/CalendarMonthOutlined';
@@ -57,13 +58,13 @@ export default function StudentClasses() {
 
   const answer = async (cid, qid, oi) => { try { await studentApi.answer(cid, { question_id: qid, option_index: oi }); toast.show('Answer submitted'); pollQuestions(cid); } catch (e) { toast.show(e.message); } };
   const preNotify = async (cid) => {
-    const reason = window.prompt('Let your trainer know why you can’t attend (optional):', '');
-    if (reason === null) return; // cancelled
-    try { await studentApi.preNotifyAbsence(cid, reason.trim()); toast.show('Marked absent — your trainer will see the reason'); load(); } catch (e) { toast.show(e.message); }
+    const reason = await ask({ title: 'Cannot attend this class?', reason: 'Tell your trainer why (optional)', optional: true, yes: 'Send' });
+    if (reason === false) return; // cancelled
+    try { await studentApi.preNotifyAbsence(cid, reason); toast.show('Marked absent — your trainer will see the reason'); load(); } catch (e) { toast.show(e.message); }
   };
   const setJoin = async (cid, mode) => {
     let reason = '';
-    if (mode === 'online') { const r = window.prompt('Attending online — add a note for your trainer (optional):', ''); if (r === null) return; reason = r.trim(); }
+    if (mode === 'online') { const r = await ask({ title: 'Attend online?', reason: 'Note for your trainer (optional)', optional: true, yes: 'Attend online' }); if (r === false) return; reason = r; }
     try { await studentApi.setJoinMode(cid, mode, reason); toast.show(`Joining ${mode}`); } catch (e) { toast.show(e.message); }
   };
   // Records the click server-side, then opens the meeting. The flag is what

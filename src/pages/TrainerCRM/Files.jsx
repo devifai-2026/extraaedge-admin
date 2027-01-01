@@ -2,7 +2,7 @@
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Btn, DataTable, Drawer, Empty, Field, FileDrop, Input, More, Seg, Select, Tag } from '../../components/TrainerKit';
-import { fmtAgo, isViewer, toast, uploadFile, useAction } from '../../components/TrainerKit/util';
+import { fmtAgo, isViewer, toast, uploadFile, useErrors, useAction } from '../../components/TrainerKit/util';
 import { communityApi, learningApi } from '../../lib/endpoints';
 import useConfirm from './useConfirm';
 
@@ -15,6 +15,7 @@ export function AddFile({ programId, batch, modules, moduleId = '', onClose, onD
   const [pct, setPct] = useState(null);
   const [busy, run] = useAction();
   const typed = useRef(false);
+  const [show, check] = useErrors({ title: kind === 'link' && !f.title.trim() && 'Enter a title.', url: kind === 'link' && !/^https?:\/\/\S+$/i.test(f.url.trim()) && 'Enter a full link, starting with https://' });
   const base = () => ({ program_id: programId, module_id: f.module_id || null, batch_id: f.scope === 'batch' ? batch.id : null });
   const save = (fn, text) => run(fn, text).then((r) => { setPct(null); if (r) { onDone(); onClose(); } });
   const file = (x) => save(async () => {
@@ -23,13 +24,13 @@ export function AddFile({ programId, batch, modules, moduleId = '', onClose, onD
     return learningApi.createMaterial({ ...base(), kind: 'file', title: (typed.current && f.title.trim()) || x.name.replace(/\.[^.]+$/, '').slice(0, 200), r2_key: u.r2_key, file_name: x.name, content_type: x.type || null, size_bytes: x.size });
   }, 'File shared');
   return (
-    <Drawer title="Share a file" width={440} onClose={onClose} busy={busy} footer={kind === 'link' && <Btn kind="primary" disabled={busy || !f.title.trim() || !/^https?:\/\/\S+$/i.test(f.url.trim())} onClick={() => save(() => learningApi.createMaterial({ ...base(), kind: 'link', title: f.title.trim(), url: f.url.trim() }), 'Link shared')}>Share link</Btn>}>
+    <Drawer title="Share a file" width={440} onClose={onClose} busy={busy} footer={kind === 'link' && <Btn kind="primary" disabled={busy} onClick={check(() => save(() => learningApi.createMaterial({ ...base(), kind: 'link', title: f.title.trim(), url: f.url.trim() }), 'Link shared'))}>Share link</Btn>}>
       <div className="tk-form">
         <Seg label="Kind" value={kind} onChange={setKind} items={[{ key: 'file', label: 'File' }, { key: 'link', label: 'Link' }]} />
-        <Field label="Title" hint={kind === 'file' ? 'Leave empty to use the file name.' : undefined}><Input value={f.title} maxLength={200} onChange={(e) => { typed.current = true; setF({ ...f, title: e.target.value }); }} /></Field>
+        <Field label="Title" need={kind === 'link'} error={show.title} hint={kind === 'file' ? 'Leave empty to use the file name.' : undefined}><Input value={f.title} maxLength={200} onChange={(e) => { typed.current = true; setF({ ...f, title: e.target.value }); }} /></Field>
         <Field label="Module"><Select value={f.module_id} blank="No module" options={modules.map((m) => ({ value: m.id, label: m.name }))} onChange={(e) => setF({ ...f, module_id: e.target.value })} /></Field>
         {batch && <Field label="Who can see it"><Select value={f.scope} onChange={(e) => setF({ ...f, scope: e.target.value })} options={[{ value: 'batch', label: `Only ${batch.name}` }, { value: 'course', label: 'Every batch of this course' }]} /></Field>}
-        {kind === 'link' ? <Field label="Link"><Input type="url" placeholder="https://" value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} /></Field>
+        {kind === 'link' ? <Field label="Link" need error={show.url}><Input type="url" placeholder="https://" value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} /></Field>
           : <FileDrop busy={busy} onFile={file} title={pct === null ? 'Choose a file' : `Uploading ${pct}%`} hint="or drop it here" />}
       </div>
     </Drawer>

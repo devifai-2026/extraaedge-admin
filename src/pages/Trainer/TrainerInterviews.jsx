@@ -43,7 +43,7 @@ export default function TrainerInterviews({ embedded = false }) {
           right={(
             <>
               <CoursePicker allowAll={false} width={240} />
-              {programId && <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreateOpen(true)} sx={{ textTransform: 'none', bgcolor: '#E53935' }}>New interview</Button>}
+              {programId && <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreateOpen(true)} sx={{ textTransform: 'none', bgcolor: 'var(--primary)' }}>New interview</Button>}
             </>
           )}
         />
@@ -121,7 +121,7 @@ function CreateDialog({ programId, onClose, onDone, onError }) {
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose} sx={{ textTransform: 'none' }}>Cancel</Button>
-        <Button variant="contained" onClick={submit} disabled={busy} sx={{ textTransform: 'none', bgcolor: '#E53935' }}>Create</Button>
+        <Button variant="contained" onClick={submit} disabled={busy} sx={{ textTransform: 'none', bgcolor: 'var(--primary)' }}>Create</Button>
       </DialogActions>
     </Dialog>
   );
@@ -200,7 +200,7 @@ function SlotsDialog({ programId, interview, onClose, onChange, onError }) {
             <TextField size="small" type="date" label="Date" InputLabelProps={{ shrink: true }} value={day} onChange={(e) => setDay(e.target.value)} />
             <TextField size="small" type="time" label="Start" InputLabelProps={{ shrink: true }} value={start} onChange={(e) => setStart(e.target.value)} />
             <TextField size="small" type="time" label="End" InputLabelProps={{ shrink: true }} value={end} onChange={(e) => setEnd(e.target.value)} />
-            <Button variant="contained" onClick={doAssign} disabled={assigning || !picked.length} sx={{ textTransform: 'none', bgcolor: '#E53935' }}>
+            <Button variant="contained" onClick={doAssign} disabled={assigning || !picked.length} sx={{ textTransform: 'none', bgcolor: 'var(--primary)' }}>
               {assigning ? 'Assigning…' : `Assign ${picked.length || ''}`.trim()}
             </Button>
           </Box>

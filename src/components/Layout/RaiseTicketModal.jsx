@@ -3,6 +3,7 @@
 // reporting chain (counsellor → managers + admins; manager → team + own
 // managers + admins; super_admin → everyone in tenant). The form name field
 // was removed — the raiser is always the logged-in user.
+import useEscape from '../../lib/useEscape';
 import { useEffect, useRef, useState } from 'react';
 import CloseIcon from '@mui/icons-material/Close';
 import CloudUploadIcon from '@mui/icons-material/CloudUpload';
@@ -23,6 +24,7 @@ const blankForm = {
 };
 
 function RaiseTicketModal({ open, onClose, onSubmitted }) {
+  useEscape(() => onClose?.(), open);
   // super_admins auto-escalate to the Product Owner; the in-tenant picker
   // is hidden for them so the form doesn't suggest an alternate target.
   const isSuperAdmin = isRole(ROLES.SUPER_ADMIN);
@@ -96,10 +98,10 @@ function RaiseTicketModal({ open, onClose, onSubmitted }) {
 
   return (
     <div className="ticket-overlay" onClick={onClose}>
-      <div className="ticket-modal" onClick={(e) => e.stopPropagation()}>
+      <div className="ticket-modal" role="dialog" aria-modal="true" aria-label="Raise a ticket" onClick={(e) => e.stopPropagation()}>
         <div className="ticket-header" style={{ backgroundColor: colors.primary }}>
           <h2 className="ticket-header-title">Raise a Ticket</h2>
-          <button className="ticket-close-btn" onClick={onClose}>
+          <button className="ticket-close-btn" aria-label="Close" onClick={onClose}>
             <CloseIcon />
           </button>
         </div>

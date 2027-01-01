@@ -1,8 +1,8 @@
 // Homework, tests and projects in one table: everywhere, one course, or one batch.
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Btn, DataTable, Empty, Loaded, More, Select, Seg, Tag } from '../../components/TrainerKit';
-import { fmtWhen, useAction, useLoad } from '../../components/TrainerKit/util';
+import { fmtWhen, useAction, useCourse, useLoad } from '../../components/TrainerKit/util';
 import { auth } from '../../lib/api';
 import { crmApi } from '../../lib/trainerCrmApi';
 import AssignmentForm from './AssignmentForm';
@@ -14,8 +14,13 @@ export default function AssignmentsTable({ batch, programId }) {
   const navigate = useNavigate();
   const q = useLoad(() => crmApi.assignments(batch ? { batch_id: batch.id } : programId ? { program_id: programId } : undefined), [batch?.id, programId]);
   const [kind, setKind] = useState('all');
-  const [course, setCourse] = useState('');
-  const [form, setForm] = useState(null);
+  const courses = batch || programId ? [] : [...new Map((q.data || []).map((a) => [a.program_id, { value: a.program_id, label: a.program_name }])).values()];
+  const [course, setCourse] = useCourse(courses);
+  const [params, setParams] = useSearchParams();
+  const [own, setOwn] = useState(null);
+  // ?new=1: opened from the Create menu.
+  const form = own || (params.get('new') === '1' ? {} : null);
+  const setForm = (f) => { setOwn(f); if (!f && params.has('new')) setParams((p) => { p.delete('new'); return p; }, { replace: true }); };
   const [confirm, ask] = useConfirm();
   const [, run] = useAction();
   const mayEdit = auth.getUser()?.role !== 'branch_manager';
@@ -24,13 +29,12 @@ export default function AssignmentsTable({ batch, programId }) {
   return (
     <>
       <Loaded q={q} rows={8}>{(all) => {
-        const courses = [...new Map(all.map((a) => [a.program_id, { value: a.program_id, label: a.program_name }])).values()];
         const rows = all.filter((a) => (kind === 'all' || (kind === 'mark' ? a.to_mark > 0 : a.kind === kind)) && (!course || a.program_id === course));
         const waiting = all.filter((a) => a.to_mark > 0).length;
         return (
           <DataTable rows={rows} idOf={(a) => a.id} search={(a) => `${a.title} ${a.module_name || ''} ${a.batches.map((b) => b.name).join(' ')}`} onRow={(a) => navigate(`/trainer/assignments/${a.kind}/${a.id}`)} minWidth={900} exportName="assignments"
             filters={<><Seg label="Show" value={kind} onChange={setKind} items={[{ key: 'all', label: 'All' }, { key: 'mark', label: waiting ? `To mark (${waiting})` : 'To mark' }, { key: 'homework', label: 'Homework' }, { key: 'test', label: 'Tests' }, { key: 'project', label: 'Projects' }]} />
-              {!batch && !programId && courses.length > 1 && <Select aria-label="Course" value={course} onChange={(e) => setCourse(e.target.value)} blank="All courses" options={courses} />}</>}
+              {courses.length > 1 && <Select aria-label="Course" value={course} onChange={(e) => setCourse(e.target.value)} blank="All courses" options={courses} />}</>}
             tools={mayEdit && <Btn size="sm" kind="primary" onClick={() => setForm({})}>New assignment</Btn>}
             empty={<Empty title={kind === 'mark' ? 'Nothing to mark' : all.length ? 'Nothing here' : 'No assignments yet'} text={kind === 'mark' ? 'You are up to date.' : 'Give homework, a test or a project to one or more batches.'} action={mayEdit && !all.length && <Btn kind="primary" onClick={() => setForm({})}>New assignment</Btn>} />}
             columns={[
