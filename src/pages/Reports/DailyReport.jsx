@@ -51,9 +51,8 @@ const Chart = ({ chart }) => (
   </div>
 );
 
-const Table = ({ table }) => (
-  <div style={{ marginTop: table.title ? 18 : 0 }}>
-    {table.title && <div style={{ fontSize: 13, fontWeight: 700, color: INK, marginBottom: 6 }}>{table.title}{table.rows.length > 8 && <span style={{ color: MUTE, fontWeight: 500 }}> ({table.rows.length})</span>}</div>}
+const Rows = ({ table }) => (
+  <div>
     <TableWrap minWidth={table.columns.length * 105} maxHeight={table.title ? 420 : undefined}>
       <thead><tr>{table.columns.map((c) => <TH key={c.key} align={isNumber(c.kind) ? 'right' : 'left'} style={{ whiteSpace: 'normal', minWidth: isNumber(c.kind) ? 80 : 120 }}>{c.label}</TH>)}</tr></thead>
       <tbody>
@@ -65,6 +64,20 @@ const Table = ({ table }) => (
     </TableWrap>
   </div>
 );
+
+// The main lists are open; the rest open with a click, so the page stays short.
+const Table = ({ table }) => {
+  const body = table.rows.length ? <Rows table={table} /> : <div style={{ fontSize: 13.5, color: MUTE }}>{table.empty}</div>;
+  if (!table.title) return body;
+  return (
+    <details open={table.open || undefined} style={{ marginTop: 12, border: `1px solid ${LINE}`, borderRadius: 12, padding: '0 14px 12px' }}>
+      <summary style={{ cursor: 'pointer', fontSize: 13.5, fontWeight: 700, color: INK, padding: '12px 0 0' }}>
+        {table.title}{table.rows.length > 0 && <span style={{ color: MUTE, fontWeight: 500 }}> ({table.rows.length})</span>}
+      </summary>
+      <div style={{ marginTop: 10 }}>{body}</div>
+    </details>
+  );
+};
 
 export default function DailyReport() {
   const [dates, setDates] = useState(null); // newest first
@@ -161,8 +174,7 @@ export default function DailyReport() {
                     {s.charts.map((c) => <Chart key={c.title} chart={c} />)}
                   </div>
                 )}
-                {s.key === 'attention' && !s.tables[0]?.rows.length && <div style={{ fontSize: 13.5, color: MUTE }}>Nothing needs attention.</div>}
-                {s.tables.filter((t) => t.rows.length).map((t) => <Table key={t.title} table={t} />)}
+                {s.tables.filter((t) => t.rows.length || t.empty).map((t) => <Table key={t.title} table={t} />)}
               </Card>
               </section>
             ))}
