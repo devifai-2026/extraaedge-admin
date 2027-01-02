@@ -11,7 +11,8 @@ import {
 import PeopleIcon from '@mui/icons-material/PeopleAltOutlined';
 import HistoryIcon from '@mui/icons-material/HistoryOutlined';
 import { placementApi } from '../../lib/endpoints';
-import { PageHeader, Card, EmptyState, Badge, Skeleton } from '../../lib/lmsUi';
+import { PageHeader, Card, EmptyState, Badge, Btn, Skeleton } from '../../lib/lmsUi';
+import CompanyHr from './CompanyHr';
 import { fmtDate } from '../Accounts/utils';
 
 const kindTone = (k) => (k === 'success' ? 'success' : k === 'rejected' ? 'danger' : 'info');
@@ -64,16 +65,22 @@ export default function PlacementApplications() {
   };
 
   const noStages = stages.length === 0;
+  const opening = openings.find((o) => o.id === openingId);
+  const [hrOpen, setHrOpen] = useState(false);
 
   return (
     <Box sx={{ p: 3, maxWidth: 1000, mx: 'auto' }}>
       <PageHeader title="Applications" subtitle="Move each candidate through your hiring pipeline." icon={PeopleIcon}
         right={(
+          <>
+          {opening?.company_id && <Btn variant="subtle" size="sm" onClick={() => setHrOpen(true)}>Share profile or schedule interview</Btn>}
           <TextField select size="small" label="Opening" value={openingId} onChange={(e) => setOpeningId(e.target.value)} sx={{ minWidth: 280, background: '#fff' }}>
             {openings.map((o) => <MenuItem key={o.id} value={o.id}>{o.title} · {o.company_name}</MenuItem>)}
           </TextField>
+          </>
         )}
       />
+      {hrOpen && opening && <CompanyHr company={{ id: opening.company_id, name: opening.company_name }} onClose={() => setHrOpen(false)} />}
 
       {noStages && (
         <Card style={{ marginBottom: 14, borderColor: '#fde68a', background: '#fffbeb' }}>

@@ -5,6 +5,8 @@
 // captures a rubric score + feedback comment per call. Pending is the default
 // filter so the queue drains as it's worked.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import FlagIcon from '@mui/icons-material/OutlinedFlag';
 import GraphicEqIcon from '@mui/icons-material/GraphicEq';
 import RateReviewIcon from '@mui/icons-material/RateReview';
 import Button from '@mui/material/Button';
@@ -22,7 +24,9 @@ import DialogContent from '@mui/material/DialogContent';
 import DialogActions from '@mui/material/DialogActions';
 import Alert from '@mui/material/Alert';
 import { qaReviewsApi, deviceRecordingsApi, usersApi, branchesApi } from '../../lib/endpoints';
-import { LEAD_OWNER_ROLES } from '../../lib/rbac';
+import { LEAD_OWNER_ROLES, isReadOnlyRole } from '../../lib/rbac';
+
+const STATUSES = ['pending', 'reviewed', 'escalated', 'all'];
 
 const PAGE_SIZE = 50;
 
@@ -181,8 +185,42 @@ function ReviewDialog({ open, recording, parameters, onClose, onSaved }) {
   );
 }
 
+// Flag a call: the person who made it and every super admin are told.
+function EscalateDialog({ recording, onClose, onSaved }) {
+  const [reason, setReason] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const save = async () => {
+    setSaving(true); setError('');
+    try { await qaReviewsApi.escalate(recording.id, reason.trim()); onSaved(); } catch (e) { setError(e?.message || 'Could not escalate'); setSaving(false); }
+  };
+  return (
+    <Dialog open onClose={() => !saving && onClose()} maxWidth="xs" fullWidth>
+      <DialogTitle>Escalate this call</DialogTitle>
+      <DialogContent>
+        {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+        <p style={{ margin: '0 0 12px', fontSize: 14, color: '#475569' }}>
+          {recording.counsellor_name || 'The caller'} and all super admins will be notified.
+        </p>
+        <TextField
+          label="What is wrong?" multiline minRows={3} fullWidth autoFocus value={reason}
+          onChange={(e) => setReason(e.target.value)} slotProps={{ htmlInput: { maxLength: 1000 } }}
+        />
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose} disabled={saving}>Cancel</Button>
+        <Button variant="contained" color="error" disableElevation onClick={save} disabled={saving || !reason.trim()}>{saving ? 'Sending…' : 'Escalate'}</Button>
+      </DialogActions>
+    </Dialog>
+  );
+}
+
 export default function QaReviewQueue() {
-  const [status, setStatus] = useState('pending');
+  const [params, setParams] = useSearchParams();
+  const asked = params.get('status');
+  const status = STATUSES.includes(asked) ? asked : 'pending'; // in the URL, so a notification can open "Escalated"
+  const setStatus = (v) => setParams(v === 'pending' ? {} : { status: v }, { replace: true });
+  const [escalateFor, setEscalateFor] = useState(null);
   const [rows, setRows] = useState([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -234,6 +272,11 @@ export default function QaReviewQueue() {
 
   useEffect(() => { load(); }, [load]);
 
+  const resolve = async (r) => {
+    setError('');
+    try { await qaReviewsApi.resolveEscalation(r.id); load(); } catch (e) { setError(e?.message || 'Could not resolve'); }
+  };
+
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   return (
@@ -254,6 +297,7 @@ export default function QaReviewQueue() {
       >
         <Tab value="pending" label="Pending" sx={{ minHeight: 40 }} />
         <Tab value="reviewed" label="Reviewed" sx={{ minHeight: 40 }} />
+        <Tab value="escalated" label="Escalated" sx={{ minHeight: 40 }} />
         <Tab value="all" label="All" sx={{ minHeight: 40 }} />
       </Tabs>
 
@@ -276,13 +320,13 @@ export default function QaReviewQueue() {
         />
         <TextField
           label="From" type="date" size="small" sx={{ minWidth: 160 }}
-          InputLabelProps={{ shrink: true }}
+          slotProps={{ inputLabel: { shrink: true } }}
           value={dateFrom}
           onChange={(e) => { setDateFrom(e.target.value); setPage(1); }}
         />
         <TextField
           label="To" type="date" size="small" sx={{ minWidth: 160 }}
-          InputLabelProps={{ shrink: true }}
+          slotProps={{ inputLabel: { shrink: true } }}
           value={dateTo}
           onChange={(e) => { setDateTo(e.target.value); setPage(1); }}
         />
@@ -319,7 +363,14 @@ export default function QaReviewQueue() {
             ) : rows.map((r) => (
               <tr key={r.id} style={{ borderBottom: '1px solid #f2f2f2' }}>
                 <td style={{ padding: '10px 8px', fontWeight: 600 }}>{r.counsellor_name || '—'}</td>
-                <td style={{ padding: '10px 8px' }}>{r.lead_name || r.phone_raw || '—'}</td>
+                <td style={{ padding: '10px 8px' }}>
+                  {r.lead_name || r.phone_raw || '—'}
+                  {r.escalation_id && (
+                    <div style={{ fontSize: 12.5, color: '#b91c1c', marginTop: 2, maxWidth: 320 }}>
+                      Escalated by {r.escalated_by || 'QA'}, {fmtDate(r.escalated_at)}: {r.escalation_reason}
+                    </div>
+                  )}
+                </td>
                 <td style={{ padding: '10px 8px', color: '#666' }}>{r.branch_name || '—'}</td>
                 <td style={{ padding: '10px 8px', color: '#666' }}>{fmtDuration(r.duration_seconds)}</td>
                 <td style={{ padding: '10px 8px', color: '#666' }}>{fmtDate(r.uploaded_at)}</td>
@@ -351,6 +402,9 @@ export default function QaReviewQueue() {
                       {r.review_id ? 'Re-rate' : 'Rate'}
                     </Button>
                   )}
+                  {r.can_review !== false && !isReadOnlyRole() && (r.escalation_id
+                    ? <Button size="small" onClick={() => resolve(r)}>Mark resolved</Button>
+                    : <Button size="small" color="error" startIcon={<FlagIcon fontSize="small" />} onClick={() => setEscalateFor(r)}>Escalate</Button>)}
                 </td>
               </tr>
             ))}
@@ -369,6 +423,12 @@ export default function QaReviewQueue() {
         )}
       </div>
 
+      {escalateFor && (
+        <EscalateDialog
+          key={escalateFor.id} recording={escalateFor} onClose={() => setEscalateFor(null)}
+          onSaved={() => { setEscalateFor(null); load(); }}
+        />
+      )}
       <ReviewDialog
         open={Boolean(reviewFor)}
         recording={reviewFor}

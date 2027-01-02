@@ -168,6 +168,9 @@ export const qaReviewsApi = {
   parameters: () => api.get('/qa-reviews/parameters'),
   queue: (params) => api.get('/qa-reviews/queue', withBranch(params)),
   submit: (recordingId, body) => api.post(`/qa-reviews/${recordingId}`, body),
+  // Flag a call to its owner, with super admins kept in the loop.
+  escalate: (recordingId, reason) => api.post(`/qa-reviews/${recordingId}/escalate`, { reason }),
+  resolveEscalation: (recordingId) => api.post(`/qa-reviews/${recordingId}/escalate/resolve`),
   list: (params) => api.get('/qa-reviews', withBranch(params)),
   summary: (params) => api.get('/qa-reviews/summary', withBranch(params)),
 };
@@ -849,6 +852,26 @@ export const leadNotesApi = {
   delete: (id) => api.delete(`/lead-notes/${id}`),
 };
 
+// Fetch an Excel file with the signed-in user's token and save it.
+const downloadExcel = async (path, filename) => {
+  const { auth, API_BASE } = await import('./api');
+  const token = auth.getAccess();
+  const res = await fetch(`${API_BASE}${path}`, { headers: token ? { authorization: `Bearer ${token}` } : {} });
+  if (!res.ok) {
+    let detail = '';
+    try { const j = await res.json(); detail = j?.error?.message || ''; } catch { /* ignore */ }
+    throw new Error(`Export failed (${res.status})${detail ? `: ${detail}` : ''}`);
+  }
+  const objectUrl = URL.createObjectURL(await res.blob());
+  const a = document.createElement('a');
+  a.href = objectUrl;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(objectUrl);
+};
+
 export const reportsApi = {
   leadPdf: (id) => api.post(`/reports/leads/${id}/pdf`),
   dashboardPdf: (body) => api.post('/reports/dashboard/pdf', body),
@@ -863,27 +886,18 @@ export const reportsApi = {
   staleHandovers: (params) => api.get('/sla-policies/handovers', params),
   // Streams the same report as an Excel file and triggers a browser download.
   downloadLeadTransfers: async (params = {}) => {
-    const { auth, API_BASE } = await import('./api');
-    const token = auth.getAccess();
     const qs = new URLSearchParams({ ...params, format: 'xlsx' }).toString();
-    const res = await fetch(`${API_BASE}/reports/lead-transfers?${qs}`, {
-      headers: token ? { authorization: `Bearer ${token}` } : {},
-    });
-    if (!res.ok) {
-      let detail = '';
-      try { const j = await res.json(); detail = j?.error?.message || ''; } catch { /* ignore */ }
-      throw new Error(`Export failed (${res.status})${detail ? `: ${detail}` : ''}`);
-    }
-    const blob = await res.blob();
-    const objectUrl = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = objectUrl;
-    a.download = `lead-transfers-${new Date().toISOString().slice(0, 10)}.xlsx`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(objectUrl);
+    return downloadExcel(`/reports/lead-transfers?${qs}`, `lead-transfers-${new Date().toISOString().slice(0, 10)}.xlsx`);
   },
+};
+
+// Daily Report (super_admin only): one saved report per finished day.
+export const dailyReportsApi = {
+  dates: () => api.get('/daily-reports'), // newest first
+  createNow: () => api.post('/daily-reports/now'), // today so far; tonight's run replaces it
+  get: (date) => api.get(`/daily-reports/${date}`),
+  pdf: (date) => api.get(`/daily-reports/${date}/pdf`), // { url } — short-lived link to the file in storage
+  download: (date) => downloadExcel(`/daily-reports/${date}?format=xlsx`, `daily-report-${date}.xlsx`),
 };
 
 export const ticketsApi = {
@@ -1092,6 +1106,15 @@ export const placementApi = {
   bulkCompanies: (rows, branch_id) => api.post('/placement/companies/bulk', { rows, branch_id: branch_id || activeBranchId() || undefined }),
   updateCompany: (id, body) => api.put(`/placement/companies/${id}`, body),
   deleteCompany: (id) => api.delete(`/placement/companies/${id}`),
+  // HR contacts at a company, calls to them, profiles shared, interviews
+  companyHr: (id) => api.get(`/placement/companies/${id}/hr`),
+  addContact: (companyId, body) => api.post(`/placement/companies/${companyId}/contacts`, body),
+  updateContact: (id, body) => api.put(`/placement/contacts/${id}`, body),
+  removeContact: (id) => api.delete(`/placement/contacts/${id}`),
+  logContactCall: (id, body) => api.post(`/placement/contacts/${id}/calls`, body),
+  shareProfiles: (companyId, body) => api.post(`/placement/companies/${companyId}/shares`, body),
+  scheduleInterview: (companyId, body) => api.post(`/placement/companies/${companyId}/interviews`, body),
+  updateInterview: (id, body) => api.put(`/placement/interviews/${id}`, body),
   // Openings
   listOpenings: (status) => api.get('/placement/openings', withBranch(status ? { status } : {})),
   createOpening: (body) => api.post('/placement/openings', { branch_id: activeBranchId(), ...body }),

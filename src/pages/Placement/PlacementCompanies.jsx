@@ -9,6 +9,7 @@ import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
 import BusinessIcon from '@mui/icons-material/BusinessOutlined';
 import { placementApi, uploadsApi } from '../../lib/endpoints';
 import { PageHeader, Card, EmptyState, Btn, Skeleton } from '../../lib/lmsUi';
+import CompanyHr from './CompanyHr';
 
 function putFile(url, method, headers, file) {
   return new Promise((resolve, reject) => {
@@ -26,6 +27,7 @@ export default function PlacementCompanies() {
   const [loading, setLoading] = useState(true);
   const [addOpen, setAddOpen] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
+  const [hrFor, setHrFor] = useState(null);
   const [toast, setToast] = useState(null);
 
   const load = () => { setLoading(true); placementApi.listCompanies().then((r) => setRows(r?.data || [])).catch((e) => setToast({ severity: 'error', text: e.message })).finally(() => setLoading(false)); };
@@ -59,11 +61,13 @@ export default function PlacementCompanies() {
                   <IconButton size="small" onClick={() => remove(c)}><DeleteOutlineIcon fontSize="small" /></IconButton>
                 </div>
                 <div style={{ fontSize: 12.5, color: '#64748b', marginTop: 8 }}>{c.opening_count || 0} opening{c.opening_count === 1 ? '' : 's'}{c.website ? <> · <a href={c.website} target="_blank" rel="noreferrer" style={{ color: '#2563eb' }}>site ↗</a></> : ''}</div>
+                <Btn size="sm" variant="subtle" onClick={() => setHrFor(c)} style={{ marginTop: 10 }}>HR contacts and interviews</Btn>
               </Card>
             ))}
           </div>
         )}
 
+      {hrFor && <CompanyHr company={hrFor} onClose={() => setHrFor(null)} />}
       {addOpen && <AddCompanyDialog onClose={() => setAddOpen(false)} onDone={() => { setAddOpen(false); load(); setToast({ severity: 'success', text: 'Company added' }); }} onError={(m) => setToast({ severity: 'error', text: m })} />}
       {bulkOpen && <BulkDialog onClose={() => setBulkOpen(false)} onDone={(n) => { setBulkOpen(false); load(); setToast({ severity: 'success', text: `Imported ${n} companies` }); }} onError={(m) => setToast({ severity: 'error', text: m })} />}
       <Snackbar open={!!toast} autoHideDuration={4000} onClose={() => setToast(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}>

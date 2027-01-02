@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import DashboardIcon from '@mui/icons-material/Dashboard';
+import SummarizeIcon from '@mui/icons-material/SummarizeOutlined';
 import PeopleAltIcon from '@mui/icons-material/PeopleAlt';
 import GroupsIcon from '@mui/icons-material/GroupsOutlined';
 import CalendarViewWeekIcon from '@mui/icons-material/CalendarViewWeekOutlined';
@@ -133,6 +134,8 @@ const menuSections = [
       { id: 29, label: 'Missed Leads', icon: EventBusyIcon, path: '/missed-leads', tab: 'missed_leads' },
       { id: 6, label: 'Upload Failed Leads', icon: UploadFileIcon, path: '/failedleads', tab: 'failed_leads' },
       { id: 7, label: 'Bulk Action Stage', icon: SettingsIcon, path: '/bulkuploadlist', tab: 'bulk_upload' },
+      // super_admin only (own tab key): the saved report of every team's day.
+      { id: 'daily-report', label: 'Daily Report', icon: SummarizeIcon, path: '/reports/daily-report', tab: 'daily_report' },
       { id: 20, label: 'Lead Report', icon: AssessmentIcon, path: '/reports/lead-transfers', tab: 'lead_transfer_report' },
       // Audit of manual lead moves — super_admin only (own tab key), so the
       // people being audited can't see it. Sits next to Lead Report because

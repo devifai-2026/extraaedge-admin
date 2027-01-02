@@ -26,6 +26,13 @@ const KINDS = [
   { v: 'hired', l: 'Hired' },
   { v: 'rejected', l: 'Rejected / closed' },
 ];
+// What an interview with this status counts as in the Daily Report.
+const OUTCOMES = [
+  { v: '', l: 'No result yet' },
+  { v: 'done', l: 'Interview done' },
+  { v: 'no_show', l: 'No show' },
+  { v: 'cancelled', l: 'Cancelled' },
+];
 const APPLIES = [
   { v: 'both', l: 'Candidates and interviews' },
   { v: 'candidate', l: 'Candidates only' },
@@ -57,6 +64,7 @@ export default function HiringStatuses() {
         kind: form.kind || 'open',
         applies_to: form.applies_to || 'both',
         order_index: Number(form.order_index) || 0,
+        interview_outcome: (form.applies_to !== 'candidate' && form.interview_outcome) || null,
       };
       if (form.id) await hiringApi.updateStatus(form.id, body);
       else await hiringApi.createStatus(body);
@@ -117,6 +125,7 @@ export default function HiringStatuses() {
                   </button>
                   <div style={{ fontSize: 11.5, color: FAINT, marginTop: 2 }}>
                     {APPLIES.find((a) => a.v === s.applies_to)?.l}
+                    {s.applies_to !== 'candidate' && ` · ${OUTCOMES.find((o) => o.v === (s.interview_outcome || ''))?.l}`}
                   </div>
                 </Box>
                 <Chip
@@ -160,6 +169,13 @@ export default function HiringStatuses() {
               value={form?.applies_to ?? 'both'} onChange={(e) => setForm({ ...form, applies_to: e.target.value })}>
               {APPLIES.map((a) => <MenuItem key={a.v} value={a.v}>{a.l}</MenuItem>)}
             </TextField>
+            {form?.applies_to !== 'candidate' && (
+              <TextField select size="small" label="Interview result" helperText="How the Daily Report counts an interview with this status."
+                slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
+                value={form?.interview_outcome ?? ''} onChange={(e) => setForm({ ...form, interview_outcome: e.target.value })}>
+                {OUTCOMES.map((o) => <MenuItem key={o.v} value={o.v}>{o.l}</MenuItem>)}
+              </TextField>
+            )}
             <TextField size="small" type="number" label="Order"
               value={form?.order_index ?? 0} onChange={(e) => setForm({ ...form, order_index: e.target.value })} />
           </Box>

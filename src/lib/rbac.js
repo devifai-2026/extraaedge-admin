@@ -363,6 +363,7 @@ const TAB_TO_ROUTE = {
   lead_transfer_report: '/reports/lead-transfers',
   // super_admin-only audit of manual lead moves.
   reassign_logs: '/reports/reassign-logs',
+  daily_report: '/reports/daily-report',
   stale_handovers: '/reports/stale-leads',
   missed_leads: '/missed-leads',
   // Accounts module — account_manager only
