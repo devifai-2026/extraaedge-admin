@@ -2,6 +2,7 @@
 // sends the sections with their own labels, so an old report still reads as it
 // was saved even after the lines change.
 import { useEffect, useState } from 'react';
+import { CartesianGrid, Line as Plot, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import SummarizeIcon from '@mui/icons-material/SummarizeOutlined';
 import { dailyReportsApi } from '../../lib/endpoints';
 import { PageHeader, Card, EmptyState, Btn, Badge, Skeleton, TableWrap, TH, TD, TR, useToast, input, lmsTokens } from '../../lib/lmsUi';
@@ -10,9 +11,11 @@ const { INK, MUTE, FAINT, LINE } = lmsTokens;
 
 const fmtValue = (v, kind) => {
   if (v == null) return null;
-  if (kind === 'money') return `₹${Number(v).toLocaleString('en-IN')}`;
+  if (kind === 'money') return `₹${Number(v).toLocaleString('en-IN', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
+  if (kind === 'date') return fmtShort(v);
   return kind === 'count' ? Number(v).toLocaleString('en-IN') : v;
 };
+const fmtShort = (d) => new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 const fmtDay = (d) => new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 const isNumber = (kind) => kind === 'money' || kind === 'count';
 
@@ -26,20 +29,38 @@ const Line = ({ line }) => {
       {value == null
         ? <div style={{ fontSize: 14, color: FAINT, marginTop: 6 }}>Not recorded yet</div>
         : <div style={{ fontSize: line.kind === 'text' ? 15 : 22, fontWeight: 700, color: INK, marginTop: 4, overflowWrap: 'anywhere' }}>{value}</div>}
+      {value != null && line.compare?.map((c) => <div key={c.label} style={{ fontSize: 12, color: MUTE, marginTop: 3 }}>{c.label}: {fmtValue(c.value, line.kind)}</div>)}
       {value != null && line.note && <div style={{ fontSize: 12, color: MUTE, marginTop: 3 }}>{line.note}</div>}
     </div>
   );
 };
 
+const compact = new Intl.NumberFormat('en-IN', { notation: 'compact', maximumFractionDigits: 1 });
+const Chart = ({ chart }) => (
+  <div style={{ border: `1px solid ${LINE}`, borderRadius: 12, padding: '12px 14px 6px', minWidth: 0 }}>
+    <div style={{ fontSize: 13, fontWeight: 700, color: INK, marginBottom: 8 }}>{chart.title}</div>
+    <ResponsiveContainer width="100%" height={190}>
+      <LineChart data={chart.points} margin={{ top: 6, right: 10, bottom: 0, left: 0 }}>
+        <CartesianGrid stroke="#eef1f5" />
+        <XAxis dataKey="date" tickFormatter={(d) => fmtShort(d).slice(0, -5)} tick={{ fontSize: 11, fill: MUTE }} tickLine={false} axisLine={{ stroke: LINE }} minTickGap={26} />
+        <YAxis width={44} tickFormatter={(n) => compact.format(n)} tick={{ fontSize: 11, fill: MUTE }} tickLine={false} axisLine={false} allowDecimals={false} />
+        <Tooltip formatter={(v) => [fmtValue(v, chart.kind), chart.kind === 'money' ? 'Amount' : 'Number']} labelFormatter={fmtShort} contentStyle={{ borderRadius: 10, border: `1px solid ${LINE}`, fontSize: 12.5 }} />
+        <Plot type="linear" dataKey="value" stroke="#2F5D9B" strokeWidth={2} dot={false} activeDot={{ r: 4 }} isAnimationActive={false} />
+      </LineChart>
+    </ResponsiveContainer>
+  </div>
+);
+
 const Table = ({ table }) => (
-  <div style={{ marginTop: 18 }}>
-    <div style={{ fontSize: 13, fontWeight: 700, color: INK, marginBottom: 6 }}>{table.title}</div>
-    <TableWrap minWidth={table.columns.length * 105} maxHeight={420}>
+  <div style={{ marginTop: table.title ? 18 : 0 }}>
+    {table.title && <div style={{ fontSize: 13, fontWeight: 700, color: INK, marginBottom: 6 }}>{table.title}{table.rows.length > 8 && <span style={{ color: MUTE, fontWeight: 500 }}> ({table.rows.length})</span>}</div>}
+    <TableWrap minWidth={table.columns.length * 105} maxHeight={table.title ? 420 : undefined}>
       <thead><tr>{table.columns.map((c) => <TH key={c.key} align={isNumber(c.kind) ? 'right' : 'left'} style={{ whiteSpace: 'normal', minWidth: isNumber(c.kind) ? 80 : 120 }}>{c.label}</TH>)}</tr></thead>
       <tbody>
         {table.rows.map((r, i) => (
           <TR key={i}>{table.columns.map((c) => <TD key={c.key} align={isNumber(c.kind) ? 'right' : 'left'}>{fmtValue(r[c.key], c.kind) || '—'}</TD>)}</TR>
         ))}
+        {table.total && <TR>{table.columns.map((c) => <TD key={c.key} align={isNumber(c.kind) ? 'right' : 'left'} style={{ fontWeight: 700, position: 'sticky', bottom: 0, background: '#f9fafb' }}>{table.total[c.key] == null ? '' : fmtValue(table.total[c.key], c.kind)}</TD>)}</TR>}
       </tbody>
     </TableWrap>
   </div>
@@ -125,14 +146,25 @@ export default function DailyReport() {
             {report.is_final === false && <> <Badge tone="info">Day so far</Badge></>}
             {' · '}saved {new Date(report.generated_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
           </div>
-          <div style={{ display: 'grid', gap: 16 }}>
+          <nav aria-label="Report sections" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
+            {report.sections.map((s) => <Btn key={s.key} variant="ghost" size="sm" onClick={() => document.getElementById(`dr-${s.key}`)?.scrollIntoView({ behavior: 'smooth' })}>{s.title}</Btn>)}
+          </nav>
+          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 16 }}>
             {report.sections.map((s) => (
-              <Card key={s.key} title={s.title} style={{ minWidth: 0 }}>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 10 }}>
+              <section key={s.key} id={`dr-${s.key}`} style={{ scrollMarginTop: 80, minWidth: 0 }}>
+              <Card title={s.title} style={{ minWidth: 0, ...(s.key === 'attention' && { borderColor: '#f59e0b' }) }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(200px, 100%), 1fr))', gap: 10 }}>
                   {s.lines.map((l) => <Line key={l.label} line={l} />)}
                 </div>
+                {s.charts?.length > 0 && (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(380px, 100%), 1fr))', gap: 10, marginTop: 12 }}>
+                    {s.charts.map((c) => <Chart key={c.title} chart={c} />)}
+                  </div>
+                )}
+                {s.key === 'attention' && !s.tables[0]?.rows.length && <div style={{ fontSize: 13.5, color: MUTE }}>Nothing needs attention.</div>}
                 {s.tables.filter((t) => t.rows.length).map((t) => <Table key={t.title} table={t} />)}
               </Card>
+              </section>
             ))}
           </div>
         </>
